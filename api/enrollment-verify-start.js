@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 import { createMemberChallengeDelivery } from '../lib/member-auth-challenge-delivery.js';
@@ -5,10 +6,10 @@ import { normalizeEnrollmentContact, requestRateLimitKey } from '../lib/enrollme
 
 const sha = v => createHash('sha256').update(String(v)).digest('hex');
 const clean = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
-function access(env) { if ((env.VERCEL_ENV || 'unknown') === 'preview') return { ok: true }; return requireProductionApplicationAccess(env); }
+function access(env) { if ((appEnvironment(env) || 'unknown') === 'preview') return { ok: true }; return requireProductionApplicationAccess(env); }
 function challengeCode(env, options) {
   if (options.code !== undefined) return String(options.code);
-  const preview = (env.VERCEL_ENV || '') === 'preview', expose = env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE === 'true', fixed = String(env.MEMBER_AUTH_PREVIEW_FIXED_OTP || '').trim();
+  const preview = (appEnvironment(env) || '') === 'preview', expose = env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE === 'true', fixed = String(env.MEMBER_AUTH_PREVIEW_FIXED_OTP || '').trim();
   if (preview && expose && /^\d{6}$/.test(fixed)) return fixed;
   return String(randomInt(100000, 1000000));
 }
@@ -87,7 +88,7 @@ export default async function handler(req, res, options = {}) {
     }
     if (created.length !== 1) return genericSent(res);
 
-    const previewExpose = (env.VERCEL_ENV || '') === 'preview' && env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE === 'true';
+    const previewExpose = (appEnvironment(env) || '') === 'preview' && env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE === 'true';
     try {
       const deliver = options.deliverChallenge || (previewExpose ? null : createMemberChallengeDelivery({ sql, env, fetchImpl: options.fetchImpl || fetch }));
       if (deliver) await deliver({ channel: contact.channel, destination: contact.normalized, code });

@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import crypto from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FULFILLMENT_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
@@ -65,7 +66,7 @@ async function processOne(sql, obligationId) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'}); }
-  if (process.env.VERCEL_ENV === 'production') return res.status(403).json({ok:false,error:'DEADLINE_PROCESSOR_NOT_LIVE_AUTHORIZED'});
+  if (appEnvironment() === 'production') return res.status(403).json({ok:false,error:'DEADLINE_PROCESSOR_NOT_LIVE_AUTHORIZED'});
   const principal = await requireApplicationAuth(req,res,'operator:fulfillment.manage',FULFILLMENT_CAPABLE_OPERATORS); if (!principal) return;
   const cs=process.env.DATABASE_URL; if(!cs) return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
   try {

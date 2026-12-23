@@ -1,9 +1,10 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FULFILLMENT_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
 
 export default async function handler(req,res){
   if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
-  if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'FULFILLMENT_PLAN_SCHEDULING_NOT_LIVE_AUTHORIZED'});
+  if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'FULFILLMENT_PLAN_SCHEDULING_NOT_LIVE_AUTHORIZED'});
   const principal=await requireApplicationAuth(req,res,'operator:fulfillment.manage',FULFILLMENT_CAPABLE_OPERATORS);if(!principal)return;
   const planId=String(req.body?.planId||'').trim();const targetRaw=String(req.body?.targetDeliveryAt||'').trim();const target=new Date(targetRaw);
   if(!planId||!targetRaw||!Number.isFinite(target.getTime()))return res.status(400).json({ok:false,error:'FULFILLMENT_PLAN_SCHEDULE_FIELDS_INVALID'});

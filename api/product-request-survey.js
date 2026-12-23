@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { durableId } from '../lib/durable-runtime-semantics.js';
 
@@ -18,7 +19,7 @@ export function validPreference(value){
 
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'SURVEY_WRITE_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'SURVEY_WRITE_DISABLED_IN_PRODUCTION'});
  const principal=await requireApplicationAuth(req,res,'member:engagement.survey',PREVIEW_PARTICIPANT_ID);if(!principal)return;
  const requestId=typeof req.body?.requestId==='string'?req.body.requestId:'';
  const subject=typeof req.body?.subject==='string'?req.body.subject.trim():'';

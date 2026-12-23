@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { canonicalRuntimeMetadata, durableId, runtimeEnvironment } from '../lib/durable-runtime-semantics.js';
@@ -45,10 +46,10 @@ export default async function handler(req, res, options = {}) {
 
   const env = options.env || process.env;
 
-  if (env.VERCEL_ENV === 'production') {
+  if (appEnvironment(env) === 'production') {
     return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION' });
   }
-  if (env.VERCEL_ENV !== 'preview') {
+  if (appEnvironment(env) !== 'preview') {
     return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_REQUIRES_PREVIEW' });
   }
 

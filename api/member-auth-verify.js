@@ -1,7 +1,8 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 const sha=v=>createHash('sha256').update(String(v)).digest('hex');
-function access(env){if((env.VERCEL_ENV||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
+function access(env){if((appEnvironment(env)||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
 export default async function handler(req,res,options={}){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}const env=options.env||process.env,a=access(env);if(!a.ok)return res.status(a.status).json({ok:false,error:a.error});
  const challengeId=String(req.body?.challengeId||''),code=String(req.body?.code||'').trim();if(!challengeId||!/^[0-9]{6}$/.test(code))return res.status(400).json({ok:false,error:'CHALLENGE_AND_CODE_REQUIRED'});

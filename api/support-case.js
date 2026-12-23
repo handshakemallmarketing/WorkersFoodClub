@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { durableId } from '../lib/durable-runtime-semantics.js';
 const PREVIEW_OPERATOR_ID='preview:operator:001';
@@ -10,7 +11,7 @@ function sameCommand(row,c){return (row.participant_id??null)===(c.participantId
 function creationOut(r,idempotent=false){return{caseId:String(r.case_id),participantId:r.participant_id?String(r.participant_id):null,subjectType:String(r.subject_type),subjectId:String(r.subject_id),category:String(r.category),reasonCode:String(r.reason_code),state:'OPEN',stateVersion:1,evidenceRefs:r.evidence_refs??[],updatedAt:String(r.opened_at),idempotent};}
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
+ if(appEnvironment()!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
  const principal=await requireApplicationAuth(req,res,'operator:support.manage',PREVIEW_OPERATOR_ID);if(!principal)return;
  const requestId=typeof req.body?.requestId==='string'?req.body.requestId:'';if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  const subjectType=String(req.body?.subjectType??''),subjectId=String(req.body?.subjectId??''),category=String(req.body?.category??''),reasonCode=String(req.body?.reasonCode??'');

@@ -21,9 +21,9 @@ test.beforeEach(() => {
 });
 
 for (const value of [undefined, '', 'production', 'staging', 'Preview']) {
-  test(`preview-session fails closed when VERCEL_ENV is ${JSON.stringify(value)}`, async () => {
-    if (value === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = value;
+  test(`preview-session fails closed when APP_ENV is ${JSON.stringify(value)}`, async () => {
+    if (value === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = value;
 
     const res = createResponse();
     await handler({ method: 'GET' }, res);
@@ -34,7 +34,7 @@ for (const value of [undefined, '', 'production', 'staging', 'Preview']) {
 }
 
 test('preview-session mints scoped tokens for every operator tier plus a backward-compatible admin alias', async () => {
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
   const res = createResponse();
   await handler({ method: 'GET' }, res);
 

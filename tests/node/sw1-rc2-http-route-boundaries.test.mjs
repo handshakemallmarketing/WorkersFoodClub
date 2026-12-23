@@ -132,7 +132,7 @@ function request(method, bearer) {
 }
 
 test.beforeEach(() => {
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
 
   // Intentional: proves auth is evaluated before database access.
@@ -250,7 +250,7 @@ test('payment boundary accepts the correct principal but fails closed before dat
 });
 
 test('payment mutation is restricted to Vercel Preview', async () => {
-  process.env.VERCEL_ENV = 'development';
+  process.env.APP_ENV = 'development';
   const res = createResponse();
 
   const bearer = token({

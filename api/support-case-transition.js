@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { durableId } from '../lib/durable-runtime-semantics.js';
 const PREVIEW_OPERATOR_ID='preview:operator:001';
@@ -9,7 +10,7 @@ function canonicalJson(value){if(Array.isArray(value))return `[${value.map(canon
 function sameCommand(row,c){return String(row.case_id)===c.caseId&&String(row.to_state)===c.toState&&Number(row.state_version)===c.expectedVersion+1&&String(row.authn_subject_ref)===c.authnSubjectRef&&canonicalJson(row.evidence_refs??[])===canonicalJson(c.evidenceRefs);}
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
+ if(appEnvironment()!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
  const principal=await requireApplicationAuth(req,res,'operator:support.manage',PREVIEW_OPERATOR_ID);if(!principal)return;
  const requestId=String(req.body?.requestId??''),caseId=String(req.body?.caseId??''),toState=String(req.body?.toState??'');const expectedVersion=Number(req.body?.expectedVersion),evidenceRefs=req.body?.evidenceRefs??[];
  if(!REQUEST_ID_RE.test(requestId)||!SAFE.test(caseId)||!STATES.has(toState)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1||!validEvidenceRefs(evidenceRefs))return res.status(400).json({ok:false,error:'TRANSITION_INPUT_INVALID'});

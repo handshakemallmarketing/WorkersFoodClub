@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { executePaystackRehearsal } from '../dist/packages/paystack-rehearsal/src/index.js';
 import { PaystackWebhookVerifier } from '../dist/packages/pilot-payments/src/paystack.js';
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
     return fail(res, 405, 'METHOD_NOT_ALLOWED');
   }
 
-  if (process.env.VERCEL_ENV !== 'preview') {
+  if (appEnvironment() !== 'preview') {
     return fail(res, 403, 'PAYSTACK_REHEARSAL_PREVIEW_ONLY');
   }
 
@@ -185,7 +186,7 @@ export default async function handler(req, res) {
 
   try {
     const result = await executePaystackRehearsal(
-      { vercelEnv: process.env.VERCEL_ENV, secretKey },
+      { vercelEnv: appEnvironment(), secretKey },
       input
     );
 

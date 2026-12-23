@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import {randomUUID} from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 const PARTICIPANT_ID='preview:member:001';
@@ -6,7 +7,7 @@ const OBLIGATION_ID_RE=/^(?:preview:obligation:|wfc:obligation:)[0-9a-f-]{36}$/i
 
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'PREVIEW_ACCEPTANCE_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'PREVIEW_ACCEPTANCE_DISABLED_IN_PRODUCTION'});
 
   const principal = await requireApplicationAuth(
     req,

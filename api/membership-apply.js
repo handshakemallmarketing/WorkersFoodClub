@@ -1,8 +1,9 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 import { normalizeSmsRecipient } from '../lib/member-auth-challenge-delivery.js';
 
-function requireApplicationAccess(env){if((env.VERCEL_ENV||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
+function requireApplicationAccess(env){if((appEnvironment(env)||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
 const clean=(v,max)=>typeof v==='string'&&v.trim()?v.trim().slice(0,max):null;
 const emailOk=v=>!v||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 function reviewMode(env){return String(env.MEMBERSHIP_APPLICATION_REVIEW_MODE||'AUTO').toUpperCase()==='MANUAL'?'MANUAL':'AUTO';}

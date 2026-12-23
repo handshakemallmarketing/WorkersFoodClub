@@ -21,7 +21,7 @@ function bearer(token) {
 }
 
 test.beforeEach(() => {
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
 });
 

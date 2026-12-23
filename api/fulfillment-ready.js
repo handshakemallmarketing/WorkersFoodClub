@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FULFILLMENT_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
 import {
@@ -13,7 +14,7 @@ const PREVIEW_PICKUP_PLACE='preview:pickup:001';
 
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'PREVIEW_FULFILLMENT_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'PREVIEW_FULFILLMENT_DISABLED_IN_PRODUCTION'});
 
   const principal = await requireApplicationAuth(
     req,

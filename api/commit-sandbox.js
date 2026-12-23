@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { canonicalRuntimeMetadata, durableId, runtimeEnvironment, runtimeOwnerToken } from '../lib/durable-runtime-semantics.js';
 const PREVIEW_PARTICIPANT_ID='preview:member:001',MEMBERSHIP_ID='preview:membership:001',POLICY_VERSION='preview-sandbox-v1';
@@ -6,7 +7,7 @@ function serialize(r,idempotent=false){return{obligationId:String(r.obligation_i
 async function readExisting(sql,id){const r=await sql`SELECT obligation_id,request_id,participant_id,membership_id,offer_id,quantity,unit,committed_price_minor,currency,fulfillment_method,state,accepted_at,policy_version FROM preview_member_commitment WHERE request_id=${id} LIMIT 1`;return r?.[0]??null;}
 function replayResponse(res,e,i){if(String(e.offer_id)!==i.offerId||String(e.participant_id)!==i.participantId||String(e.membership_id)!==i.membershipId)return res.status(409).json({ok:false,error:'COMMIT_REQUEST_REBOUND'});return res.status(200).json({ok:true,commitment:serialize(e,true)});}
 export default async function handler(req,res){
- if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'SANDBOX_COMMIT_DISABLED_IN_PRODUCTION'});
+ if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'SANDBOX_COMMIT_DISABLED_IN_PRODUCTION'});
  const principal=await requireApplicationAuth(req,res,'member:purchase.commit',PREVIEW_PARTICIPANT_ID);if(!principal)return;const runtime=canonicalRuntimeMetadata({principal,environment:runtimeEnvironment()}),ownerToken=runtimeOwnerToken(runtime.environment),cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  const offerId=typeof req.body?.offerId==='string'?req.body.offerId:'',requestId=typeof req.body?.requestId==='string'?req.body.requestId:'';if(!OFFER_ID_RE.test(offerId))return res.status(400).json({ok:false,error:'OFFER_ID_INVALID'});if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  const identity={offerId,participantId:String(runtime.actorId),membershipId:MEMBERSHIP_ID};

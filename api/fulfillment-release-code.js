@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 const MEMBER='preview:member:001';
@@ -5,7 +6,7 @@ const ID=/^(?:preview:fulfillment:|wfc:fulfillment:)[0-9a-f-]{36}$/i;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'PREVIEW_RELEASE_CODE_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'PREVIEW_RELEASE_CODE_DISABLED_IN_PRODUCTION'});
  const principal=await requireApplicationAuth(req,res,'member:orders.read',MEMBER);if(!principal)return;
  const fulfillmentId=typeof req.body?.fulfillmentId==='string'?req.body.fulfillmentId:'';if(!ID.test(fulfillmentId))return res.status(400).json({ok:false,error:'FULFILLMENT_ID_INVALID'});
  const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});

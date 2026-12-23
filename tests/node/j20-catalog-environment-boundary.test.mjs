@@ -12,7 +12,7 @@ function response(){
   };
 }
 
-const ENV_KEYS=['VERCEL_ENV','VERCEL','PRODUCTION_APPLICATION_ACCESS_ENABLED','OIDC_ISSUER','OIDC_AUDIENCE','OIDC_JWKS_URI','DATABASE_URL'];
+const ENV_KEYS=['APP_ENV','PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA','RAILWAY_GIT_COMMIT_SHA','VERCEL','PRODUCTION_APPLICATION_ACCESS_ENABLED','OIDC_ISSUER','OIDC_AUDIENCE','OIDC_JWKS_URI','DATABASE_URL'];
 
 function withEnv(overrides,fn){
   return async()=>{
@@ -29,14 +29,14 @@ function withEnv(overrides,fn){
 }
 
 for(const value of [undefined,'','production','staging','Preview','PRODUCTION']){
-  test(`J20 catalog mutation is no longer refused by a flat environment ban when VERCEL_ENV is ${JSON.stringify(value)}`,withEnv(value===undefined?{}:{VERCEL_ENV:value},async()=>{
+  test(`J20 catalog mutation is no longer refused by a flat environment ban when APP_ENV is ${JSON.stringify(value)}`,withEnv(value===undefined?{}:{APP_ENV:value},async()=>{
     const res=response();
     await handler({method:'POST',headers:{},body:{}},res);
     assert.notEqual(res.result.body?.error,'CATALOG_MUTATION_ENVIRONMENT_NOT_AUTHORIZED');
   }));
 }
 
-test('J20 catalog mutation in production now requires real production authentication, not an environment flag',withEnv({VERCEL_ENV:'production',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true'},async()=>{
+test('J20 catalog mutation in production now requires real production authentication, not an environment flag',withEnv({APP_ENV:'production',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40)},async()=>{
   const res=response();
   await handler({method:'POST',headers:{},body:{}},res);
   // No OIDC config and no member session bearer token: falls through to the
@@ -45,7 +45,7 @@ test('J20 catalog mutation in production now requires real production authentica
   assert.equal(res.result.statusCode,503);
 }));
 
-test('J20 catalog GET also goes through real authorization in production (no longer method-exempt from the removed env ban)',withEnv({VERCEL_ENV:'production',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true'},async()=>{
+test('J20 catalog GET also goes through real authorization in production (no longer method-exempt from the removed env ban)',withEnv({APP_ENV:'production',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40)},async()=>{
   const res=response();
   await handler({method:'GET',headers:{},body:{}},res);
   assert.equal(res.result.body?.error,'PRODUCTION_AUTH_NOT_CONFIGURED');

@@ -106,10 +106,12 @@ function assertNoSensitiveLog(logText, jwt) {
 }
 
 test('RC3 production auth failures do not log bearer or identity configuration', async () => {
-  const previousEnv = process.env.VERCEL_ENV;
+  const previousEnv = process.env.APP_ENV;
   const previousSwitch = process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED;
-  process.env.VERCEL_ENV = 'production';
+  process.env.APP_ENV = 'production';
   process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED = 'true';
+  process.env.PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA = 'a'.repeat(40);
+  process.env.RAILWAY_GIT_COMMIT_SHA = 'a'.repeat(40);
   try {
     const good = token();
     const cases = [
@@ -141,18 +143,20 @@ test('RC3 production auth failures do not log bearer or identity configuration',
       assert.ok(res.result.statusCode >= 400);
     }
   } finally {
-    if (previousEnv === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = previousEnv;
+    if (previousEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previousEnv;
     if (previousSwitch === undefined) delete process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED;
     else process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED = previousSwitch;
   }
 });
 
 test('RC3 successful production identity binding does not log subject or binding identifiers', async () => {
-  const previousEnv = process.env.VERCEL_ENV;
+  const previousEnv = process.env.APP_ENV;
   const previousSwitch = process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED;
-  process.env.VERCEL_ENV = 'production';
+  process.env.APP_ENV = 'production';
   process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED = 'true';
+  process.env.PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA = 'a'.repeat(40);
+  process.env.RAILWAY_GIT_COMMIT_SHA = 'a'.repeat(40);
   try {
     const jwt = token();
     const res = response();
@@ -182,8 +186,8 @@ test('RC3 successful production identity binding does not log subject or binding
     assert.equal(principal?.actorId, 'member:canonical-log-test');
     assertNoSensitiveLog(logs, jwt);
   } finally {
-    if (previousEnv === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = previousEnv;
+    if (previousEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previousEnv;
     if (previousSwitch === undefined) delete process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED;
     else process.env.PRODUCTION_APPLICATION_ACCESS_ENABLED = previousSwitch;
   }

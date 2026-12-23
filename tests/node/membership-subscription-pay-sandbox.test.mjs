@@ -7,7 +7,7 @@ const NOW = Date.parse('2026-09-23T12:00:00Z');
 const TOKEN = 'wfc_test_member_session';
 const REQUEST_ID = '11111111-1111-4111-8111-111111111111';
 const SESSION_ID = 'member-session:' + createHash('sha256').update(TOKEN).digest('hex');
-const PREVIEW_ENV = { VERCEL_ENV: 'preview', DATABASE_URL: 'postgres://test' };
+const PREVIEW_ENV = { APP_ENV: 'preview', DATABASE_URL: 'postgres://test' };
 
 function response() {
   const result = { statusCode: null, body: null, headers: {} };
@@ -54,14 +54,14 @@ test('rejects non-POST', async () => {
 
 test('refuses in production', async () => {
   const res = response();
-  await handler(req({ invoiceId: 'invoice:1' }), res, { env: { VERCEL_ENV: 'production' } });
+  await handler(req({ invoiceId: 'invoice:1' }), res, { env: { APP_ENV: 'production' } });
   assert.equal(res.result.statusCode, 403);
   assert.equal(res.result.body.error, 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION');
 });
 
 test('refuses outside preview', async () => {
   const res = response();
-  await handler(req({ invoiceId: 'invoice:1' }), res, { env: { VERCEL_ENV: 'development' } });
+  await handler(req({ invoiceId: 'invoice:1' }), res, { env: { APP_ENV: 'development' } });
   assert.equal(res.result.statusCode, 403);
   assert.equal(res.result.body.error, 'SANDBOX_PAYMENT_REQUIRES_PREVIEW');
 });
