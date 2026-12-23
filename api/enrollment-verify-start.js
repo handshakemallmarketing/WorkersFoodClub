@@ -42,7 +42,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('@neondatabase/serverless'); sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('@wfc/db'); sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
     const now = options.now ?? Date.now(), nowIso = new Date(now).toISOString();
 
     // Multi-level rate limiting: fail closed silently (uniform response either way).

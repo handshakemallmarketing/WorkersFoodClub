@@ -21,7 +21,7 @@ export default async function handler(req,res){
  const authnSubjectRef=`preview-auth:${principal.subject}`;const command={participantId,subjectType,subjectId,category,reasonCode,authnSubjectRef,evidenceRefs};
  const connectionString=process.env.DATABASE_URL;if(!connectionString)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  let sql;
- try{const {neon}=await import('@neondatabase/serverless');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});const prior=await sql`SELECT * FROM support_case WHERE created_by_actor_id=${principal.actorId} AND command_idempotency_key=${requestId} LIMIT 1`;
+ try{const {neon}=await import('@wfc/db');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});const prior=await sql`SELECT * FROM support_case WHERE created_by_actor_id=${principal.actorId} AND command_idempotency_key=${requestId} LIMIT 1`;
   if(prior[0]){if(!sameCommand(prior[0],command))return res.status(409).json({ok:false,error:'SUPPORT_CASE_REQUEST_REBOUND'});return res.status(200).json({ok:true,case:creationOut(prior[0],true)});}
   const caseId=durableId('case');const rows=await sql`INSERT INTO support_case(case_id,participant_id,subject_type,subject_id,category,reason_code,state,state_version,evidence_refs,created_by_actor_id,created_by_authn_subject_ref,updated_by_actor_id,updated_by_authn_subject_ref,command_idempotency_key) VALUES(${caseId},${command.participantId},${subjectType},${subjectId},${category},${reasonCode},'OPEN',1,${JSON.stringify(command.evidenceRefs)}::jsonb,${principal.actorId},${authnSubjectRef},${principal.actorId},${authnSubjectRef},${requestId}) RETURNING *`;
   return res.status(201).json({ok:true,case:creationOut(rows[0],false)});

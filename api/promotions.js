@@ -10,7 +10,7 @@ function validRewardEconomics(reward,b){if(reward==='NEXT_PAYMENT_PERCENT_DISCOU
 export default async function handler(req,res){
  if(!['GET','POST','PATCH'].includes(req.method)){res.setHeader('Allow','GET, POST, PATCH');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
  const principal=await requireApplicationAuth(req,res,'operator:promotions.manage',PROMOTIONS_CAPABLE_OPERATORS);if(!principal)return;const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
- try{const {neon}=await import('@neondatabase/serverless');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+ try{const {neon}=await import('@wfc/db');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   if(req.method==='GET'){const rows=await sql`SELECT * FROM promotion_campaign ORDER BY created_at DESC`;return res.status(200).json({ok:true,promotions:rows});}
   const b=req.body||{};
   if(req.method==='POST'){const id=String(b.promotionId||`promo:${crypto.randomUUID()}`),type=String(b.promotionType||''),reward=String(b.rewardType||''),name=String(b.name||'').trim(),qual=String(b.qualifyingEvent||'').trim(),indefinite=b.indefinite===true,starts=parseOptionalIso(b.startsAt),ends=parseOptionalIso(b.endsAt);

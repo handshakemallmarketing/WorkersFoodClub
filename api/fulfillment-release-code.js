@@ -10,7 +10,7 @@ export default async function handler(req,res){
  const principal=await requireApplicationAuth(req,res,'member:orders.read',MEMBER);if(!principal)return;
  const fulfillmentId=typeof req.body?.fulfillmentId==='string'?req.body.fulfillmentId:'';if(!ID.test(fulfillmentId))return res.status(400).json({ok:false,error:'FULFILLMENT_ID_INVALID'});
  const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
- try{const {neon}=await import('@neondatabase/serverless');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+ try{const {neon}=await import('@wfc/db');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const owned=await sql`SELECT f.fulfillment_id,f.obligation_id FROM preview_fulfillment f JOIN preview_member_commitment c ON c.obligation_id=f.obligation_id WHERE f.fulfillment_id=${fulfillmentId} AND c.participant_id=${String(principal.actorId)} AND f.state='READY' LIMIT 1`;
   if(!owned[0])return res.status(404).json({ok:false,error:'READY_FULFILLMENT_NOT_FOUND'});
   await sql`UPDATE fulfillment_release_code SET state='REVOKED' WHERE fulfillment_id=${fulfillmentId} AND state='ACTIVE'`;

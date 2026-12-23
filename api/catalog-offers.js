@@ -8,7 +8,7 @@ export default async function handler(req, res) {
  const principal=await requireApplicationAuth(req,res,'operator:catalog.manage',CATALOG_CAPABLE_OPERATORS);if(!principal)return;
  const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  try{
-  const {neon}=await import('@neondatabase/serverless');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('@wfc/db');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   if(req.method==='GET'){const offers=await sql`SELECT o.offer_id,o.name,o.description,o.unit_quantity,o.unit,o.price_minor,o.currency,o.fulfillment_method,o.status,o.sort_order,o.min_order_quantity,o.max_order_quantity,o.campaign_capacity,o.delivery_at,o.full_payment_discount_bps,o.discount_deadline_at,o.demand_qualification_bps,o.listing_id,l.display_name AS listing_display_name,l.sku AS listing_sku FROM preview_member_offer o LEFT JOIN catalog_listing l ON l.listing_id=o.listing_id ORDER BY o.sort_order ASC`;return res.status(200).json({ok:true,offers});}
   const b=req.body||{},offerId=typeof b.offerId==='string'?b.offerId.trim():'';if(!ID.test(offerId))return res.status(400).json({ok:false,error:'OFFER_ID_INVALID'});
   if(req.method==='DELETE'){const rows=await sql`UPDATE preview_member_offer SET status='CLOSED',updated_at=now() WHERE offer_id=${offerId} RETURNING offer_id,status,updated_at`;if(!rows[0])return res.status(404).json({ok:false,error:'OFFER_NOT_FOUND'});return res.status(200).json({ok:true,offer:{offerId,status:'CLOSED'}});}

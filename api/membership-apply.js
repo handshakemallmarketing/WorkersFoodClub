@@ -19,7 +19,7 @@ export default async function handler(req,res,options={}){
  const connectionString=options.databaseUrl||env.DATABASE_URL;if(!connectionString&&!options.sql)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  let stage='CONNECT_DATABASE';
  try{
-  let sql=options.sql;if(!sql){const{neon}=await import('@neondatabase/serverless');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
+  let sql=options.sql;if(!sql){const{neon}=await import('@wfc/db');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
   const applicationId=`application:${randomUUID()}`,applicantReference=`applicant:${randomUUID()}`;
   if(mode==='MANUAL'){stage='CREATE_APPLICATION';await sql`INSERT INTO membership_application(application_id,issuer,subject,full_name,email,phone,government_employer,applicant_reference,contact_note,review_mode,review_status) VALUES (${applicationId},NULL,NULL,${fullName},${email},${phone},${governmentEmployer},${applicantReference},${contactNote},'MANUAL','PENDING')`;res.setHeader('Cache-Control','no-store');return res.status(201).json({ok:true,applicationId,applicantReference,state:'SUBMITTED',reviewRequired:true,membershipProvisioned:false});}
   // AUTO mode no longer provisions a membership directly from this endpoint (BLV2-DEC-031:

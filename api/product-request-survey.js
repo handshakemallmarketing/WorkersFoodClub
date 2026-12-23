@@ -29,14 +29,14 @@ export default async function handler(req,res){
  if(!validPreference(preference))return res.status(400).json({ok:false,error:'PREFERENCE_INVALID'});
  const connectionString=process.env.DATABASE_URL;if(!connectionString)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  try{
-  const {neon}=await import('@neondatabase/serverless');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('@wfc/db');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const prior=await sql`SELECT * FROM member_product_request_survey WHERE participant_id=${principal.actorId} AND idempotency_key=${requestId} LIMIT 1`;
   if(prior[0]){if(!sameCommand(prior[0],subject,preference))return res.status(409).json({ok:false,error:'SURVEY_REQUEST_REBOUND'});return res.status(200).json({ok:true,survey:serialize(prior[0],true)});}
   const surveyResponseId=durableId('survey');
   const rows=await sql`INSERT INTO member_product_request_survey(survey_response_id,participant_id,subject,preference_json,economic_classification,idempotency_key) VALUES(${surveyResponseId},${principal.actorId},${subject},${JSON.stringify(preference)}::jsonb,'NON_COMMITMENT',${requestId}) RETURNING *`;
   res.setHeader('Cache-Control','no-store');return res.status(201).json({ok:true,survey:serialize(rows[0],false)});
  }catch(error){
-  if(error?.code==='23505'){try{const {neon}=await import('@neondatabase/serverless');const sql=neon(connectionString);const prior=await sql`SELECT * FROM member_product_request_survey WHERE participant_id=${principal.actorId} AND idempotency_key=${requestId} LIMIT 1`;if(prior[0]){if(!sameCommand(prior[0],subject,preference))return res.status(409).json({ok:false,error:'SURVEY_REQUEST_REBOUND'});return res.status(200).json({ok:true,survey:serialize(prior[0],true)});}}catch{}}
+  if(error?.code==='23505'){try{const {neon}=await import('@wfc/db');const sql=neon(connectionString);const prior=await sql`SELECT * FROM member_product_request_survey WHERE participant_id=${principal.actorId} AND idempotency_key=${requestId} LIMIT 1`;if(prior[0]){if(!sameCommand(prior[0],subject,preference))return res.status(409).json({ok:false,error:'SURVEY_REQUEST_REBOUND'});return res.status(200).json({ok:true,survey:serialize(prior[0],true)});}}catch{}}
   console.error('Product request survey failed',{name:error?.name,code:error?.code,message:error?.message});return res.status(503).json({ok:false,error:'SURVEY_WRITE_FAILED'});
  }
 }

@@ -12,7 +12,7 @@ export default async function handler(req, res, options = {}) {
   if (!cs && !options.sql) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' });
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('@neondatabase/serverless'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('@wfc/db'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
 
     if (req.method === 'GET') {
       const rows = await sql`SELECT config_id, amount_minor, currency, created_by, created_at FROM membership_fee_configuration WHERE currency='GHS' AND active=true LIMIT 1`;

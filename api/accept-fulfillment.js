@@ -22,7 +22,7 @@ export default async function handler(req,res){
  if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  if(!Number.isFinite(acceptedQuantity)||acceptedQuantity<0)return res.status(400).json({ok:false,error:'ACCEPTED_QUANTITY_INVALID'});
  try{
-  const {neon}=await import('@neondatabase/serverless');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('@wfc/db');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const prior=await sql`SELECT * FROM preview_fulfillment WHERE obligation_id=${obligationId} LIMIT 1`;
   if(!prior[0])return res.status(409).json({ok:false,error:'FULFILLMENT_NOT_READY'});
   if(prior[0].state!=='READY')return res.status(200).json({ok:true,acceptance:{obligationId,state:String(prior[0].state),acceptedQuantity:Number(prior[0].accepted_quantity),shortfallQuantity:Number(prior[0].shortfall_quantity),acceptanceEventId:String(prior[0].acceptance_event_id),idempotent:true}});

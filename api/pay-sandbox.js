@@ -69,7 +69,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('@neondatabase/serverless'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('@wfc/db'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
     const runtime = canonicalRuntimeMetadata({ principal, environment: runtimeEnvironment(env) });
     const now = new Date(options.now ?? Date.now()).toISOString();
 
@@ -154,7 +154,7 @@ export default async function handler(req, res, options = {}) {
     if (error?.code === '23505') {
       try {
         let raceSql = options.sql;
-        if (!raceSql) { const { neon } = await import('@neondatabase/serverless'); raceSql = neon(cs); }
+        if (!raceSql) { const { neon } = await import('@wfc/db'); raceSql = neon(cs); }
         const existing = await readExistingPayment(raceSql, requestId);
         if (existing) return res.status(200).json({ ok: true, payment: serialize(existing, null, true) });
       } catch { /* fall through to generic failure below */ }

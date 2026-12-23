@@ -21,7 +21,7 @@ export default async function handler(req, res) {
   if (!connectionString) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' });
 
   try {
-    const { neon } = await import('@neondatabase/serverless');
+    const { neon } = await import('@wfc/db');
     const sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(4000) } });
     const rows = await sql`
       SELECT id, event_id, subject_id, event_type, rendered_subject, rendered_body, status, queued_at, sent_at, delivered_at
