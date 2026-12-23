@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createApp } from '../../server/app.mjs';
+
+const root = mkdtempSync(path.join(tmpdir(), 'wfc-server-'));
+const apiDir = path.join(root, 'api'), publicDir = path.join(root, 'public');
+mkdirSync(apiDir); mkdirSync(publicDir); mkdirSync(path.join(root, 'lib'));
+writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+writeFileSync(path.join(root, 'lib', 'x.js'), 'secret');
+writeFileSync(path.join(publicDir, 'join.html'), '<h1>join</h1>');
+writeFileSync(path.join(apiDir, 'db-health.js'), 'export default (req,res)=>res.status(200).json({url:req.url,query:req.query});');
+writeFileSync(path.join(apiDir, 'echo.js'), 'export default (req,res)=>res.status(200).json({body:req.body});');
+writeFileSync(path.join(apiDir, 'boom.js'), 'export default async()=>{throw new Error("boom")};');
+writeFileSync(path.join(apiDir, 'raw.js'), 'export const config={api:{bodyParser:false}};export default async(req,res)=>{const c=[];for await(const x of req)c.push(x);res.status(200).json({raw:Buffer.concat(c).toString("utf8")});};');
+const rewrites = [{ source: '/join', destination: '/join.html' }, { source: '/api/build-info', destination: '/api/db-health?probe=build-info' }];
+
+async function call(url, { env = { APP_ENV: 'production' }, method = 'GET', body, headers = {} } = {}) {
+  const server = createApp({ env, apiDir, publicDir, rewrites });
+  await new Promise((r) => server.listen(0, r));
+  try {
+    return await new Promise((resolve, reject) => {
+      const q = http.request({ port: server.address().port, path: url, method, headers }, (res) => {
+        let text = ''; res.on('data', (d) => { text += d; }); res.on('end', () => resolve({ status: res.statusCode, text }));
+      });
+      q.on('error', reject); q.end(body);
+    });
+  } finally { server.close(); }
+}
+
+test('serves pages through rewrites', async () => {
+  assert.equal((await call('/join')).text, '<h1>join</h1>');
+});
+test('rewrites to an API route keep the destination query', async () => {
+  assert.equal(JSON.parse((await call('/api/build-info')).text).query.probe, 'build-info');
+});
+test('unknown API names and traversal paths serve nothing', async () => {
+  for (const url of ['/api/nope', '/../lib/x.js', '/%2e%2e%2flib%2fx.js', '/api/../server/index']) assert.equal((await call(url)).status, 404, url);
+});
+test('a throwing handler returns 500', async () => {
+  assert.equal((await call('/api/boom')).status, 500);
+});
+test('a missing APP_ENV refuses API requests', async () => {
+  const r = await call('/api/echo', { env: {} });
+  assert.equal(r.status, 503); assert.match(r.text, /APP_ENV_INVALID/);
+});
+test('JSON bodies are parsed and bad JSON is rejected', async () => {
+  const headers = { 'content-type': 'application/json' };
+  assert.deepEqual(JSON.parse((await call('/api/echo', { method: 'POST', headers, body: '{"a":1}' })).text).body, { a: 1 });
+  assert.equal((await call('/api/echo', { method: 'POST', headers, body: '{' })).status, 400);
+  assert.equal((await call('/api/echo', { method: 'POST', headers, body: 'x'.repeat(1_100_000) })).status, 413);
+});
+test('a route that turns body parsing off receives the exact bytes', async () => {
+  const body = '{ "a" :  1 }\n';
+  assert.equal(JSON.parse((await call('/api/raw', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).text).raw, body);
+});
