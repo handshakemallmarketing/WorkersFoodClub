@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { appEnvironment } from '../lib/app-environment.js';
+import { siteGate } from './site-gate.mjs';
 
 const BODY_LIMIT = 1024 * 1024;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
@@ -45,8 +46,11 @@ export function createApp({ env, apiDir, publicDir, rewrites }) {
       for (const [k, v] of target.searchParams) url.searchParams.set(k, v);
     }
 
-    if (pathname.startsWith('/api/')) {
-      if (!appEnvironment(env)) return refuse(res, 503, 'APP_ENV_INVALID');
+    const isApi = pathname.startsWith('/api/');
+    if (isApi && !appEnvironment(env)) return refuse(res, 503, 'APP_ENV_INVALID');
+    if (!(await siteGate(req, res, env))) return;
+
+    if (isApi) {
       const name = pathname.slice(5);
       if (!apiNames.has(name)) return refuse(res, 404, 'NOT_FOUND');
       const module = await import(pathToFileURL(path.join(apiDir, `${name}.js`)).href);
