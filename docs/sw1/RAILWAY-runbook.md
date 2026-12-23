@@ -35,6 +35,8 @@ Every environment whose `APP_ENV` is not `production` asks for `SITE_PASSWORD`. 
 ## Phone-code providers
 The settings page cannot save secrets. Set them as variables, redeploy, then enter the same values on the settings page to register them, test, and activate.
 
+The provider record lives in the database. If Railway live shares a database with the site still serving members, use identical provider values on both. Registering different ones stops phone codes on the other site, so change providers only at cutover.
+
 ## Sign-in
 Add each new address to the Google and OIDC allowed origins and redirect addresses. Check phone code delivery with a real handset.
 
@@ -42,10 +44,12 @@ Add each new address to the Google and OIDC allowed origins and redirect address
 Vercel stays unchanged until Railway has passed. To go back: point the address at Vercel, set `RENEWAL_CRON_ENABLED` off on Railway, and confirm Vercel's daily job is on.
 
 ## Approving a version for live members
-Only Will does this, by hand, in Railway. No GitHub workflow may set either variable (the workflow check rejects it).
+Only Will does this, by hand, in Railway. No GitHub workflow may set either variable (the workflow check catches the common ways, not every one).
 
 1. Choose the commit on the test site and record it in a new file, `docs/governance/PRODUCTION_APPLICATION_ACCESS_ACTIVATION-RAILWAY-v1.json`: the commit, who approved it, the date, and `"revoked": false`.
 2. On the live `web` service, set `PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA` to that commit and `PRODUCTION_APPLICATION_ACCESS_ENABLED=true`.
 3. Deploy that commit. Any other commit is refused.
+
+Turn automatic deploys off on the live services first, and deploy by hand. Otherwise the next push replaces the approved commit and the live site refuses members.
 
 To withdraw approval, remove `PRODUCTION_APPLICATION_ACCESS_ENABLED`, redeploy, and set `"revoked": true` in the record. The existing activation, rollback and rehearsal workflows act on Vercel only.

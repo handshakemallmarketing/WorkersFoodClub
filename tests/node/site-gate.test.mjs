@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../server/app.mjs';
 import settings from '../../api/system-service-settings.js';
+import { credentialFingerprint } from '../../lib/external-service-runtime.js';
 
 const root = mkdtempSync(path.join(tmpdir(), 'wfc-gate-'));
 const apiDir = path.join(root, 'api'), publicDir = path.join(root, 'public');
@@ -69,9 +70,9 @@ test('only the renewal job skips the password, and the live site has none', asyn
   });
 });
 
-async function save(env) {
+async function save(env, row) {
   const writes = [], out = {};
-  const sql = async (strings) => { const q = strings.join('?'); if (q.includes('INSERT')) writes.push(q); return []; };
+  const sql = async (strings) => { const q = strings.join('?'); if (q.includes('INSERT')) writes.push(q); return row && q.includes('SELECT service_id') ? [row] : []; };
   const res = { setHeader() {}, status(c) { out.status = c; return this; }, json(v) { out.body = v; return this; } };
   await settings({ method: 'POST', headers: {}, body: { service: 'sms', provider: 'TWILIO', action: 'SAVE', credentials: { accountSid: 'sid', authToken: 'token', fromNumber: '+12025550123' } } }, res, { actor: { isSystemOwner: true, subjectId: 's' }, sql, env, secretWriter: async () => { throw new Error('must not write'); } });
   return { ...out, writes };
@@ -84,4 +85,11 @@ test('values already set in Railway can still be registered for testing and acti
   const env = { TWILIO_ACCOUNT_SID: 'sid', TWILIO_AUTH_TOKEN: 'token', TWILIO_FROM_NUMBER: '+12025550123' };
   const r = await save(env);
   assert.equal(r.status, 200); assert.equal(r.body.state, 'CONFIGURED_PENDING_DEPLOYMENT'); assert.ok(r.writes.length >= 1);
+});
+test('registering unchanged values leaves an active provider active', async () => {
+  const env = { TWILIO_ACCOUNT_SID: 'sid', TWILIO_AUTH_TOKEN: 'token', TWILIO_FROM_NUMBER: '+12025550123' };
+  const credentials = { accountSid: 'sid', authToken: 'token', fromNumber: '+12025550123' };
+  const row = { provider: 'TWILIO', state: 'ACTIVE', last_test_state: 'PASSED', credential_fingerprint: credentialFingerprint('TWILIO', credentials) };
+  const r = await save(env, row);
+  assert.equal(r.status, 200); assert.equal(r.body.state, 'ACTIVE'); assert.equal(r.writes.length, 0);
 });
