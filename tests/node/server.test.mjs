@@ -40,6 +40,14 @@ test('rewrites to an API route keep the destination query', async () => {
 test('unknown API names and traversal paths serve nothing', async () => {
   for (const url of ['/api/nope', '/../lib/x.js', '/%2e%2e%2flib%2fx.js', '/api/../server/index']) assert.equal((await call(url)).status, 404, url);
 });
+test('odd paths get a clean answer, not a 500', async () => {
+  assert.equal((await call('//')).status, 404);
+  assert.equal((await call('//join')).status, 200);
+  assert.equal((await call('/%00')).status, 404);
+  assert.equal((await call('/join%00.html')).status, 404);
+  const closed = { APP_ENV: 'preview' };
+  for (const url of ['//', '/%00']) assert.equal((await call(url, { env: closed })).status, 503, url);
+});
 test('a throwing handler returns 500', async () => {
   assert.equal((await call('/api/boom')).status, 500);
 });

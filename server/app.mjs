@@ -37,7 +37,10 @@ export function createApp({ env, apiDir, publicDir, rewrites }) {
   const apiNames = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)));
 
   async function handle(req, res) {
-    const url = new URL(req.url, 'http://localhost');
+    // `//x` would parse as a host, and a bare `//` is not a valid URL at all: treat leading slashes as one.
+    req.url = req.url.replace(/^\/{2,}/, '/');
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); } catch { return refuse(res, 400, 'BAD_REQUEST'); }
     let pathname = url.pathname;
     const rule = rewrites.find((r) => r.source === pathname);
     if (rule) {
@@ -69,6 +72,7 @@ export function createApp({ env, apiDir, publicDir, rewrites }) {
     let file;
     try { file = path.join(publicDir, decodeURIComponent(pathname === '/' ? '/index.html' : pathname)); }
     catch { return refuse(res, 404, 'NOT_FOUND'); }
+    if (file.includes('\0')) return refuse(res, 404, 'NOT_FOUND');
     if (!file.startsWith(publicDir + path.sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return refuse(res, 404, 'NOT_FOUND');
     res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream');
     res.end(req.method === 'HEAD' ? undefined : readFileSync(file));
