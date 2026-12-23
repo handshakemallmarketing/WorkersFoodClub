@@ -40,6 +40,7 @@ export function mainPushTrigger(source) {
 export function productionMutationCapability(source) {
   return /environment:\s*(?:\n\s+name:\s*)?['"]?production['"]?/.test(source)
     || /secrets(?:\.VERCEL_TOKEN|\[['"]VERCEL_TOKEN['"]\])/.test(source)
+    || /secrets(?:\.RAILWAY_|\[['"]RAILWAY_)/.test(source)
     || /secrets:\s*inherit/.test(source)
     || /id-token:\s*write/.test(source)
     || /uses:\s*[^\n]*\.github\/workflows\//.test(source)
@@ -68,7 +69,16 @@ export function applicationAccessEnableWriter(source) {
   });
 }
 
+/** Railway approval is entered by hand: no workflow, allowlisted or not, may write it. */
+export function railwayAuthorizationWriter(source) {
+  return /\brailway(?:\s+(?:variables?|up|run)\b|\.(?:com|app)\/graphql)/.test(source)
+    && /PRODUCTION_APPLICATION_ACCESS_(?:AUTHORIZED_SHA|ENABLED)/.test(source);
+}
+
 export function assertSafeWorkflow({ filename, source, governedSha }) {
+  if (railwayAuthorizationWriter(source)) {
+    throw new Error(`RAILWAY_AUTHORIZATION_WRITE_FORBIDDEN:${filename}`);
+  }
   if (productionMutationCapability(source) && !PRODUCTION_MUTATION_WORKFLOW_ALLOWLIST.has(filename)) {
     throw new Error(`UNALLOWLISTED_PRODUCTION_MUTATION_WORKFLOW:${filename}`);
   }

@@ -40,3 +40,12 @@ Add each new address to the Google and OIDC allowed origins and redirect address
 
 ## Rollback
 Vercel stays unchanged until Railway has passed. To go back: point the address at Vercel, set `RENEWAL_CRON_ENABLED` off on Railway, and confirm Vercel's daily job is on.
+
+## Approving a version for live members
+Only Will does this, by hand, in Railway. No GitHub workflow may set either variable (the workflow check rejects it).
+
+1. Choose the commit on the test site and record it in a new file, `docs/governance/PRODUCTION_APPLICATION_ACCESS_ACTIVATION-RAILWAY-v1.json`: the commit, who approved it, the date, and `"revoked": false`.
+2. On the live `web` service, set `PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA` to that commit and `PRODUCTION_APPLICATION_ACCESS_ENABLED=true`.
+3. Deploy that commit. Any other commit is refused.
+
+To withdraw approval, remove `PRODUCTION_APPLICATION_ACCESS_ENABLED`, redeploy, and set `"revoked": true` in the record. The existing activation, rollback and rehearsal workflows act on Vercel only.
