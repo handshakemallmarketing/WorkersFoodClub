@@ -47,6 +47,11 @@ export default async function handler(req, res, options = {}) {
 
     // Multi-level rate limiting: fail closed silently (uniform response either way).
     const ip = requestRateLimitKey(req);
+    if (env.RATE_LIMIT_DEBUG === 'true') { // TEMPORARY diagnostic: short hashes only, never raw addresses
+      const h = (v) => createHash('sha256').update(String(v ?? '')).digest('hex').slice(0, 8);
+      const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim());
+      console.log('rate-limit-debug', JSON.stringify({ key: h(ip), xffCount: xff.length, xff: xff.map(h), realIp: h(req.headers['x-real-ip']), socket: h(req.socket?.remoteAddress) }));
+    }
     const ipLimit = await sql`SELECT allowed FROM record_rate_limit_event(${`rl:${randomUUID()}`},'ENROLLMENT_START_IP',${ip},3600,30,${nowIso})`;
     const destLimit = await sql`SELECT allowed FROM record_rate_limit_event(${`rl:${randomUUID()}`},'VERIFICATION_SEND_PHONE',${contact.normalized},900,5,${nowIso})`;
     const rateLimited = ipLimit[0]?.allowed !== true || destLimit[0]?.allowed !== true;
