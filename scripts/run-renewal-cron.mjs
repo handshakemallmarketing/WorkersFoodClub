@@ -12,7 +12,17 @@ export async function runRenewal({ env, fetchImpl }) {
       redirect: 'error',
       signal: AbortSignal.timeout(60_000),
     });
-    console.log('renewal job', response.status, await response.text());
+    // Log counts only: the response lists membership and invoice IDs, which do not belong in job logs.
+    let body = null;
+    try { body = JSON.parse(await response.text()); } catch { /* not JSON: log the status only */ }
+    const count = (v) => (Array.isArray(v) ? v.length : undefined);
+    console.log('renewal job', response.status, JSON.stringify({
+      ok: body?.ok === true,
+      error: typeof body?.error === 'string' ? body.error : undefined,
+      invoicesIssued: Number.isInteger(body?.invoicesIssued) ? body.invoicesIssued : undefined,
+      graced: count(body?.gracedMembershipIds),
+      restricted: count(body?.restrictedMembershipIds),
+    }));
     return response.ok ? 0 : 1;
   } catch (error) {
     console.error('renewal job failed', error?.message);

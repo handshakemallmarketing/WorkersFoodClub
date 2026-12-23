@@ -29,3 +29,12 @@ test('a refused or failed run exits 1', async () => {
   assert.equal(await runRenewal({ env: { ...env, CRON_SECRET: '' }, fetchImpl: recorder().fetchImpl }), 1);
   assert.equal(await runRenewal({ env: { ...env, APP_URL: 'http://app.example' }, fetchImpl: recorder().fetchImpl }), 1);
 });
+test('the job log carries counts, never membership or invoice IDs', async () => {
+  const body = JSON.stringify({ ok: true, invoicesIssued: 1, invoiceIds: ['inv-SECRET-1'], gracedMembershipIds: ['mem-SECRET-2'], restrictedMembershipIds: [] });
+  const lines = [], original = console.log;
+  console.log = (...a) => lines.push(a.join(' '));
+  try { await runRenewal({ env, fetchImpl: async () => ({ ok: true, status: 200, text: async () => body }) }); } finally { console.log = original; }
+  const out = lines.join('\n');
+  assert.doesNotMatch(out, /SECRET/);
+  assert.match(out, /"invoicesIssued":1/); assert.match(out, /"graced":1/); assert.match(out, /"restricted":0/);
+});
