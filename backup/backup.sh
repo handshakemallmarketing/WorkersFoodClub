@@ -1,55 +1,27 @@
 #!/bin/sh
-# Dump the database, check the dump is restorable-looking, upload it, check the upload, prune old ones.
-# Any failure exits non-zero, so the cron run shows as failed in Railway. Never prints DATABASE_URL.
-set -eu
-
-: "${DATABASE_URL:?DATABASE_URL is required}"
-: "${S3_BUCKET:?S3_BUCKET is required}"
-: "${S3_ENDPOINT:?S3_ENDPOINT is required}"
-: "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}"
-: "${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}"
-export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
-
-PREFIX="${BACKUP_PREFIX:-db}"
-KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
-MIN_KEEP="${BACKUP_MIN_KEEP:-7}"       # never prune below this many files
+# Runs the backup (run.sh). If it fails, emails an alert through Resend when configured:
+#   RESEND_API_KEY (send-only key), ALERT_EMAIL (recipient), ALERT_FROM (a verified sender address).
+# The job still exits non-zero either way, so the failed run also shows in Railway.
 WORK="${BACKUP_WORKDIR:-/tmp}"
-S3="aws s3 --endpoint-url $S3_ENDPOINT"
+LOG="$WORK/backup-run.log"
 
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
-file="$WORK/$stamp.dump"
+sh "$(dirname "$0")/run.sh" > "$LOG" 2>&1
+code=$?
+cat "$LOG"
+[ "$code" -eq 0 ] && exit 0
 
-echo "dumping ($stamp)"
-pg_dump --format=custom --no-owner --no-privileges --file="$file" "$DATABASE_URL"
+if [ -z "${RESEND_API_KEY:-}" ] || [ -z "${ALERT_EMAIL:-}" ] || [ -z "${ALERT_FROM:-}" ]; then
+  echo "alert not sent: RESEND_API_KEY, ALERT_EMAIL and ALERT_FROM are not all set"
+  exit "$code"
+fi
 
-size=$(wc -c < "$file")
-[ "$size" -gt 1024 ] || { echo "FAILED: dump is only $size bytes"; exit 1; }
+# Last lines of the log, with any connection string removed, escaped for JSON.
+tail_text=$(tail -n 12 "$LOG" | tr '\t\r' '  ' | tr -d '\000-\010\013\014\016-\037' | sed -E 's#[a-z]+://[^ ]*#[redacted-url]#g' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk '{printf "%s\\n", $0}')
+label="${BACKUP_PREFIX:-db}"
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+payload=$(printf '{"from":"%s","to":["%s"],"subject":"Database backup FAILED (%s)","text":"The %s database backup failed at %s (exit code %s).\\n\\nLast output:\\n%s\\nCheck the db-backup service logs in Railway. Until it succeeds, the newest backup is out of date."}' \
+  "$ALERT_FROM" "$ALERT_EMAIL" "$label" "$label" "$now" "$code" "$tail_text")
 
-# Reading the archive's table of contents proves it is a complete, well-formed dump.
-pg_restore --list "$file" > "$WORK/$stamp.list"
-tables=$(grep -c "TABLE DATA" "$WORK/$stamp.list" || true)
-[ "$tables" -gt 0 ] || { echo "FAILED: dump holds no table data"; exit 1; }
-
-key="$PREFIX/$stamp.dump"
-$S3 cp "$file" "s3://$S3_BUCKET/$key" --only-show-errors
-
-remote=$($S3 ls "s3://$S3_BUCKET/$key" | awk '{print $3}')
-[ "$remote" = "$size" ] || { echo "FAILED: uploaded $remote bytes, expected $size"; exit 1; }
-echo "ok: $key, $size bytes, $tables tables with data"
-rm -f "$file" "$WORK/$stamp.list"
-
-# Prune: delete dumps older than KEEP_DAYS, but always keep the newest MIN_KEEP.
-cutoff=$(date -u -d "@$(( $(date -u +%s) - KEEP_DAYS * 86400 ))" +%Y%m%d)
-names=$($S3 ls "s3://$S3_BUCKET/$PREFIX/" | awk '{print $4}' | grep -E '^[0-9]{8}T[0-9]{6}Z\.dump$' | sort)
-total=$(printf '%s\n' "$names" | grep -c . || true)
-removable=$(( total - MIN_KEEP ))
-for name in $names; do
-  [ "$removable" -gt 0 ] || break
-  day=${name%%T*}
-  if [ "$day" -lt "$cutoff" ]; then
-    $S3 rm "s3://$S3_BUCKET/$PREFIX/$name" --only-show-errors
-    echo "pruned $name"
-    removable=$(( removable - 1 ))
-  fi
-done
-echo "done: $total backups kept (before pruning)"
+if curl -sS -m 20 -o /dev/null -w "alert email: HTTP %{http_code}\n" -X POST https://api.resend.com/emails \
+  -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d "$payload"; then :; else echo "alert email could not be sent"; fi
+exit "$code"
