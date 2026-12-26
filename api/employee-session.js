@@ -16,7 +16,7 @@ export default async function handler(req,res,options={}){
   const secret=options.employeeSessionSecret||process.env.EMPLOYEE_SESSION_SECRET;if(typeof secret!=='string'||secret.length<32)return res.status(503).json({ok:false,error:'EMPLOYEE_SESSION_NOT_CONFIGURED'});
   const connectionString=options.databaseUrl||process.env.DATABASE_URL;if(!connectionString&&!options.sql)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
   try{
-    let sql=options.sql;if(!sql){const {neon}=await import('@neondatabase/serverless');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
+    let sql=options.sql;if(!sql){const {neon}=await import('../lib/pg-sql.js');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
     const bindings=await sql`SELECT participant_id,state FROM application_identity_binding WHERE issuer=${verified.principal.issuer} AND subject=${verified.principal.subject} LIMIT 2`;
     if(bindings.length!==1)return res.status(403).json({ok:false,error:'APPLICATION_IDENTITY_NOT_BOUND'});if(String(bindings[0].state)!=='ACTIVE')return res.status(403).json({ok:false,error:'APPLICATION_PRINCIPAL_DISABLED'});
     const participantId=String(bindings[0].participant_id);

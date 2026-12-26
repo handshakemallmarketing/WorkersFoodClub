@@ -33,7 +33,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('@neondatabase/serverless'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('../lib/pg-sql.js'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
     const now = options.now ?? Date.now(), nowIso = new Date(now).toISOString();
     const sessionId = `member-session:${sha(token)}`;
 

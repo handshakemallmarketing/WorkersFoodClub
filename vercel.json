@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm add -w --lockfile=false @neondatabase/serverless@1.1.0 && pnpm run build",
+  "buildCommand": "pnpm run build",
   "rewrites": [
     { "source": "/employee", "destination": "/employee.html" },
     { "source": "/catalog-admin", "destination": "/catalog-admin.html" },

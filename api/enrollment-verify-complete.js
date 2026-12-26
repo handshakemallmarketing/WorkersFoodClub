@@ -21,7 +21,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { if (!env.DATABASE_URL) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' }); const { neon } = await import('@neondatabase/serverless'); sql = neon(env.DATABASE_URL, { fetchOptions: { signal: AbortSignal.timeout(4000) } }); }
+    if (!sql) { if (!env.DATABASE_URL) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' }); const { neon } = await import('../lib/pg-sql.js'); sql = neon(env.DATABASE_URL, { fetchOptions: { signal: AbortSignal.timeout(4000) } }); }
     const now = new Date(Number(options.now ?? Date.now())).toISOString();
     const sessionToken = `wfc_${randomBytes(32).toString('base64url')}`, sessionId = `member-session:${sha(sessionToken)}`;
     const sessionExpiresAt = new Date(Number(options.now ?? Date.now()) + 12 * 60 * 60 * 1000).toISOString();

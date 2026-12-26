@@ -13,7 +13,7 @@ export default async function handler(req,res){
  const obligationId=typeof req.body?.obligationId==='string'?req.body.obligationId:'';const requestId=typeof req.body?.requestId==='string'?req.body.requestId:'';
  if(!OBLIGATION_ID_RE.test(obligationId))return res.status(400).json({ok:false,error:'OBLIGATION_ID_INVALID'});if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  try{
-  const {neon}=await import('@neondatabase/serverless');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;
   if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}
   const remedyId=durableId('remedy'),eventId=durableId('event'),commandId=durableId('command');
@@ -48,7 +48,7 @@ export default async function handler(req,res){
    ) SELECT r.* FROM remedy r JOIN cmd ON true JOIN ev ON ev.event_id=r.authorize_event_id`;
   if(!rows[0])return res.status(409).json({ok:false,error:'NO_SETTLED_REFUNDABLE_AMOUNT'});return res.status(201).json({ok:true,remedy:serialize(rows[0],false)});
  }catch(error){
-  if(error?.code==='23505'){try{const {neon}=await import('@neondatabase/serverless');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}}catch{}}
+  if(error?.code==='23505'){try{const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}}catch{}}
   console.error('Refund authorization failed',{name:error?.name,code:error?.code,message:error?.message});return res.status(503).json({ok:false,error:'REFUND_AUTHORIZATION_FAILED'});
  }
 }

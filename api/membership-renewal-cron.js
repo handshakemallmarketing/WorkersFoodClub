@@ -38,7 +38,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('@neondatabase/serverless'); sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(9000) } }); }
+    if (!sql) { const { neon } = await import('../lib/pg-sql.js'); sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(9000) } }); }
     const now = options.now ?? Date.now();
     const subscriptionYear = new Date(now).getUTCFullYear();
     const annualFeeMinor = (options.annualFeeMinor ?? (await resolveAnnualFeeMinor({ sql, env }))?.amountMinor);
