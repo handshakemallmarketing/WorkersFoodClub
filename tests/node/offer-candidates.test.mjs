@@ -29,3 +29,10 @@ test('the operator summary ranks candidates first by verified interest and count
   assert.match(s, /ORDER BY \(o\.status='COMING_SOON'\) DESC, count\(\*\) FILTER \(WHERE r\.participant_id IS NOT NULL OR r\.verified_at IS NOT NULL\) DESC/);
   assert.match(s, /sum\(r\.quantity\) FILTER \(WHERE r\.participant_id IS NOT NULL OR r\.verified_at IS NOT NULL\)/);
 });
+
+test('editing an unpriced candidate keeps the price blank and promoting needs a real price', () => {
+  const s = read('public/catalog-admin.js');
+  assert.match(s, /hasPrice\?\(Number\(edit\.dataset\.price\)\/100\)\.toFixed\(2\):''/);
+  assert.match(s, /priceMinor:priceGhs\.trim\(\)===''\?null:Math\.round/);
+  assert.match(s, /priceGhs\.trim\(\)===''&&status!=='COMING_SOON'/);
+});
