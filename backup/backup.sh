@@ -1,11 +1,11 @@
 #!/bin/sh
-# Runs the backup (run.sh). If it fails, emails an alert (see alert.sh for the variables it needs).
+# Runs the backup script (run.sh for Postgres, or BACKUP_SCRIPT, e.g. d1.sh). If it fails, emails an alert (see alert.sh for the variables it needs).
 # The job still exits non-zero either way, so the failed run also shows in Railway.
 HERE="$(dirname "$0")"
 WORK="${BACKUP_WORKDIR:-/tmp}"
 LOG="$WORK/backup-run.log"
 
-sh "$HERE/run.sh" > "$LOG" 2>&1
+sh "$HERE/${BACKUP_SCRIPT:-run.sh}" > "$LOG" 2>&1
 code=$?
 cat "$LOG"
 [ "$code" -eq 0 ] && exit 0

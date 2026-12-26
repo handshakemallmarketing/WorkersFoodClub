@@ -9,6 +9,7 @@ HERE="$(dirname "$0")"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
 PREFIX="${BACKUP_PREFIX:-db}"
 MAX_AGE_HOURS="${MAX_AGE_HOURS:-36}"
+EXT="${BACKUP_EXT:-dump}"   # dump for Postgres backups, sql for D1 exports
 label="$PREFIX"
 
 problem() {
@@ -24,11 +25,11 @@ if ! listing=$(aws s3 --endpoint-url "$S3_ENDPOINT" ls "s3://$S3_BUCKET/$PREFIX/
   [ -n "$listing" ] && problem "Could not list the backup bucket: $(echo "$listing" | tail -n 3)"
   problem "No backup files found under $PREFIX/ in the bucket."
 fi
-newest=$(echo "$listing" | awk '{print $4}' | grep -E '^[0-9]{8}T[0-9]{6}Z\.dump$' | sort | tail -n 1)
+newest=$(echo "$listing" | awk '{print $4}' | grep -E "^[0-9]{8}T[0-9]{6}Z\.$EXT\$" | sort | tail -n 1)
 [ -n "$newest" ] || problem "No backup files found under $PREFIX/ in the bucket."
 
 # Age in hours from the UTC stamp in the file name (portable: no date -d).
-age=$(echo "${newest%.dump}" | awk -v now="$(date -u +%s)" '{
+age=$(echo "${newest%.$EXT}" | awk -v now="$(date -u +%s)" '{
   y=substr($0,1,4)+0; m=substr($0,5,2)+0; d=substr($0,7,2)+0
   hh=substr($0,10,2)+0; mi=substr($0,12,2)+0; ss=substr($0,14,2)+0
   if (m<=2) { y-=1; m+=12 }
