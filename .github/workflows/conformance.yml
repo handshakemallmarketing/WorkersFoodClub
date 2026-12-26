@@ -69,7 +69,6 @@ jobs:
         if: github.head_ref == 'launch-j20-reconcile-current-main' || github.ref_name == 'launch-j20-reconcile-current-main'
         run: bash scripts/test-j20-postgres-durability.sh
       - run: bash scripts/test-postgres-backup-restore.sh
-      - run: pnpm add -Dw --lockfile=false pg@8.13.1
       - run: node scripts/test-postgres-adapter-race.mjs
       - name: Wait for exact-head Vercel deployment
         if: >-

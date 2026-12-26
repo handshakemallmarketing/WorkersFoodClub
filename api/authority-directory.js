@@ -85,7 +85,7 @@ export default async function handler(req, res, options = {}) {
   try {
     let sql = options.sql;
     if (!sql) {
-      const { neon } = await import('@neondatabase/serverless');
+      const { neon } = await import('../lib/pg-sql.js');
       sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(5000) } });
     }
 
