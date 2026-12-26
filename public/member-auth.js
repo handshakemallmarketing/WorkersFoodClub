@@ -1,6 +1,6 @@
 (() => {
   const upstream = window.fetch.bind(window);
-  const protectedPaths = new Set(['/api/member-orders', '/api/member-notifications', '/api/commit-sandbox', '/api/pay-sandbox', '/api/accept-fulfillment']);
+  const protectedPaths = new Set(['/api/member-orders', '/api/member-notifications', '/api/commit-sandbox', '/api/pay-sandbox', '/api/accept-fulfillment', '/api/offer-intent']);
   const remediationPaths = new Set(['/api/membership-status']);
   let token = null;
   let memberAccess = false;
