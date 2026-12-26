@@ -43,15 +43,27 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:kernel
-      # The Postgres service container is version 16. The runner image's default pg_dump is newer and writes
-      # settings (for example transaction_timeout) that a 16 server rejects on restore, so use the 16 client.
+      # The Postgres service container is version 16. The runner image's own pg_dump is newer and writes settings
+      # (for example transaction_timeout) that a 16 server rejects on restore, and its package archive no longer
+      # carries a 16 client. Run pg_dump and pg_restore from the postgres:16 image (already pulled for the
+      # service) through small wrappers placed first on PATH. They run as the runner's user and share the host
+      # network and temp directory, so the proof script needs no change.
       - name: Use the PostgreSQL 16 client tools
         run: |
           set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y -q postgresql-client-16
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
-          /usr/lib/postgresql/16/bin/pg_dump --version
+          tools="$RUNNER_TEMP/pg16-tools"
+          mkdir -p "$tools"
+          for tool in pg_dump pg_restore; do
+            cat > "$tools/$tool" <<'WRAPPER'
+          #!/usr/bin/env bash
+          tmp="${TMPDIR:-/tmp}"
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" -v "$tmp:$tmp" postgres:16 TOOL "$@"
+          WRAPPER
+            sed -i "s/TOOL/$tool/" "$tools/$tool"
+            chmod +x "$tools/$tool"
+          done
+          echo "$tools" >> "$GITHUB_PATH"
+          "$tools/pg_dump" --version
       - run: bash scripts/test-postgres-durability.sh
       - name: J20 PostgreSQL transaction invariant
         if: github.head_ref == 'launch-j20-reconcile-current-main' || github.ref_name == 'launch-j20-reconcile-current-main'
