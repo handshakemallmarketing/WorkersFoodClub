@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import pg from 'pg';
 import { neon, poolConfig, closePools } from '../../lib/pg-sql.js';
 
 const URL_ = process.env.PG_SQL_TEST_URL;
@@ -53,6 +54,36 @@ live('against a real database: tag, parameters, rows, errors, transactions', asy
     sql`INSERT INTO pg_sql_t(id) VALUES (${'a'})`,
   ]), (e) => e.code === '23505');
   assert.deepEqual(await sql`SELECT id FROM pg_sql_t WHERE id = 't2'`, [], 'failed transaction rolled back');
+  // a timestamp with microseconds comes back as a Date (milliseconds); the activation-style predicate must still match it
+  await sql`INSERT INTO pg_sql_t(id, at) VALUES (${'us'}, ${'2026-12-26T10:00:00.123456Z'})`;
+  const [us] = await sql`SELECT at FROM pg_sql_t WHERE id = ${'us'}`;
+  const hit = await sql`SELECT id FROM pg_sql_t WHERE id = ${'us'} AND at BETWEEN (${us.at}::timestamptz - interval '1 millisecond') AND (${us.at}::timestamptz + interval '1 millisecond')`;
+  assert.deepEqual(hit, [{ id: 'us' }]);
+  const miss = await sql`SELECT id FROM pg_sql_t WHERE id = ${'us'} AND at = ${us.at}`;
+  assert.deepEqual(miss, [], 'exact equality on the Date does lose the microseconds (why the predicate uses a window)');
+  // an already-expired signal sends nothing
+  const dead = AbortSignal.abort(new Error('DEADLINE'));
+  await assert.rejects(neon(URL_, { fetchOptions: { signal: dead } })`INSERT INTO pg_sql_t(id) VALUES (${'late'})`, /DEADLINE/);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(await sql`SELECT id FROM pg_sql_t WHERE id = 'late'`, []);
   await sql`DROP TABLE pg_sql_t`;
   await closePools();
+});
+
+test('an expired request signal dispatches no query and no transaction', async () => {
+  const origQuery = pg.Pool.prototype.query, origConnect = pg.Pool.prototype.connect;
+  let dispatched = 0;
+  pg.Pool.prototype.query = function () { dispatched += 1; return Promise.resolve({ rows: [] }); };
+  pg.Pool.prototype.connect = function () { dispatched += 1; return Promise.reject(new Error('connect')); };
+  try {
+    const controller = new AbortController();
+    controller.abort(new Error('DEADLINE'));
+    const sql = neon('postgresql://u@127.0.0.1:1/x?sslmode=disable', { fetchOptions: { signal: controller.signal } });
+    await assert.rejects(sql`INSERT INTO t VALUES (${1})`, /DEADLINE/);
+    await assert.rejects(sql.transaction([sql`INSERT INTO t VALUES (${1})`]), /DEADLINE/);
+    assert.equal(dispatched, 0);
+    const fresh = neon('postgresql://u@127.0.0.1:1/x?sslmode=disable');
+    assert.deepEqual(await fresh`SELECT 1`, []);
+    assert.equal(dispatched, 1, 'without an aborted signal the query is sent');
+  } finally { pg.Pool.prototype.query = origQuery; pg.Pool.prototype.connect = origConnect; await closePools(); }
 });
