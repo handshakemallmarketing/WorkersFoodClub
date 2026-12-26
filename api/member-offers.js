@@ -2,7 +2,7 @@ export default async function handler(req, res, options = {}) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ ok:false,error:'METHOD_NOT_ALLOWED' }); }
   const env=options.env||process.env;const connectionString=options.sql?'injected':env.DATABASE_URL;if(!connectionString)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
   try {
-    let sql=options.sql;if(!sql){const {neon}=await import('../lib/pg-sql.js');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(3000)}});}
+    let sql=options.sql;if(!sql){const {neon}=await import('@wfc/db');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(3000)}});}
     const rows=await sql`SELECT offer_id,name,description,unit_quantity,unit,price_minor,currency,fulfillment_method,status,sort_order,min_order_quantity,max_order_quantity,campaign_capacity,updated_at FROM preview_member_offer ORDER BY sort_order ASC`;
     // Public tap count per offer. A failure here must never take the catalog down, so it falls back to zero.
     const interest=new Map();try{for(const r of await sql`SELECT offer_id,count(*)::int AS n FROM offer_intent_response GROUP BY offer_id`)interest.set(String(r.offer_id),Number(r.n));}catch{}

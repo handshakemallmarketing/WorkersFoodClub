@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GENERIC_REPLY,RETENTION_DAYS,writesEnabled,validateGuestAnswer} from '../../lib/offer-intent-policy.js';
 
-const env={VERCEL_ENV:'preview'};
+const env={APP_ENV:'preview'};
 const ok={offerId:'offer-1',name:'Ama Mensah',phone:'024 123 4567'};
 const code=(f)=>{try{f();}catch(e){return e.code;}return null;};
 
 test('writes are enabled in preview, blocked in production unless flagged',()=>{
-  assert.equal(writesEnabled({VERCEL_ENV:'preview'}),true);
-  assert.equal(writesEnabled({VERCEL_ENV:'production'}),false);
-  assert.equal(writesEnabled({VERCEL_ENV:'production',OFFER_INTENT_WRITES_ENABLED:'true'}),true);
+  assert.equal(writesEnabled({APP_ENV:'preview'}),true);
+  assert.equal(writesEnabled({APP_ENV:'production'}),false);
+  assert.equal(writesEnabled({APP_ENV:'production',OFFER_INTENT_WRITES_ENABLED:'true'}),true);
 });
 test('name is required and at most 120 characters',()=>{
   assert.equal(code(()=>validateGuestAnswer({...ok,name:''},env)),'NAME_REQUIRED');

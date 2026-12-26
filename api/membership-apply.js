@@ -1,8 +1,9 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 import { normalizeSmsRecipient } from '../lib/member-auth-challenge-delivery.js';
 
-function requireApplicationAccess(env){if((env.VERCEL_ENV||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
+function requireApplicationAccess(env){if((appEnvironment(env)||'unknown')==='preview')return{ok:true};return requireProductionApplicationAccess(env);}
 const clean=(v,max)=>typeof v==='string'&&v.trim()?v.trim().slice(0,max):null;
 const emailOk=v=>!v||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 function reviewMode(env){return String(env.MEMBERSHIP_APPLICATION_REVIEW_MODE||'AUTO').toUpperCase()==='MANUAL'?'MANUAL':'AUTO';}
@@ -18,7 +19,7 @@ export default async function handler(req,res,options={}){
  const connectionString=options.databaseUrl||env.DATABASE_URL;if(!connectionString&&!options.sql)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  let stage='CONNECT_DATABASE';
  try{
-  let sql=options.sql;if(!sql){const{neon}=await import('../lib/pg-sql.js');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
+  let sql=options.sql;if(!sql){const{neon}=await import('@wfc/db');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});}
   const applicationId=`application:${randomUUID()}`,applicantReference=`applicant:${randomUUID()}`;
   if(mode==='MANUAL'){stage='CREATE_APPLICATION';await sql`INSERT INTO membership_application(application_id,issuer,subject,full_name,email,phone,government_employer,applicant_reference,contact_note,review_mode,review_status) VALUES (${applicationId},NULL,NULL,${fullName},${email},${phone},${governmentEmployer},${applicantReference},${contactNote},'MANUAL','PENDING')`;res.setHeader('Cache-Control','no-store');return res.status(201).json({ok:true,applicationId,applicantReference,state:'SUBMITTED',reviewRequired:true,membershipProvisioned:false});}
   // AUTO mode no longer provisions a membership directly from this endpoint (BLV2-DEC-031:

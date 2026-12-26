@@ -21,13 +21,13 @@ function fakeSql({limited=false,offerStatus='OPEN',verified=false}={}){
   return sql;
 }
 const guest={offerId:'offer-1',name:'Ama Mensah',phone:'024 123 4567'};
-const opts=(sql,extra={})=>({env:{VERCEL_ENV:'preview'},sql,code:123456,deliverChallenge:async()=>{},now:Date.parse('2026-12-26T00:00:00Z'),...extra});
+const opts=(sql,extra={})=>({env:{APP_ENV:'preview'},sql,code:123456,deliverChallenge:async()=>{},now:Date.parse('2026-12-26T00:00:00Z'),...extra});
 const post=(body,headers={})=>({method:'POST',headers,body});
 
 test('rejects non-POST',async()=>{const r=response();await handler({method:'GET',headers:{}},r,opts(fakeSql()));assert.equal(r.out.statusCode,405)});
 test('production blocks writes unless enabled',async()=>{
   const sql=fakeSql(),r=response();
-  await handler(post(guest),r,opts(sql,{env:{VERCEL_ENV:'production'}}));
+  await handler(post(guest),r,opts(sql,{env:{APP_ENV:'production'}}));
   assert.equal(r.out.statusCode,403);assert.equal(r.out.body.error,'OFFER_INTENT_DISABLED_IN_PRODUCTION');assert.equal(sql.calls.length,0);
 });
 test('guest without a name or a phone stores nothing',async()=>{

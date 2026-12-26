@@ -89,16 +89,16 @@ async function invokePaystackWebhook(rawBody, signature) {
   status(code){statusCode=code;return this;},
   json(value){payload=value;return value;}
  };
- const priorEnv=process.env.VERCEL_ENV;
+ const priorEnv=process.env.APP_ENV;
  const priorSecret=process.env.PAYSTACK_SECRET_KEY;
- process.env.VERCEL_ENV='preview';
+ process.env.APP_ENV='preview';
  process.env.PAYSTACK_SECRET_KEY='sk_test_webhook_boundary';
  try{
   await paystackRehearsalHandler(req,res);
   return {statusCode,payload,headers};
  }finally{
-  if(priorEnv===undefined) delete process.env.VERCEL_ENV;
-  else process.env.VERCEL_ENV=priorEnv;
+  if(priorEnv===undefined) delete process.env.APP_ENV;
+  else process.env.APP_ENV=priorEnv;
   if(priorSecret===undefined) delete process.env.PAYSTACK_SECRET_KEY;
   else process.env.PAYSTACK_SECRET_KEY=priorSecret;
  }
@@ -159,17 +159,17 @@ async function invokePaystackManual(body,{vercelEnv='preview',paystackSecret='sk
   status(code){statusCode=code;return this;},
   json(value){payload=value;return value;}
  };
- const priorEnv=process.env.VERCEL_ENV;
+ const priorEnv=process.env.APP_ENV;
  const priorPaystackSecret=process.env.PAYSTACK_SECRET_KEY;
- process.env.VERCEL_ENV=vercelEnv;
+ process.env.APP_ENV=vercelEnv;
  if(paystackSecret===null) delete process.env.PAYSTACK_SECRET_KEY;
  else process.env.PAYSTACK_SECRET_KEY=paystackSecret;
  try{
   await paystackRehearsalHandler(req,res);
   return {statusCode,payload,headers};
  }finally{
-  if(priorEnv===undefined) delete process.env.VERCEL_ENV;
-  else process.env.VERCEL_ENV=priorEnv;
+  if(priorEnv===undefined) delete process.env.APP_ENV;
+  else process.env.APP_ENV=priorEnv;
   if(priorPaystackSecret===undefined) delete process.env.PAYSTACK_SECRET_KEY;
   else process.env.PAYSTACK_SECRET_KEY=priorPaystackSecret;
  }

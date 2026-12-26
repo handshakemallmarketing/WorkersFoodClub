@@ -1,4 +1,3 @@
-import { REWRITES } from '../lib/http-runtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +6,7 @@ const memberShell = fs.readFileSync(new URL('../public/member-shell.js', import.
 const operatorHtml = fs.readFileSync(new URL('../public/operator-fulfillment.html', import.meta.url), 'utf8');
 const operatorJs = fs.readFileSync(new URL('../public/operator-fulfillment.js', import.meta.url), 'utf8');
 const employeeHtml = fs.readFileSync(new URL('../public/employee.html', import.meta.url), 'utf8');
-const vercelJson = { rewrites: Object.entries(REWRITES).map(([source, destination]) => ({ source, destination })) };
+const vercelJson = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 
 test('auth.js now attaches bearer tokens to catalog-admin/catalog-offers (BLV2-DEC pre-existing bug fix)', () => {
   const protectedBlock = authJs.slice(authJs.indexOf('protectedReadPaths'), authJs.indexOf('protectedReadPaths') + 400);
@@ -53,7 +52,7 @@ test('employee.html links to the new operator fulfillment page', () => {
   assert.match(employeeHtml, /href="\/operator-fulfillment"/);
 });
 
-test('server rewrites /operator-fulfillment to the new page', () => {
+test('vercel.json rewrites /operator-fulfillment to the new page', () => {
   const rewrite = vercelJson.rewrites.find(r => r.source === '/operator-fulfillment');
   assert.ok(rewrite, 'expected an /operator-fulfillment rewrite');
   assert.equal(rewrite.destination, '/operator-fulfillment.html');

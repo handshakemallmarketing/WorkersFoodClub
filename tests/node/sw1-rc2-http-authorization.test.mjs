@@ -31,7 +31,7 @@ function token(overrides = {}) {
 
 test('RC2 preview HTTP authorization fails closed in production', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'production';
+  process.env.APP_ENV = 'production';
 
   const result = verifyPreviewApiToken(
     req(token()),
@@ -44,23 +44,23 @@ test('RC2 preview HTTP authorization fails closed in production', () => {
   assert.equal(result.error, 'PREVIEW_AUTH_PREVIEW_ONLY');
 });
 
-test('RC2 preview HTTP authorization fails closed on an unset or unrecognized VERCEL_ENV, not just production', () => {
+test('RC2 preview HTTP authorization fails closed on an unset or unrecognized APP_ENV, not just production', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
   for (const value of [undefined, '', 'staging', 'Production', 'PREVIEW']) {
-    if (value === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = value;
+    if (value === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = value;
 
     const result = verifyPreviewApiToken(req(token()), 'member:orders.read', NOW);
-    assert.equal(result.ok, false, `expected VERCEL_ENV=${JSON.stringify(value)} to fail closed`);
+    assert.equal(result.ok, false, `expected APP_ENV=${JSON.stringify(value)} to fail closed`);
     assert.equal(result.status, 403);
     assert.equal(result.error, 'PREVIEW_AUTH_PREVIEW_ONLY');
   }
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 });
 
 test('RC2 HTTP authorization rejects missing credential', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const result = verifyPreviewApiToken(
     req(),
@@ -74,7 +74,7 @@ test('RC2 HTTP authorization rejects missing credential', () => {
 
 test('RC2 HTTP authorization rejects forged credential', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const valid = token();
   const forged = `${valid.slice(0, -1)}${valid.endsWith('A') ? 'B' : 'A'}`;
@@ -91,7 +91,7 @@ test('RC2 HTTP authorization rejects forged credential', () => {
 
 test('RC2 HTTP authorization rejects expired credential', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const expired = token({
     issuedAt: NOW_SEC - 600,
@@ -110,7 +110,7 @@ test('RC2 HTTP authorization rejects expired credential', () => {
 
 test('RC2 HTTP authorization rejects wrong scope', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const result = verifyPreviewApiToken(
     req(token()),
@@ -124,7 +124,7 @@ test('RC2 HTTP authorization rejects wrong scope', () => {
 
 test('RC2 HTTP authorization accepts bounded actor and scope', () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const result = verifyPreviewApiToken(
     req(token()),
@@ -139,7 +139,7 @@ test('RC2 HTTP authorization accepts bounded actor and scope', () => {
 
 test('RC2 HTTP authorization rejects authenticated actor mismatch', async () => {
   process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-  process.env.VERCEL_ENV = 'preview';
+  process.env.APP_ENV = 'preview';
 
   const responses = [];
   const res = {

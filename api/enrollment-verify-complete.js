@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 import { ensureAnnualMembershipInvoice } from '../lib/membership-annual-invoice.js';
@@ -5,7 +6,7 @@ import { resolveAnnualFeeMinor } from '../lib/membership-fee-configuration.js';
 
 const sha = v => createHash('sha256').update(String(v)).digest('hex');
 const newPrimaryMemberId = () => String(randomInt(100000000000,1000000000000));
-function access(env) { if ((env.VERCEL_ENV || 'unknown') === 'preview') return { ok: true }; return requireProductionApplicationAccess(env); }
+function access(env) { if ((appEnvironment(env) || 'unknown') === 'preview') return { ok: true }; return requireProductionApplicationAccess(env); }
 
 /** Handles both a new/resumed enrollment verification (`enrollment-challenge:` prefix,
  * provisions membership on first success) and an already-numbered member's sign-in
@@ -21,7 +22,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { if (!env.DATABASE_URL) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' }); const { neon } = await import('../lib/pg-sql.js'); sql = neon(env.DATABASE_URL, { fetchOptions: { signal: AbortSignal.timeout(4000) } }); }
+    if (!sql) { if (!env.DATABASE_URL) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' }); const { neon } = await import('@wfc/db'); sql = neon(env.DATABASE_URL, { fetchOptions: { signal: AbortSignal.timeout(4000) } }); }
     const now = new Date(Number(options.now ?? Date.now())).toISOString();
     const sessionToken = `wfc_${randomBytes(32).toString('base64url')}`, sessionId = `member-session:${sha(sessionToken)}`;
     const sessionExpiresAt = new Date(Number(options.now ?? Date.now()) + 12 * 60 * 60 * 1000).toISOString();

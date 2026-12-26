@@ -20,7 +20,7 @@ function world({code='123456',expiresInMs=600000,state='OPEN',attempts=0,known=t
   };
   return{sql,ch,lead,resp};
 }
-const opts=sql=>({env:{VERCEL_ENV:'preview'},sql,now:NOW});
+const opts=sql=>({env:{APP_ENV:'preview'},sql,now:NOW});
 const post=body=>({method:'POST',headers:{},body});
 
 test('correct code verifies the lead and uses the challenge',async()=>{

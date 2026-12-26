@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import crypto from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FULFILLMENT_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
@@ -65,11 +66,11 @@ async function processOne(sql, obligationId) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'}); }
-  if (process.env.VERCEL_ENV === 'production') return res.status(403).json({ok:false,error:'DEADLINE_PROCESSOR_NOT_LIVE_AUTHORIZED'});
+  if (appEnvironment() === 'production') return res.status(403).json({ok:false,error:'DEADLINE_PROCESSOR_NOT_LIVE_AUTHORIZED'});
   const principal = await requireApplicationAuth(req,res,'operator:fulfillment.manage',FULFILLMENT_CAPABLE_OPERATORS); if (!principal) return;
   const cs=process.env.DATABASE_URL; if(!cs) return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
   try {
-    const {neon}=await import('../lib/pg-sql.js'); const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(10000)}});
+    const {neon}=await import('@wfc/db'); const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(10000)}});
     const requestedId=String(req.body?.obligationId||'').trim();
     if(requestedId){const result=await processOne(sql,requestedId);if(!result.processed)return res.status(409).json({ok:false,error:result.error});return res.status(200).json({ok:true,idempotent:result.idempotent,disposition:result.disposition,cashRefundMinor:0,penaltyMinor:0});}
     const due=await sql`SELECT c.obligation_id FROM preview_member_commitment c JOIN preview_member_offer o ON o.offer_id=c.offer_id WHERE c.state='OPEN' AND c.deadline_processed_at IS NULL AND o.delivery_at IS NOT NULL AND o.demand_qualification_bps IS NOT NULL AND now() >= o.delivery_at - interval '24 hours' ORDER BY o.delivery_at,c.created_at LIMIT ${MAX_BATCH}`;

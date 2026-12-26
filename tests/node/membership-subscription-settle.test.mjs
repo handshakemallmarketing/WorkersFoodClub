@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import handler from '../../api/membership-subscription-settle.js';
 
 const NOW=Date.parse('2026-09-18T12:00:00Z');
-const PREVIEW_ENV={PRODUCTION_APPLICATION_ACCESS_ENABLED:'true',VERCEL_ENV:'preview'};
+const PREVIEW_ENV={PRODUCTION_APPLICATION_ACCESS_ENABLED:'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40),APP_ENV:'preview'};
 function req(body={invoiceId:'invoice:1',settlementEvidenceId:'evidence:1'},token='wfc_test_session'){return{method:'POST',headers:{'x-request-id':'req:settle',authorization:token?`Bearer ${token}`:''},body};}
 function res(){const r={statusCode:null,body:null,headers:{}};return{r,setHeader(k,v){r.headers[k]=v;},status(c){r.statusCode=c;return this;},json(b){r.body=b;return this;}};}
 function sqlFixture(result=[{membership_id:'membership:1',public_member_id:'WFC-P-PREISSUED',membership_state:'ACTIVE',standing:'ACTIVE',idempotent:false}]){
@@ -16,5 +16,5 @@ test('database evidence rejection fails closed',async()=>{const r=await invoke(s
 test('idempotent response reports current durable membership truth',async()=>{const r=await invoke(sqlFixture([{membership_id:'membership:1',public_member_id:'WFC-P-PREISSUED',membership_state:'SUSPENDED',standing:'SUSPENDED',idempotent:true}]));assert.equal(r.statusCode,200);assert.equal(r.body.idempotent,true);assert.equal(r.body.membershipState,'SUSPENDED');assert.equal(r.body.standing,'SUSPENDED');});
 test('untrusted caller rejected before database access',async()=>{const sql=sqlFixture(),r=await invoke(sql,{authorized:false});assert.equal(r.statusCode,401);assert.equal(sql.calls.length,0);});
 test('missing native member session is rejected before database access',async()=>{const sql=sqlFixture(),r=await invoke(sql,{token:''});assert.equal(r.statusCode,401);assert.equal(r.body.error,'MEMBER_SESSION_REQUIRED');assert.equal(sql.calls.length,0);});
-test('Production settlement stays separately withheld even with application access and settlement token',async()=>{const sql=sqlFixture(),r=await invoke(sql,{env:{PRODUCTION_APPLICATION_ACCESS_ENABLED:'true',VERCEL_ENV:'production'},authorized:true});assert.equal(r.statusCode,403);assert.equal(r.body.error,'PRODUCTION_MEMBERSHIP_SETTLEMENT_NOT_AUTHORIZED');assert.equal(sql.calls.length,0);});
+test('Production settlement stays separately withheld even with application access and settlement token',async()=>{const sql=sqlFixture(),r=await invoke(sql,{env:{PRODUCTION_APPLICATION_ACCESS_ENABLED:'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40),APP_ENV:'production'},authorized:true});assert.equal(r.statusCode,403);assert.equal(r.body.error,'PRODUCTION_MEMBERSHIP_SETTLEMENT_NOT_AUTHORIZED');assert.equal(sql.calls.length,0);});
 test('required identifiers are validated before database access',async()=>{const sql=sqlFixture(),r=await invoke(sql,{body:{invoiceId:'',settlementEvidenceId:'evidence:1'}});assert.equal(r.statusCode,400);assert.equal(sql.calls.length,0);});

@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { durableId } from '../lib/durable-runtime-semantics.js';
 const PREVIEW_OPERATOR_ID='preview:operator:001';
@@ -9,13 +10,13 @@ function canonicalJson(value){if(Array.isArray(value))return `[${value.map(canon
 function sameCommand(row,c){return String(row.case_id)===c.caseId&&String(row.to_state)===c.toState&&Number(row.state_version)===c.expectedVersion+1&&String(row.authn_subject_ref)===c.authnSubjectRef&&canonicalJson(row.evidence_refs??[])===canonicalJson(c.evidenceRefs);}
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
+ if(appEnvironment()!=='preview')return res.status(403).json({ok:false,error:'SUPPORT_CASE_WRITE_REQUIRES_PREVIEW'});
  const principal=await requireApplicationAuth(req,res,'operator:support.manage',PREVIEW_OPERATOR_ID);if(!principal)return;
  const requestId=String(req.body?.requestId??''),caseId=String(req.body?.caseId??''),toState=String(req.body?.toState??'');const expectedVersion=Number(req.body?.expectedVersion),evidenceRefs=req.body?.evidenceRefs??[];
  if(!REQUEST_ID_RE.test(requestId)||!SAFE.test(caseId)||!STATES.has(toState)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1||!validEvidenceRefs(evidenceRefs))return res.status(400).json({ok:false,error:'TRANSITION_INPUT_INVALID'});
  const authnSubjectRef=`preview-auth:${principal.subject}`;const command={caseId,toState,authnSubjectRef,expectedVersion,evidenceRefs};const connectionString=process.env.DATABASE_URL;if(!connectionString)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  let sql;
- try{const {neon}=await import('../lib/pg-sql.js');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});const prior=await sql`SELECT * FROM support_case_transition WHERE actor_id=${principal.actorId} AND command_idempotency_key=${requestId} LIMIT 1`;
+ try{const {neon}=await import('@wfc/db');sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});const prior=await sql`SELECT * FROM support_case_transition WHERE actor_id=${principal.actorId} AND command_idempotency_key=${requestId} LIMIT 1`;
   if(prior[0]){if(!sameCommand(prior[0],command))return res.status(409).json({ok:false,error:'SUPPORT_CASE_TRANSITION_REBOUND'});return res.status(200).json({ok:true,transition:prior[0],idempotent:true});}
   const current=await sql`SELECT state,state_version FROM support_case WHERE case_id=${caseId} LIMIT 1`;
   if(current[0]&&Number(current[0].state_version)===expectedVersion&&!ALLOWED[String(current[0].state)]?.has(toState))return res.status(409).json({ok:false,error:'SUPPORT_CASE_TRANSITION_NOT_ALLOWED'});

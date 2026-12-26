@@ -15,7 +15,7 @@ function response(){
 }
 
 async function run(env){
-  const prior={VERCEL_ENV:process.env.VERCEL_ENV,DATABASE_URL:process.env.DATABASE_URL};
+  const prior={APP_ENV:process.env.APP_ENV,DATABASE_URL:process.env.DATABASE_URL};
   for(const key of Object.keys(prior))delete process.env[key];
   Object.assign(process.env,env);
   try{
@@ -30,7 +30,7 @@ async function run(env){
 
 test('Preview database target probe returns only a stable hostname fingerprint',async()=>{
   const hostname='ep-isolated-preview.us-east-2.aws.neon.tech';
-  const res=await run({VERCEL_ENV:'preview',DATABASE_URL:`postgresql://user:secret@${hostname}/neondb?sslmode=require`});
+  const res=await run({APP_ENV:'preview',DATABASE_URL:`postgresql://user:secret@${hostname}/neondb?sslmode=require`});
   assert.equal(res.statusCode,200);
   assert.deepEqual(res.body,{
     ok:true,
@@ -44,13 +44,13 @@ test('Preview database target probe returns only a stable hostname fingerprint',
 });
 
 test('database target fingerprint fails closed outside Preview',async()=>{
-  const res=await run({VERCEL_ENV:'production',DATABASE_URL:'postgresql://user:secret@prod.example/neondb'});
+  const res=await run({APP_ENV:'production',DATABASE_URL:'postgresql://user:secret@prod.example/neondb'});
   assert.equal(res.statusCode,403);
   assert.equal(res.body.error,'DATABASE_TARGET_FINGERPRINT_PREVIEW_ONLY');
 });
 
 test('database target fingerprint fails closed without a database binding',async()=>{
-  const res=await run({VERCEL_ENV:'preview'});
+  const res=await run({APP_ENV:'preview'});
   assert.equal(res.statusCode,503);
   assert.equal(res.body.error,'DATABASE_URL_MISSING');
 });

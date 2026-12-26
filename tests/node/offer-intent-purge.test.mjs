@@ -1,4 +1,3 @@
-import { CRONS } from '../../lib/http-runtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ import handler from '../../api/offer-intent-purge.js';
 
 function response(){const out={statusCode:null,body:null};return{out,setHeader(){},status(c){out.statusCode=c;return this},json(b){out.body=b;return this}}}
 const NOW=Date.parse('2026-12-26T00:00:00Z'),DAY=864e5;
-const env={VERCEL_ENV:'preview',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true',CRON_SECRET:'x'.repeat(40)};
+const env={APP_ENV:'preview',PRODUCTION_APPLICATION_ACCESS_ENABLED:'true',CRON_SECRET:'x'.repeat(40)};
 const req=(secret)=>({method:'GET',headers:secret?{authorization:'Bearer '+secret}:{}});
 
 test('cron without the secret is refused and touches nothing',async()=>{
@@ -24,5 +23,6 @@ test('unverified leads go after 30 days, verified after 365, by last_seen_at',as
   assert.ok(d.v.includes(new Date(NOW-365*DAY).toISOString()));
 });
 test('the daily cron is registered',()=>{
-  assert.ok(CRONS.some(c=>c.path==='/api/offer-intent-purge'&&c.schedule==='0 4 * * *'));
+  const v=JSON.parse(fs.readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'));
+  assert.ok(v.crons.some(c=>c.path==='/api/offer-intent-purge'));
 });

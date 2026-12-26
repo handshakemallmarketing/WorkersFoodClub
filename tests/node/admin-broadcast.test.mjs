@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-10-03T12:00:00Z');
 const NOW_SEC = Math.floor(NOW / 1000);
 
 process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-process.env.VERCEL_ENV = 'preview';
+process.env.APP_ENV = 'preview';
 
 function token(actorId = 'preview:operator:001', scopes = ['operator:broadcast.manage']) {
   return mintPreviewApiToken({ secret: SECRET, subject: 'preview-operator-session', actorId, scopes, issuedAt: NOW_SEC - 5, expiresAt: NOW_SEC + 300 });
@@ -20,7 +20,7 @@ function response() {
   const result = { statusCode: null, body: null, headers: {} };
   return { result, setHeader(n, v) { result.headers[String(n).toLowerCase()] = v; return this; }, status(c) { result.statusCode = c; return this; }, json(b) { result.body = b; return this; } };
 }
-const PREVIEW_ENV = { VERCEL_ENV: 'preview', DATABASE_URL: 'postgres://test' };
+const PREVIEW_ENV = { APP_ENV: 'preview', DATABASE_URL: 'postgres://test' };
 
 function fakeSql({ broadcasts = [] } = {}) {
   const calls = [];
@@ -78,7 +78,7 @@ test('GET remains read-only and returns previously sent broadcasts', async () =>
 
 test('DATABASE_URL missing fails closed for GET', async () => {
   const res = response();
-  await handler({ method: 'GET', headers: { authorization: `Bearer ${token()}` } }, res, { env: { VERCEL_ENV: 'preview' }, now: NOW });
+  await handler({ method: 'GET', headers: { authorization: `Bearer ${token()}` } }, res, { env: { APP_ENV: 'preview' }, now: NOW });
   assert.equal(res.result.statusCode, 503);
   assert.equal(res.result.body.error, 'DATABASE_URL_MISSING');
 });

@@ -21,7 +21,7 @@ export default async function handler(req, res) {
   if (!connectionString) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' });
 
   try {
-    const { neon } = await import('../lib/pg-sql.js');
+    const { neon } = await import('@wfc/db');
     const sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(4000) } });
     const rows = await sql`
       SELECT id, event_id, subject_id, event_type, rendered_subject, rendered_body, status, queued_at, sent_at, delivered_at
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     }));
 
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({ ok: true, source: 'postgres-server', memberId: participantId, notifications });
+    return res.status(200).json({ ok: true, source: 'neon-server', memberId: participantId, notifications });
   } catch (error) {
     console.error('Member notification query failed', { name: error?.name, message: error?.message });
     return res.status(503).json({ ok: false, error: 'MEMBER_NOTIFICATIONS_FETCH_FAILED' });

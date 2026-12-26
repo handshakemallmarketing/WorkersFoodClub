@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';import {requireApplicationAuth} from '../lib/application-auth.js';import {WORKFORCE_CAPABLE_OPERATORS} from '../lib/operator-tiers.js';import {isKnownWorkforceCapability,WORKFORCE_CAPABILITIES} from '../lib/workforce-domains.js';
 export default async function handler(req,res){
  const principal=await requireApplicationAuth(req,res,'workforce:tasks.manage',WORKFORCE_CAPABLE_OPERATORS);if(!principal)return;
- const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});const {neon}=await import('../lib/pg-sql.js');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+ const cs=process.env.DATABASE_URL;if(!cs)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});const {neon}=await import('@wfc/db');const sql=neon(cs,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
  try{
   if(req.method==='GET'){const rows=await sql`SELECT t.*,COALESCE(json_agg(a) FILTER(WHERE a.assignment_id IS NOT NULL),'[]') assignments FROM workforce_task t LEFT JOIN workforce_task_assignment a ON a.task_id=t.task_id AND a.revoked_at IS NULL GROUP BY t.task_id ORDER BY t.created_at DESC LIMIT 200`;return res.status(200).json({ok:true,tasks:rows});}
   if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}

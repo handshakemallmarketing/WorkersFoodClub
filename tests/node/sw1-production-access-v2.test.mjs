@@ -36,9 +36,9 @@ test('Production access fails closed unless the switch and exact authorized runt
   assert.equal(productionApplicationAccessEnabled({ PRODUCTION_APPLICATION_ACCESS_ENABLED: 'TRUE' }), false);
   assert.deepEqual(requireProductionApplicationAccess({}), { ok: false, status: 503, error: 'PRODUCTION_APPLICATION_ACCESS_DISABLED' });
 
-  assert.equal(productionApplicationAccessEnabled({ PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', VERCEL_ENV: 'preview' }), true);
+  assert.equal(productionApplicationAccessEnabled({ PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', APP_ENV: 'preview' }), true);
 
-  const enabledWithoutSha = { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', VERCEL: '1', VERCEL_ENV: 'production' };
+  const enabledWithoutSha = { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', VERCEL: '1', APP_ENV: 'production' };
   assert.equal(productionApplicationAccessEnabled(enabledWithoutSha), false);
   assert.deepEqual(requireProductionApplicationAccess(enabledWithoutSha), {
     ok: false,
@@ -49,9 +49,9 @@ test('Production access fails closed unless the switch and exact authorized runt
   const malformedAuthorization = {
     PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true',
     VERCEL: '1',
-    VERCEL_ENV: 'production',
+    APP_ENV: 'production',
     PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'main',
-    VERCEL_GIT_COMMIT_SHA: authorizedSha,
+    RAILWAY_GIT_COMMIT_SHA: authorizedSha,
   };
   assert.equal(productionApplicationAccessEnabled(malformedAuthorization), false);
   assert.equal(requireProductionApplicationAccess(malformedAuthorization).error, 'PRODUCTION_APPLICATION_ACCESS_SHA_UNVERIFIED');
@@ -59,9 +59,9 @@ test('Production access fails closed unless the switch and exact authorized runt
   const mismatchedRelease = {
     PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true',
     VERCEL: '1',
-    VERCEL_ENV: 'production',
+    APP_ENV: 'production',
     PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: authorizedSha,
-    VERCEL_GIT_COMMIT_SHA: unauthorizedSha,
+    RAILWAY_GIT_COMMIT_SHA: unauthorizedSha,
   };
   assert.equal(productionApplicationAccessEnabled(mismatchedRelease), false);
   assert.deepEqual(requireProductionApplicationAccess(mismatchedRelease), {
@@ -73,9 +73,9 @@ test('Production access fails closed unless the switch and exact authorized runt
   const exactAuthorizedRelease = {
     PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true',
     VERCEL: '1',
-    VERCEL_ENV: 'production',
+    APP_ENV: 'production',
     PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: authorizedSha,
-    VERCEL_GIT_COMMIT_SHA: authorizedSha,
+    RAILWAY_GIT_COMMIT_SHA: authorizedSha,
   };
   assert.equal(productionApplicationAccessEnabled(exactAuthorizedRelease), true);
   assert.deepEqual(requireProductionApplicationAccess(exactAuthorizedRelease), { ok: true });

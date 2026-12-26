@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   const cs = process.env.DATABASE_URL;
   if (!cs) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' });
   try {
-    const { neon } = await import('../lib/pg-sql.js');
+    const { neon } = await import('@wfc/db');
     const sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } });
     const rows = await sql`
       SELECT c.offer_id,o.name,o.unit,o.demand_qualification_bps,

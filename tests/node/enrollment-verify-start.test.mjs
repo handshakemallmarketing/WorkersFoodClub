@@ -8,7 +8,7 @@ function baseSql({route='NEW',rateLimited=false,campaign=null}={}){const calls=[
   if(text.includes('create_enrollment_verification_challenge'))return[{challenge_id:'enrollment-challenge:1'}];
   throw new Error('UNEXPECTED_QUERY: '+text)};sql.calls=calls;return sql}
 const valid={fullName:'Ama Mensah',governmentEmployer:'Ghana Health Service',phone:'0240000000',channel:'PHONE'};
-const opts=(sql,extra={})=>({env:{VERCEL_ENV:'preview'},sql,code:123456,deliverChallenge:async()=>{},now:Date.parse('2026-09-22T00:00:00Z'),...extra});
+const opts=(sql,extra={})=>({env:{APP_ENV:'preview'},sql,code:123456,deliverChallenge:async()=>{},now:Date.parse('2026-09-22T00:00:00Z'),...extra});
 
 test('rejects non-POST',async()=>{const r=response();await startHandler({method:'GET'},r,{});assert.equal(r.out.statusCode,405)});
 test('full name required',async()=>{const r=response();await startHandler({method:'POST',body:{governmentEmployer:'GHS',phone:'0240000000'}},r,opts(baseSql()));assert.equal(r.out.body.error,'FULL_NAME_REQUIRED')});
