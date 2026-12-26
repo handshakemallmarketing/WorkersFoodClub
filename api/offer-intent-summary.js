@@ -12,7 +12,7 @@ export default async function handler(req, res, options = {}) {
     const sql = await openSql(options, env);
     // A verified guest whose phone now belongs to a membership counts as a member (matched here, never shown).
     const rows = await sql`
-      SELECT o.offer_id,o.name,
+      SELECT o.offer_id,o.name,o.status,COALESCE(sum(r.quantity) FILTER (WHERE r.participant_id IS NOT NULL OR r.verified_at IS NOT NULL),0)::numeric AS verified_quantity,
         COALESCE((SELECT sum(v.views) FROM offer_view_daily v WHERE v.offer_id=o.offer_id),0)::int AS views,
         count(*) FILTER (WHERE r.lead_id IS NOT NULL AND r.verified_at IS NULL)::int AS guest_unverified,
         count(*) FILTER (WHERE r.lead_id IS NOT NULL AND r.verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM membership_application a WHERE a.phone=l.phone_normalized AND a.resulting_membership_id IS NOT NULL))::int AS guest_verified,
@@ -22,10 +22,10 @@ export default async function handler(req, res, options = {}) {
       FROM preview_member_offer o
       LEFT JOIN offer_intent_response r ON r.offer_id=o.offer_id
       LEFT JOIN guest_intent_lead l ON l.lead_id=r.lead_id
-      GROUP BY o.offer_id,o.name,o.sort_order ORDER BY o.sort_order ASC`;
+      GROUP BY o.offer_id,o.name,o.status,o.sort_order ORDER BY (o.status='COMING_SOON') DESC, count(*) FILTER (WHERE r.participant_id IS NOT NULL OR r.verified_at IS NOT NULL) DESC, o.sort_order ASC`;
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ ok: true, offers: rows.map(r => ({
-      offerId: String(r.offer_id), name: String(r.name), views: Number(r.views),
+      offerId: String(r.offer_id), name: String(r.name), status: String(r.status), views: Number(r.views), verifiedQuantity: Number(r.verified_quantity ?? 0),
       taps: { guestUnverified: Number(r.guest_unverified), guestVerified: Number(r.guest_verified), member: Number(r.member) },
       commitments: Number(r.commitments), qualifiedCommitments: Number(r.qualified_commitments)
     })) });

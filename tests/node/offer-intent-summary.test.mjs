@@ -8,13 +8,13 @@ import offers from '../../api/member-offers.js';
 function response(){const out={statusCode:null,body:null};return{out,setHeader(){},status(c){out.statusCode=c;return this},json(b){out.body=b;return this}}}
 const src=f=>fs.readFileSync(new URL('../../api/'+f,import.meta.url),'utf8');
 
-const row={offer_id:'offer-1',name:'Rice 25kg',views:'40',guest_unverified:'3',guest_verified:'2',member:'5',commitments:'4',qualified_commitments:'1'};
+const row={offer_id:'offer-1',name:'Rice 25kg',status:'COMING_SOON',verified_quantity:'12',views:'40',guest_unverified:'3',guest_verified:'2',member:'5',commitments:'4',qualified_commitments:'1'};
 
 test('summary returns the funnel per offer with no identities',async()=>{
   const r=response();
   await summary({method:'GET',headers:{}},r,{env:{VERCEL_ENV:'preview'},requireAuth:async()=>({actorId:'op'}),sql:async()=>[row]});
   assert.equal(r.out.statusCode,200);
-  assert.deepEqual(r.out.body.offers[0],{offerId:'offer-1',name:'Rice 25kg',views:40,taps:{guestUnverified:3,guestVerified:2,member:5},commitments:4,qualifiedCommitments:1});
+  assert.deepEqual(r.out.body.offers[0],{offerId:'offer-1',name:'Rice 25kg',status:'COMING_SOON',views:40,verifiedQuantity:12,taps:{guestUnverified:3,guestVerified:2,member:5},commitments:4,qualifiedCommitments:1});
   assert.ok(!/phone|"name":"Ama/i.test(JSON.stringify(r.out.body)));
 });
 test('summary needs an operator',async()=>{
