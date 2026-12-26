@@ -22,7 +22,7 @@ test('poolConfig: sslmode and channel_binding are removed so they cannot overrid
 
 test('no import of the Neon driver remains in api/ or lib/', async () => {
   const { spawnSync } = await import('node:child_process');
-  const r = spawnSync('git', ['grep', '-l', '@neondatabase', '--', 'api', 'lib', 'public', 'vercel.json', 'package.json'], { encoding: 'utf8' });
+  const r = spawnSync('git', ['grep', '-l', '@neondatabase', '--', 'api', 'lib', 'public', 'package.json'], { encoding: 'utf8' });
   const out = r.stdout.trim().split('\n').filter(Boolean);
   assert.deepEqual(out, []);
 });

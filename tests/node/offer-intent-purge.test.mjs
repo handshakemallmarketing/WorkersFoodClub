@@ -1,3 +1,4 @@
+import { CRONS } from '../../lib/http-runtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,6 +24,5 @@ test('unverified leads go after 30 days, verified after 365, by last_seen_at',as
   assert.ok(d.v.includes(new Date(NOW-365*DAY).toISOString()));
 });
 test('the daily cron is registered',()=>{
-  const v=JSON.parse(fs.readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'));
-  assert.ok(v.crons.some(c=>c.path==='/api/offer-intent-purge'));
+  assert.ok(CRONS.some(c=>c.path==='/api/offer-intent-purge'&&c.schedule==='0 4 * * *'));
 });
