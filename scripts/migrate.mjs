@@ -24,7 +24,7 @@ export async function plan(directory = dir) {
   for (const name of files) {
     const buf = await readFile(path.join(directory, name));
     if (manifest.get(name) !== sha(buf)) throw new Error(`MIGRATION_MANIFEST_MISMATCH ${name}`);
-    out.push({ name, digest: sha(buf), text: buf.toString('utf8'), hasTransaction: /^\s*BEGIN\b/im.test(buf.toString('utf8')) });
+    out.push({ name, digest: sha(buf), text: buf.toString('utf8'), hasTransaction: /^\s*(BEGIN|START\s+TRANSACTION)\s*;/im.test(buf.toString('utf8')) });
   }
   if (out.length !== manifest.size) throw new Error('MIGRATION_MANIFEST_COUNT_MISMATCH');
   return out;
@@ -63,9 +63,18 @@ export async function migrate({ url = process.env.DATABASE_URL, env = process.en
     for (const m of migrations) {
       if (done.has(m.name)) continue;
       const record = `INSERT INTO schema_migration(name, sha256) VALUES ('${m.name}','${m.digest}')`;
-      // A file without its own transaction runs, with its record, as one implicit transaction.
-      await client.query(m.hasTransaction ? m.text : `${m.text}\n;${record};`);
-      if (m.hasTransaction) await client.query(record);
+      // The record is written in the same transaction as the migration, so a crash can never leave
+      // an applied migration unrecorded (and then replayed, which several files cannot survive).
+      let statement;
+      if (m.hasTransaction) {
+        const commits = [...m.text.matchAll(/^[ \t]*COMMIT[ \t]*;[ \t]*$/gim)];
+        if (commits.length !== 1) throw new Error(`MIGRATION_TRANSACTION_SHAPE ${m.name}: expected exactly one COMMIT;`);
+        const at = commits[0].index;
+        statement = `${m.text.slice(0, at)}${record};\n${m.text.slice(at)}`;
+      } else {
+        statement = `${m.text}\n;${record};`;
+      }
+      await client.query(statement);
       log.info?.(`applied ${m.name}`);
       applied += 1;
     }

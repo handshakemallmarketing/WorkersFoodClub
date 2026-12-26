@@ -27,6 +27,13 @@ test('a changed or extra migration stops the run before touching the database', 
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+test('transaction detection ignores PL/pgSQL BEGIN and records inside the migration transaction', async () => {
+  const files = await plan(sqlDir);
+  const byNumber = (n) => files.find((f) => f.name.startsWith(n));
+  assert.equal(byNumber('027').hasTransaction, false, '027 only has PL/pgSQL blocks');
+  for (const n of ['012_membership', '013', '037', '038', '039']) assert.equal(byNumber(n).hasTransaction, true, n);
+});
+
 const URL_ = process.env.PG_SQL_TEST_URL;
 const live = URL_ ? test : test.skip;
 live('against a real database: fresh run, repeat run, baseline rule', async () => {

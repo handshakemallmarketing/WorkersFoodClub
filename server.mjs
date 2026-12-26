@@ -26,6 +26,7 @@ const send = (res, status, body, headers = {}) => {
   res.end(body);
 };
 
+const PLATFORM_AUTH_ROUTES = new Set(['preview-session', 'paystack-rehearsal']);
 const GATE_PAGE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private site</title>'
   + '<p>This site is private.</p><form method="post" action="/_site-gate"><input type="password" name="password" autocomplete="current-password" autofocus required> <button type="submit">Enter</button></form>';
 
@@ -96,6 +97,11 @@ export function createApp({ env = process.env, publicDir = path.join(here, 'publ
     }
 
     const name = apiName(pathname);
+    // These handlers relied on Vercel's deployment authentication instead of their own. Without the
+    // site gate in front of them, a preview-like Railway environment must not serve them at all.
+    if (name && PLATFORM_AUTH_ROUTES.has(name) && !gatePassword && ['preview', 'development'].includes(env.VERCEL_ENV)) {
+      return send(res, 503, JSON.stringify({ ok: false, error: 'PREVIEW_ROUTE_REQUIRES_SITE_PASSWORD' }), { 'Content-Type': 'application/json; charset=utf-8' });
+    }
     if (name) return serveApi(req, res, name, search);
     if (pathname.startsWith('/api/')) return send(res, 404, JSON.stringify({ ok: false, error: 'NOT_FOUND' }), { 'Content-Type': 'application/json; charset=utf-8' });
     return serveStatic(req, res, pathname);

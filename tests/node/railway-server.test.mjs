@@ -26,6 +26,11 @@ test('Railway production keeps the exact-commit authorization; other Railway env
   assert.equal(requireProductionApplicationAccess({ ...base }).error, 'PRODUCTION_APPLICATION_ACCESS_SHA_UNVERIFIED');
   assert.equal(requireProductionApplicationAccess({ ...base, PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: sha, RAILWAY_GIT_COMMIT_SHA: 'c'.repeat(40) }).error, 'PRODUCTION_APPLICATION_ACCESS_SHA_UNAUTHORIZED');
   assert.equal(requireProductionApplicationAccess({ ...base, PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: sha, RAILWAY_GIT_COMMIT_SHA: sha }).ok, true);
+  for (const variant of ['Production', ' production ', 'PRODUCTION']) {
+    const e = { ...base, APP_ENV: variant }; applyRuntimeEnvironment(e);
+    assert.equal(e.VERCEL_ENV, 'production');
+    assert.equal(requireProductionApplicationAccess(e).error, 'PRODUCTION_APPLICATION_ACCESS_SHA_UNVERIFIED', `${JSON.stringify(variant)} must not bypass the commit check`);
+  }
   assert.equal(requireProductionApplicationAccess({ ...base, APP_ENV: 'test' }).ok, true);
   assert.equal(requireProductionApplicationAccess({ ...base, PRODUCTION_APPLICATION_ACCESS_ENABLED: 'false', APP_ENV: 'test' }).error, 'PRODUCTION_APPLICATION_ACCESS_DISABLED');
 });
@@ -110,6 +115,23 @@ test('server: SITE_PASSWORD gate lets health and the scheduled bearer through on
     assert.equal((await fetch(`${base}/`, { headers: { cookie } })).status, 200);
     assert.equal((await fetch(`${base}/`, { headers: { cookie: `wfc_site=${'0'.repeat(64)}` } })).status, 401);
   });
+});
+
+test('routes that relied on platform authentication are closed in preview without the site gate', async () => {
+  const files = (root) => { fs.writeFileSync(path.join(root, 'api', 'preview-session.js'), `export default async function h(req,res){res.status(200).json({ok:true});}`); };
+  const root0 = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-'));
+  fs.mkdirSync(path.join(root0, 'api')); fs.mkdirSync(path.join(root0, 'public')); files(root0);
+  const run = async (env, expected) => {
+    const server = createApp({ env, publicDir: path.join(root0, 'public'), apiDir: path.join(root0, 'api'), log: { error() {} } });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try { assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/preview-session`, { headers: { cookie: '' } })).status, expected, JSON.stringify(env)); }
+    finally { await new Promise((r) => server.close(r)); }
+  };
+  await run({ VERCEL_ENV: 'preview' }, 503);
+  await run({ VERCEL_ENV: 'development' }, 503);
+  await run({ VERCEL_ENV: 'preview', SITE_PASSWORD: 'pw' }, 401); // behind the gate instead
+  await run({ VERCEL_ENV: 'production' }, 200); // the handler's own production rules apply
+  fs.rmSync(root0, { recursive: true, force: true });
 });
 
 test('scheduler calls each due path once per minute with the bearer; off without a secret or when disabled', async () => {
