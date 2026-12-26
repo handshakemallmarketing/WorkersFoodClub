@@ -15,7 +15,7 @@ A no-payment signal on an offer. Members tap once. Guests give a name and a phon
 ## Retention (my proposal; owner may change)
 - Unverified leads: deleted 30 days after last activity.
 - Verified leads: deleted 12 months after last activity.
-- Deleting a lead deletes its answers and codes. `api/offer-intent-purge.js` runs daily (`vercel.json`).
+- Deleting a lead deletes its answers and codes. `api/offer-intent-purge.js` runs daily (`vercel.json`) and, like the renewal cron, needs `CRON_SECRET` and production application access enabled: if either is missing the purge answers 503 and nothing is deleted, so check it before turning guest writes on.
 
 ## Switching it on
 Writes are refused in production (`OFFER_INTENT_DISABLED_IN_PRODUCTION`) until `OFFER_INTENT_WRITES_ENABLED=true`. Apply migration `040_offer_intent.sql` first. Run one supervised guest save and one verification before relying on the numbers.
