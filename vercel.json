@@ -19,6 +19,7 @@
     { "source": "/api/identity-subject", "destination": "/api/db-health?probe=identity-subject" }
   ],
   "crons": [
-    { "path": "/api/membership-renewal-cron", "schedule": "0 6 * * *" }
+    { "path": "/api/membership-renewal-cron", "schedule": "0 6 * * *" },
+    { "path": "/api/offer-intent-purge", "schedule": "0 4 * * *" }
   ]
 }
