@@ -10,7 +10,7 @@ const OBLIGATION_ID = 'wfc:obligation:11111111-1111-4111-8111-111111111111';
 const REQUEST_ID = '22222222-2222-4222-8222-222222222222';
 
 process.env.PREVIEW_API_AUTH_SECRET = SECRET;
-process.env.VERCEL_ENV = 'preview';
+process.env.APP_ENV = 'preview';
 
 function token(scopes = ['member:payment.execute']) {
   return mintPreviewApiToken({ secret: SECRET, subject: 'preview-member-session', actorId: 'preview:member:001', scopes, issuedAt: NOW_SEC - 5, expiresAt: NOW_SEC + 300 });
@@ -22,7 +22,7 @@ function response() {
   const result = { statusCode: null, body: null, headers: {} };
   return { result, setHeader(n, v) { result.headers[String(n).toLowerCase()] = v; return this; }, status(c) { result.statusCode = c; return this; }, json(b) { result.body = b; return this; } };
 }
-const PREVIEW_ENV = { VERCEL_ENV: 'preview', DATABASE_URL: 'postgres://test' };
+const PREVIEW_ENV = { APP_ENV: 'preview', DATABASE_URL: 'postgres://test' };
 
 function fakeSql({ existingPayment = null, atomicRow = undefined, throwCode = null } = {}) {
   const calls = [];
@@ -57,14 +57,14 @@ test('rejects non-POST', async () => {
 
 test('refuses in production', async () => {
   const res = response();
-  await handler(req({ obligationId: OBLIGATION_ID, requestId: REQUEST_ID, amountMinor: 1000 }), res, { env: { VERCEL_ENV: 'production' } });
+  await handler(req({ obligationId: OBLIGATION_ID, requestId: REQUEST_ID, amountMinor: 1000 }), res, { env: { APP_ENV: 'production' } });
   assert.equal(res.result.statusCode, 403);
   assert.equal(res.result.body.error, 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION');
 });
 
 test('refuses outside preview', async () => {
   const res = response();
-  await handler(req({ obligationId: OBLIGATION_ID, requestId: REQUEST_ID, amountMinor: 1000 }), res, { env: { VERCEL_ENV: 'development' } });
+  await handler(req({ obligationId: OBLIGATION_ID, requestId: REQUEST_ID, amountMinor: 1000 }), res, { env: { APP_ENV: 'development' } });
   assert.equal(res.result.statusCode, 403);
   assert.equal(res.result.body.error, 'SANDBOX_PAYMENT_REQUIRES_PREVIEW');
 });

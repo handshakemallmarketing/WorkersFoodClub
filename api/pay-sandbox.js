@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { canonicalRuntimeMetadata, durableId, runtimeEnvironment } from '../lib/durable-runtime-semantics.js';
@@ -45,10 +46,10 @@ export default async function handler(req, res, options = {}) {
 
   const env = options.env || process.env;
 
-  if (env.VERCEL_ENV === 'production') {
+  if (appEnvironment(env) === 'production') {
     return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION' });
   }
-  if (env.VERCEL_ENV !== 'preview') {
+  if (appEnvironment(env) !== 'preview') {
     return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_REQUIRES_PREVIEW' });
   }
 
@@ -68,7 +69,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('../lib/pg-sql.js'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('@wfc/db'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
     const runtime = canonicalRuntimeMetadata({ principal, environment: runtimeEnvironment(env) });
     const now = new Date(options.now ?? Date.now()).toISOString();
 
@@ -153,7 +154,7 @@ export default async function handler(req, res, options = {}) {
     if (error?.code === '23505') {
       try {
         let raceSql = options.sql;
-        if (!raceSql) { const { neon } = await import('../lib/pg-sql.js'); raceSql = neon(cs); }
+        if (!raceSql) { const { neon } = await import('@wfc/db'); raceSql = neon(cs); }
         const existing = await readExistingPayment(raceSql, requestId);
         if (existing) return res.status(200).json({ ok: true, payment: serialize(existing, null, true) });
       } catch { /* fall through to generic failure below */ }

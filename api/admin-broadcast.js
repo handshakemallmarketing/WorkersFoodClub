@@ -30,7 +30,7 @@ export default async function handler(req, res, options = {}) {
   try {
     let sql = options.sql;
     if (!sql) {
-      const { neon } = await import('../lib/pg-sql.js');
+      const { neon } = await import('@wfc/db');
       sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(9000) } });
     }
 

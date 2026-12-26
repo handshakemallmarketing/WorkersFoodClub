@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FINANCE_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
 import { canonicalRuntimeMetadata, durableId, runtimeEnvironment, runtimeOwnerToken } from '../lib/durable-runtime-semantics.js';
@@ -6,14 +7,14 @@ const OBLIGATION_ID_RE=/^(?:preview:obligation:|wfc:obligation:)[0-9a-f-]{36}$/i
 function serialize(r,idempotent=false){return {remedyId:String(r.remedy_id),obligationId:String(r.obligation_id),sourceExceptionId:String(r.source_exception_id),kind:String(r.kind),quantity:Number(r.quantity),unit:String(r.unit),amountMinor:Number(r.amount_minor),currency:String(r.currency),status:String(r.status),authorizeEventId:String(r.authorize_event_id),authorizedAt:String(r.authorized_at),idempotent};}
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'PREVIEW_REFUND_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'PREVIEW_REFUND_DISABLED_IN_PRODUCTION'});
  const principal=await requireApplicationAuth(req,res,'operator:refund.authorize',FINANCE_CAPABLE_OPERATORS);if(!principal)return;
  const runtime=canonicalRuntimeMetadata({principal,environment:runtimeEnvironment()});const ownerToken=runtimeOwnerToken(runtime.environment);
  const connectionString=process.env.DATABASE_URL;if(!connectionString)return res.status(503).json({ok:false,error:'DATABASE_URL_MISSING'});
  const obligationId=typeof req.body?.obligationId==='string'?req.body.obligationId:'';const requestId=typeof req.body?.requestId==='string'?req.body.requestId:'';
  if(!OBLIGATION_ID_RE.test(obligationId))return res.status(400).json({ok:false,error:'OBLIGATION_ID_INVALID'});if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  try{
-  const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('@wfc/db');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;
   if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}
   const remedyId=durableId('remedy'),eventId=durableId('event'),commandId=durableId('command');
@@ -48,7 +49,7 @@ export default async function handler(req,res){
    ) SELECT r.* FROM remedy r JOIN cmd ON true JOIN ev ON ev.event_id=r.authorize_event_id`;
   if(!rows[0])return res.status(409).json({ok:false,error:'NO_SETTLED_REFUNDABLE_AMOUNT'});return res.status(201).json({ok:true,remedy:serialize(rows[0],false)});
  }catch(error){
-  if(error?.code==='23505'){try{const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}}catch{}}
+  if(error?.code==='23505'){try{const {neon}=await import('@wfc/db');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} OR authorize_request_id=${requestId} LIMIT 1`;if(prior[0]){if(String(prior[0].obligation_id)!==obligationId)return res.status(409).json({ok:false,error:'REFUND_AUTH_REQUEST_REBOUND'});return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}}catch{}}
   console.error('Refund authorization failed',{name:error?.name,code:error?.code,message:error?.message});return res.status(503).json({ok:false,error:'REFUND_AUTHORIZATION_FAILED'});
  }
 }

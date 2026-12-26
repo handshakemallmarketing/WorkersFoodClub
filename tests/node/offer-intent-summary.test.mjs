@@ -12,14 +12,14 @@ const row={offer_id:'offer-1',name:'Rice 25kg',status:'COMING_SOON',verified_qua
 
 test('summary returns the funnel per offer with no identities',async()=>{
   const r=response();
-  await summary({method:'GET',headers:{}},r,{env:{VERCEL_ENV:'preview'},requireAuth:async()=>({actorId:'op'}),sql:async()=>[row]});
+  await summary({method:'GET',headers:{}},r,{env:{APP_ENV:'preview'},requireAuth:async()=>({actorId:'op'}),sql:async()=>[row]});
   assert.equal(r.out.statusCode,200);
   assert.deepEqual(r.out.body.offers[0],{offerId:'offer-1',name:'Rice 25kg',status:'COMING_SOON',views:40,verifiedQuantity:12,taps:{guestUnverified:3,guestVerified:2,member:5},commitments:4,qualifiedCommitments:1});
   assert.ok(!/phone|"name":"Ama/i.test(JSON.stringify(r.out.body)));
 });
 test('summary needs an operator',async()=>{
   const r=response();
-  await summary({method:'GET',headers:{}},r,{env:{VERCEL_ENV:'preview'},requireAuth:async(q,s)=>{s.status(401).json({ok:false});return null},sql:async()=>{throw new Error('must not query')}});
+  await summary({method:'GET',headers:{}},r,{env:{APP_ENV:'preview'},requireAuth:async(q,s)=>{s.status(401).json({ok:false});return null},sql:async()=>{throw new Error('must not query')}});
   assert.equal(r.out.statusCode,401);
 });
 test('summary reads with the fulfillment scope and counts a verified guest who later joined as a member',()=>{
@@ -30,13 +30,13 @@ test('summary reads with the fulfillment scope and counts a verified guest who l
 });
 test('a view is counted without storing any person',async()=>{
   const calls=[];const sql=async(st,...v)=>{const t=st.join('?');calls.push({t,v});return t.includes('record_offer_intent_rate_limit')?[{allowed:true}]:[]};
-  const r=response();await view({method:'POST',headers:{},body:{offerId:'offer-1'}},r,{env:{VERCEL_ENV:'preview'},sql,now:Date.parse('2026-12-26T00:00:00Z')});
+  const r=response();await view({method:'POST',headers:{},body:{offerId:'offer-1'}},r,{env:{APP_ENV:'preview'},sql,now:Date.parse('2026-12-26T00:00:00Z')});
   assert.equal(r.out.statusCode,200);
   const w=calls.find(c=>c.t.includes('INSERT INTO offer_view_daily'));assert.ok(w);assert.match(w.t,/ON CONFLICT \(offer_id,day\) DO UPDATE SET views=offer_view_daily\.views\+1/);
 });
 test('a rate-limited view writes nothing but answers the same',async()=>{
   const calls=[];const sql=async(st)=>{const t=st.join('?');calls.push(t);return[{allowed:false}]};
-  const r=response();await view({method:'POST',headers:{},body:{offerId:'offer-1'}},r,{env:{VERCEL_ENV:'preview'},sql});
+  const r=response();await view({method:'POST',headers:{},body:{offerId:'offer-1'}},r,{env:{APP_ENV:'preview'},sql});
   assert.equal(r.out.statusCode,200);assert.ok(!calls.some(t=>t.includes('INSERT INTO offer_view_daily')));
 });
 test('public offers carry interestCount and nothing identifying, and survive a missing intent table',async()=>{

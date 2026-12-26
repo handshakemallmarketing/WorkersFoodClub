@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   if (!connectionString) return res.status(503).json({ ok: false, error: 'DATABASE_URL_MISSING' });
 
   try {
-    const { neon } = await import('../lib/pg-sql.js');
+    const { neon } = await import('@wfc/db');
     const sql = neon(connectionString, { fetchOptions: { signal: AbortSignal.timeout(4000) } });
     const rows = await sql`
       SELECT c.obligation_id, c.offer_id, o.name AS offer_name, c.quantity, c.unit,
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
     }));
 
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({ ok: true, source: 'postgres-server', orders });
+    return res.status(200).json({ ok: true, source: 'neon-server', orders });
   } catch (error) {
     console.error('member-orders: neon projection failed', safeErrorDiagnostic(error));
     return res.status(503).json({ ok: false, error: 'NEON_ORDERS_FETCH_FAILED' });

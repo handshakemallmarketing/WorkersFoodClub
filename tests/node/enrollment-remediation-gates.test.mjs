@@ -12,7 +12,7 @@ test('enrollment verification fails closed before persistence when no deliverabl
   let queried = false;
   const out = response();
   await startHandler({ method: 'POST', body: { fullName: 'Email Only', governmentEmployer: 'GHS' } }, out, {
-    env: { VERCEL_ENV: 'preview' },
+    env: { APP_ENV: 'preview' },
     sql: async () => { queried = true; return []; },
   });
   assert.equal(out.result.statusCode, 400);
@@ -24,7 +24,7 @@ test('enrollment verification rejects a non-normalizable phone before persistenc
   let queried = false;
   const out = response();
   await startHandler({ method: 'POST', body: { fullName: 'Bad Phone', governmentEmployer: 'GHS', phone: 'abc' } }, out, {
-    env: { VERCEL_ENV: 'preview' }, sql: async () => { queried = true; return []; },
+    env: { APP_ENV: 'preview' }, sql: async () => { queried = true; return []; },
   });
   assert.equal(out.result.statusCode, 400);
   assert.equal(out.result.body.error, 'SMS_RECIPIENT_INVALID');
@@ -43,7 +43,7 @@ test('enrollment verification resolves a Ghana local phone to canonical E.164 fo
   };
   const out = response();
   await startHandler({ method: 'POST', body: { fullName: 'Valid Phone', governmentEmployer: 'GHS', phone: '024 123 4567' } }, out, {
-    env: { VERCEL_ENV: 'preview' }, sql, code: 123456, deliverChallenge: async () => {},
+    env: { APP_ENV: 'preview' }, sql, code: 123456, deliverChallenge: async () => {},
   });
   assert.equal(out.result.statusCode, 200);
   assert.ok(calls.includes('+233241234567'));

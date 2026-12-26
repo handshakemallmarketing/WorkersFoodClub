@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { createHash } from 'node:crypto';
 
 const RAILS = ['MOBILE_MONEY', 'BANK_TRANSFER', 'CAGD_PAYROLL'];
@@ -14,8 +15,8 @@ const sha = v => createHash('sha256').update(String(v)).digest('hex');
 export default async function handler(req, res, options = {}) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'METHOD_NOT_ALLOWED' }); }
   const env = options.env || process.env;
-  if (env.VERCEL_ENV === 'production') return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION' });
-  if (env.VERCEL_ENV !== 'preview') return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_REQUIRES_PREVIEW' });
+  if (appEnvironment(env) === 'production') return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_DISABLED_IN_PRODUCTION' });
+  if (appEnvironment(env) !== 'preview') return res.status(403).json({ ok: false, error: 'SANDBOX_PAYMENT_REQUIRES_PREVIEW' });
 
   const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return res.status(401).json({ ok: false, error: 'MEMBER_SESSION_REQUIRED' });
@@ -33,7 +34,7 @@ export default async function handler(req, res, options = {}) {
 
   try {
     let sql = options.sql;
-    if (!sql) { const { neon } = await import('../lib/pg-sql.js'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
+    if (!sql) { const { neon } = await import('@wfc/db'); sql = neon(cs, { fetchOptions: { signal: AbortSignal.timeout(5000) } }); }
     const now = options.now ?? Date.now(), nowIso = new Date(now).toISOString();
     const sessionId = `member-session:${sha(token)}`;
 

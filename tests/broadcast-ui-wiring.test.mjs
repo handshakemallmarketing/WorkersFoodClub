@@ -1,4 +1,3 @@
-import { REWRITES } from '../lib/http-runtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ const broadcastHtml = fs.readFileSync(new URL('../public/broadcast.html', import
 const broadcastJs = fs.readFileSync(new URL('../public/broadcast.js', import.meta.url), 'utf8');
 const employeeHtml = fs.readFileSync(new URL('../public/employee.html', import.meta.url), 'utf8');
 const governedFetch = fs.readFileSync(new URL('../public/governed-fetch-extension.js', import.meta.url), 'utf8');
-const vercelJson = { rewrites: Object.entries(REWRITES).map(([source, destination]) => ({ source, destination })) };
+const vercelJson = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 const operatorTiers = fs.readFileSync(new URL('../lib/operator-tiers.js', import.meta.url), 'utf8');
 const workforceDomains = fs.readFileSync(new URL('../lib/workforce-domains.js', import.meta.url), 'utf8');
 
@@ -32,7 +31,7 @@ test('employee.html links to the new member-notices page', () => {
   assert.match(employeeHtml, /href="\/broadcast"/);
 });
 
-test('server rewrites /broadcast to the new page', () => {
+test('vercel.json rewrites /broadcast to the new page', () => {
   const rewrite = vercelJson.rewrites.find((r) => r.source === '/broadcast');
   assert.ok(rewrite, 'expected a /broadcast rewrite');
   assert.equal(rewrite.destination, '/broadcast.html');

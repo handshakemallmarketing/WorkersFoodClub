@@ -145,13 +145,13 @@ test('RC3 production OIDC ignores IdP actor and scope claims as application auth
 });
 
 test('RC3 production request verifier is disabled outside production', async () => {
-  const previous = process.env.VERCEL_ENV;
-  process.env.VERCEL_ENV = 'preview';
+  const previous = process.env.APP_ENV;
+  process.env.APP_ENV = 'preview';
   try {
     const result = await verifyProductionOidcRequest({ headers: { authorization: `Bearer ${token()}` } }, 'member:orders.read', undefined, { now: NOW, jwksResolver: resolveJwks });
     assert.equal(result.error, 'PRODUCTION_AUTH_DISABLED_OUTSIDE_PRODUCTION');
   } finally {
-    if (previous === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = previous;
+    if (previous === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previous;
   }
 });

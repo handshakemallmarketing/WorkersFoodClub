@@ -14,7 +14,8 @@ jwk.alg = 'RS256';
 jwk.use = 'sig';
 
 const OIDC_ENV = {
-  PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true',
+  APP_ENV: 'production',
+  PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40),
   OIDC_ISSUER: 'https://identity.example.test/',
   OIDC_AUDIENCE: 'workers-food-club-api',
   OIDC_JWKS_URI: 'https://identity.example.test/.well-known/jwks.json',
@@ -45,7 +46,7 @@ function request(method, token) {
 const productionOptions = { now: NOW, env: OIDC_ENV, production: { now: NOW, env: OIDC_ENV, jwksResolver: async () => ({ keys: [jwk] }) } };
 
 test.beforeEach(() => {
-  process.env.VERCEL_ENV = 'production';
+  process.env.APP_ENV = 'production';
 });
 
 function fakeSql({ existingOwnerGrants = [], binding = null } = {}) {

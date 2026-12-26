@@ -18,8 +18,8 @@ test('RC3 durable IDs are environment-neutral', () => {
 });
 
 test('RC3 runtime environment is metadata, not identity namespace', () => {
-  assert.equal(runtimeEnvironment({ VERCEL_ENV: 'production' }), 'production');
-  assert.equal(runtimeEnvironment({ VERCEL_ENV: 'preview' }), 'preview');
+  assert.equal(runtimeEnvironment({ APP_ENV: 'production' }), 'production');
+  assert.equal(runtimeEnvironment({ APP_ENV: 'preview' }), 'preview');
   assert.equal(runtimeEnvironment({}), 'local');
   assert.equal(runtimeOwnerToken('production'), 'wfc-runtime:production');
   assert.equal(runtimeOwnerToken('preview'), 'wfc-runtime:preview');

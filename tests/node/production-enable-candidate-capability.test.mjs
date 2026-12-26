@@ -42,14 +42,14 @@ test('an enforcement-capable candidate passes the exact hosted-Production contra
   const expected = '1111111111111111111111111111111111111111';
   const common = {
     VERCEL: '1',
-    VERCEL_ENV: 'production',
+    APP_ENV: 'production',
     PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true',
     PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: expected,
   };
   assert.deepEqual(
     requireProductionApplicationAccess({
       ...common,
-      VERCEL_GIT_COMMIT_SHA: '0000000000000000000000000000000000000000',
+      RAILWAY_GIT_COMMIT_SHA: '0000000000000000000000000000000000000000',
     }),
     {
       ok: false,
@@ -60,7 +60,7 @@ test('an enforcement-capable candidate passes the exact hosted-Production contra
   assert.deepEqual(
     requireProductionApplicationAccess({
       ...common,
-      VERCEL_GIT_COMMIT_SHA: expected,
+      RAILWAY_GIT_COMMIT_SHA: expected,
     }),
     { ok: true },
   );

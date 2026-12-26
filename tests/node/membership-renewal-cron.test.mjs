@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import handler from '../../api/membership-renewal-cron.js';
 
 const NOW = Date.parse('2026-09-24T06:00:00Z');
-const PROD_ENV = { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', VERCEL_ENV: 'production' };
+const PROD_ENV = { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true', PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA: 'a'.repeat(40), RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40), APP_ENV: 'production' };
 const CRON_SECRET = 'a'.repeat(32);
 const RENEWAL_TOKEN = 'b'.repeat(32);
 
@@ -42,7 +42,7 @@ test('rejects non-GET methods', async () => {
 
 test('fails closed when production application access is disabled', async () => {
   const sql = cronSql();
-  const r = await invoke(sql, { env: { VERCEL_ENV: 'production' }, headers: { authorization: `Bearer ${CRON_SECRET}` } });
+  const r = await invoke(sql, { env: { APP_ENV: 'production' }, headers: { authorization: `Bearer ${CRON_SECRET}` } });
   assert.notEqual(r.statusCode, 200);
   assert.equal(sql.calls.length, 0);
 });

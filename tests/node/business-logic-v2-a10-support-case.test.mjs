@@ -7,7 +7,7 @@ const sql=await readFile(new URL('../../packages/durability/sql/014_wave2_suppor
 const durability=await readFile(new URL('../../scripts/test-postgres-durability.sh',import.meta.url),'utf8');
 
 test('UC-28 support command is Preview-only and pinned to canonical operator',()=>{
- assert.match(api,/operator:support\.manage/);assert.match(api,/PREVIEW_OPERATOR_ID='preview:operator:001'/);assert.match(api,/VERCEL_ENV!=='preview'/);assert.match(transition,/VERCEL_ENV!=='preview'/);assert.doesNotMatch(api,/req\.body\?\.actorId/);assert.doesNotMatch(transition,/req\.body\?\.actorId/);
+ assert.match(api,/operator:support\.manage/);assert.match(api,/PREVIEW_OPERATOR_ID='preview:operator:001'/);assert.match(api,/appEnvironment\(\)!=='preview'/);assert.match(transition,/appEnvironment\(\)!=='preview'/);assert.doesNotMatch(api,/req\.body\?\.actorId/);assert.doesNotMatch(transition,/req\.body\?\.actorId/);
 });
 test('UC-28 authentication provenance is stored under accurate current names while legacy names exist only in upgrade logic',()=>{
  assert.match(sql,/created_by_authn_subject_ref text NOT NULL/);assert.match(sql,/authn_subject_ref text NOT NULL/);assert.match(sql,/RENAME COLUMN created_by_authority_ref TO created_by_authn_subject_ref/);assert.match(sql,/RENAME COLUMN authority_ref TO authn_subject_ref/);assert.match(sql,/not an authority-grant identifier/);

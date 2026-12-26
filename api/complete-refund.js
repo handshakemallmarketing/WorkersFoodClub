@@ -1,3 +1,4 @@
+import { appEnvironment } from '../lib/app-environment.js';
 import { randomUUID } from 'node:crypto';
 import { requireApplicationAuth } from '../lib/application-auth.js';
 import { FINANCE_CAPABLE_OPERATORS } from '../lib/operator-tiers.js';
@@ -9,7 +10,7 @@ function serialize(r,idempotent=false){return {remedyId:String(r.remedy_id),obli
 
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});}
- if(process.env.VERCEL_ENV==='production')return res.status(403).json({ok:false,error:'PREVIEW_REFUND_DISABLED_IN_PRODUCTION'});
+ if(appEnvironment()==='production')return res.status(403).json({ok:false,error:'PREVIEW_REFUND_DISABLED_IN_PRODUCTION'});
 
  const principal = await requireApplicationAuth(
    req,
@@ -25,7 +26,7 @@ export default async function handler(req,res){
  if(!OBLIGATION_ID_RE.test(obligationId))return res.status(400).json({ok:false,error:'OBLIGATION_ID_INVALID'});
  if(!REQUEST_ID_RE.test(requestId))return res.status(400).json({ok:false,error:'REQUEST_ID_INVALID'});
  try{
-  const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
+  const {neon}=await import('@wfc/db');const sql=neon(connectionString,{fetchOptions:{signal:AbortSignal.timeout(5000)}});
   const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} LIMIT 1`;
   if(!prior[0])return res.status(409).json({ok:false,error:'REFUND_NOT_AUTHORIZED'});
   if(prior[0].status==='COMPLETED')return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});
@@ -52,7 +53,7 @@ export default async function handler(req,res){
   return res.status(201).json({ok:true,remedy:serialize(rows[0],false)});
  }catch(error){
   if(error?.code==='23505'){
-   try{const {neon}=await import('../lib/pg-sql.js');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} LIMIT 1`;if(prior[0]?.status==='COMPLETED')return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}catch{}
+   try{const {neon}=await import('@wfc/db');const sql=neon(connectionString);const prior=await sql`SELECT * FROM preview_refund_remedy WHERE obligation_id=${obligationId} LIMIT 1`;if(prior[0]?.status==='COMPLETED')return res.status(200).json({ok:true,remedy:serialize(prior[0],true)});}catch{}
   }
   console.error('Refund completion failed',{name:error?.name,code:error?.code,message:error?.message});return res.status(503).json({ok:false,error:'REFUND_COMPLETION_FAILED'});
  }
