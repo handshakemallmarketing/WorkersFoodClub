@@ -20,6 +20,8 @@ export default async function handler(req, res, options = {}) {
     const verifiedBefore = new Date(now - RETENTION_DAYS.verified * DAY).toISOString();
     const gone = await sql`DELETE FROM guest_intent_lead WHERE (verified_at IS NULL AND last_seen_at<${unverifiedBefore}::timestamptz) OR (verified_at IS NOT NULL AND last_seen_at<${verifiedBefore}::timestamptz) RETURNING lead_id`;
     await sql`DELETE FROM guest_intent_challenge WHERE created_at<${new Date(now - DAY).toISOString()}::timestamptz AND state<>'OPEN'`;
+    // Rate-limit rows hold only hashed keys and are useful for an hour at most; keep a day.
+    await sql`DELETE FROM offer_intent_rate_limit_event WHERE occurred_at<${new Date(now - DAY).toISOString()}::timestamptz`;
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ ok: true, deleted: { leads: gone.length } });
   } catch (error) {

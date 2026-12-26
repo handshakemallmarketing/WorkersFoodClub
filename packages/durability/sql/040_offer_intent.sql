@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS offer_intent_response (
   lead_id text REFERENCES guest_intent_lead(lead_id) ON DELETE CASCADE,
   participant_id text,
   quantity numeric CHECK (quantity IS NULL OR quantity > 0),
+  verified_at timestamptz,
   economic_classification text NOT NULL DEFAULT 'NON_COMMITMENT'
     CHECK (economic_classification = 'NON_COMMITMENT'),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -45,6 +46,37 @@ CREATE TABLE IF NOT EXISTS offer_view_daily (
   views integer NOT NULL DEFAULT 0,
   PRIMARY KEY (offer_id, day)
 );
+
+-- Rate limiting for the intent endpoints. Kept apart from enrollment_rate_limit_event, whose key_type CHECK
+-- admits only enrollment events. Keys are stored as hashes, never as a raw phone number or IP, and rows older
+-- than a day are deleted by the daily purge.
+CREATE TABLE IF NOT EXISTS offer_intent_rate_limit_event (
+  event_id text PRIMARY KEY,
+  bucket text NOT NULL CHECK (bucket IN ('OFFER_INTENT_IP','OFFER_INTENT_PHONE','OFFER_INTENT_VERIFY_IP','OFFER_VIEW_IP')),
+  key_hash text NOT NULL,
+  occurred_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS offer_intent_rate_limit_event_key_idx
+  ON offer_intent_rate_limit_event(bucket, key_hash, occurred_at DESC);
+
+CREATE OR REPLACE FUNCTION record_offer_intent_rate_limit(
+  p_event_id text, p_bucket text, p_key_hash text,
+  p_window_seconds integer, p_max_count integer, p_now timestamptz
+) RETURNS TABLE(allowed boolean, current_count integer)
+LANGUAGE plpgsql AS $$
+DECLARE cnt integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('offer-intent:'||p_bucket||':'||p_key_hash, 0));
+  SELECT count(*) INTO cnt FROM offer_intent_rate_limit_event e
+    WHERE e.bucket = p_bucket AND e.key_hash = p_key_hash
+      AND e.occurred_at > p_now - make_interval(secs => p_window_seconds);
+  IF cnt >= p_max_count THEN
+    allowed := false; current_count := cnt; RETURN NEXT; RETURN;
+  END IF;
+  INSERT INTO offer_intent_rate_limit_event(event_id, bucket, key_hash, occurred_at)
+    VALUES (p_event_id, p_bucket, p_key_hash, p_now);
+  allowed := true; current_count := cnt + 1; RETURN NEXT;
+END $$;
 
 COMMENT ON TABLE offer_intent_response IS 'Engagement evidence only; explicitly non-commitment and never qualifies pooled demand.';
 COMMENT ON TABLE guest_intent_lead IS 'Guest name and phone as typed. Personal data: operators only; deleted 30 days (unverified) or 12 months (verified) after last_seen_at.';

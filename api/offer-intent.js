@@ -3,7 +3,7 @@ import { requireApplicationAuth } from '../lib/application-auth.js';
 import { createMemberChallengeDelivery } from '../lib/member-auth-challenge-delivery.js';
 import { requestRateLimitKey } from '../lib/enrollment-verification.js';
 import { GENERIC_REPLY, writesEnabled, validateGuestAnswer, validateOfferId, validateQuantity } from '../lib/offer-intent-policy.js';
-import { openSql, sha } from '../lib/offer-intent-db.js';
+import { openSql, sha, limitKey } from '../lib/offer-intent-db.js';
 
 const PREVIEW_PARTICIPANT_ID = 'preview:member:001';
 const OPEN_STATUSES = new Set(['OPEN', 'COMING_SOON']);
@@ -35,8 +35,8 @@ export default async function handler(req, res, options = {}) {
 
     if (!isMember) {
       const ip = requestRateLimitKey(req);
-      const ipLimit = await sql`SELECT allowed FROM record_rate_limit_event(${`rl:${randomUUID()}`},'OFFER_INTENT_IP',${ip},3600,30,${nowIso})`;
-      const phoneLimit = await sql`SELECT allowed FROM record_rate_limit_event(${`rl:${randomUUID()}`},'OFFER_INTENT_PHONE',${answer.phoneNormalized},900,5,${nowIso})`;
+      const ipLimit = await sql`SELECT allowed FROM record_offer_intent_rate_limit(${`rl:${randomUUID()}`},'OFFER_INTENT_IP',${limitKey('OFFER_INTENT_IP',ip)},3600,30,${nowIso})`;
+      const phoneLimit = await sql`SELECT allowed FROM record_offer_intent_rate_limit(${`rl:${randomUUID()}`},'OFFER_INTENT_PHONE',${limitKey('OFFER_INTENT_PHONE',answer.phoneNormalized)},900,5,${nowIso})`;
       if (ipLimit[0]?.allowed !== true || phoneLimit[0]?.allowed !== true) return res.status(200).json(GENERIC_REPLY);
     }
 
@@ -49,21 +49,21 @@ export default async function handler(req, res, options = {}) {
       return res.status(200).json({ ok: true, saved: true });
     }
 
-    const lead = await sql`INSERT INTO guest_intent_lead(lead_id,phone_normalized,name,created_at,last_seen_at) VALUES(${`lead:${randomBytes(12).toString('hex')}`},${answer.phoneNormalized},${answer.name},${nowIso},${nowIso}) ON CONFLICT (phone_normalized) DO UPDATE SET name=EXCLUDED.name,last_seen_at=EXCLUDED.last_seen_at RETURNING lead_id,verified_at`;
+    const lead = await sql`INSERT INTO guest_intent_lead(lead_id,phone_normalized,name,created_at,last_seen_at) VALUES(${`lead:${randomBytes(12).toString('hex')}`},${answer.phoneNormalized},${answer.name},${nowIso},${nowIso}) ON CONFLICT (phone_normalized) DO UPDATE SET name=CASE WHEN guest_intent_lead.verified_at IS NULL THEN EXCLUDED.name ELSE guest_intent_lead.name END,last_seen_at=EXCLUDED.last_seen_at RETURNING lead_id,verified_at`;
     const leadId = String(lead[0].lead_id);
-    await sql`INSERT INTO offer_intent_response(response_id,offer_id,lead_id,quantity,updated_at) VALUES(${responseId},${answer.offerId},${leadId},${answer.quantity},${nowIso}) ON CONFLICT (offer_id,lead_id) DO UPDATE SET quantity=EXCLUDED.quantity,updated_at=EXCLUDED.updated_at`;
+    await sql`INSERT INTO offer_intent_response(response_id,offer_id,lead_id,quantity,updated_at) VALUES(${responseId},${answer.offerId},${leadId},${answer.quantity},${nowIso}) ON CONFLICT (offer_id,lead_id) DO UPDATE SET quantity=EXCLUDED.quantity,updated_at=EXCLUDED.updated_at,verified_at=NULL`;
 
-    if (!lead[0].verified_at) {
-      const code = options.code !== undefined ? String(options.code) : String(randomInt(100000, 1000000));
-      const expiresAt = new Date(now + 10 * 60 * 1000).toISOString();
-      await sql`UPDATE guest_intent_challenge SET state='REVOKED' WHERE lead_id=${leadId} AND state='OPEN'`;
-      await sql`INSERT INTO guest_intent_challenge(challenge_id,lead_id,code_hash,expires_at,created_at) VALUES(${`guest-challenge:${randomBytes(16).toString('hex')}`},${leadId},${sha(code)},${expiresAt},${nowIso})`;
-      try {
-        const deliver = options.deliverChallenge || createMemberChallengeDelivery({ sql, env, fetchImpl: options.fetchImpl || fetch });
-        await deliver({ channel: 'PHONE', destination: answer.phoneNormalized, code });
-      } catch (deliveryError) {
-        console.error('Offer intent code delivery failed', { code: deliveryError?.code });
-      }
+    // Every guest save sends a fresh code: knowing a phone number is not proof of owning it, and an answer
+    // only counts as verified once the code for it is entered (see offer-intent-verify.js).
+    const code = options.code !== undefined ? String(options.code) : String(randomInt(100000, 1000000));
+    const expiresAt = new Date(now + 10 * 60 * 1000).toISOString();
+    await sql`UPDATE guest_intent_challenge SET state='REVOKED' WHERE lead_id=${leadId} AND state='OPEN'`;
+    await sql`INSERT INTO guest_intent_challenge(challenge_id,lead_id,code_hash,expires_at,created_at) VALUES(${`guest-challenge:${randomBytes(16).toString('hex')}`},${leadId},${sha(code)},${expiresAt},${nowIso})`;
+    try {
+      const deliver = options.deliverChallenge || createMemberChallengeDelivery({ sql, env, fetchImpl: options.fetchImpl || fetch });
+      await deliver({ channel: 'PHONE', destination: answer.phoneNormalized, code });
+    } catch (deliveryError) {
+      console.error('Offer intent code delivery failed', { code: deliveryError?.code });
     }
     return res.status(200).json(GENERIC_REPLY);
   } catch (error) {

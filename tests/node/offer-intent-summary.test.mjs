@@ -29,7 +29,7 @@ test('summary reads with the fulfillment scope and counts a verified guest who l
   assert.doesNotMatch(s,/SELECT[^`]*\bl\.name\b/);
 });
 test('a view is counted without storing any person',async()=>{
-  const calls=[];const sql=async(st,...v)=>{const t=st.join('?');calls.push({t,v});return t.includes('record_rate_limit_event')?[{allowed:true}]:[]};
+  const calls=[];const sql=async(st,...v)=>{const t=st.join('?');calls.push({t,v});return t.includes('record_offer_intent_rate_limit')?[{allowed:true}]:[]};
   const r=response();await view({method:'POST',headers:{},body:{offerId:'offer-1'}},r,{env:{VERCEL_ENV:'preview'},sql,now:Date.parse('2026-12-26T00:00:00Z')});
   assert.equal(r.out.statusCode,200);
   const w=calls.find(c=>c.t.includes('INSERT INTO offer_view_daily'));assert.ok(w);assert.match(w.t,/ON CONFLICT \(offer_id,day\) DO UPDATE SET views=offer_view_daily\.views\+1/);

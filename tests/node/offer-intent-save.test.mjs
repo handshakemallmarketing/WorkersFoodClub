@@ -8,7 +8,7 @@ function fakeSql({limited=false,offerStatus='OPEN',verified=false}={}){
   const calls=[];
   const sql=async(strings,...values)=>{
     const text=strings.join('?');calls.push({text,values});
-    if(text.includes('record_rate_limit_event'))return[{allowed:!limited}];
+    if(text.includes('record_offer_intent_rate_limit'))return[{allowed:!limited}];
     if(text.includes('FROM preview_member_offer'))return offerStatus?[{status:offerStatus}]:[];
     if(text.includes('INSERT INTO guest_intent_lead'))return[{lead_id:'lead:1',verified_at:verified?'2026-12-26T00:00:00Z':null}];
     if(text.includes('INSERT INTO offer_intent_response'))return[{response_id:'r:1'}];
@@ -55,11 +55,26 @@ test('reply is identical for a new phone, a verified phone and a rate-limited ca
   assert.deepEqual(replies[0],[200,GENERIC_REPLY]);assert.deepEqual(replies[1],replies[0]);assert.deepEqual(replies[2],replies[0]);
 });
 test('rate-limited call stores nothing',async()=>{const sql=fakeSql({limited:true});await handler(post(guest),response(),opts(sql));assert.equal(sql.writes().length,0)});
-test('a code is sent only for an unverified lead',async()=>{
+test('every guest save sends a fresh code, even for a phone that was verified before',async()=>{
   let sent=0;const deliverChallenge=async()=>{sent++};
   await handler(post(guest),response(),opts(fakeSql(),{deliverChallenge}));
   await handler(post(guest),response(),opts(fakeSql({verified:true}),{deliverChallenge}));
-  assert.equal(sent,1);
+  assert.equal(sent,2);
+});
+test('knowing a verified phone does not keep an answer verified or let a stranger rename the lead',async()=>{
+  const sql=fakeSql({verified:true});await handler(post(guest),response(),opts(sql));
+  const lead=sql.calls.find(c=>c.text.includes('INSERT INTO guest_intent_lead')).text;
+  assert.match(lead,/name=CASE WHEN guest_intent_lead\.verified_at IS NULL THEN EXCLUDED\.name ELSE guest_intent_lead\.name END/);
+  const resp=sql.calls.find(c=>c.text.includes('INSERT INTO offer_intent_response')).text;
+  assert.match(resp,/verified_at=NULL/);
+});
+test('rate-limit rows carry hashed keys, never the raw phone or IP, and use the intent function',async()=>{
+  const sql=fakeSql();await handler(post({...guest,phone:'0241234567'}),response(),opts(sql));
+  const limits=sql.calls.filter(c=>c.text.includes('record_offer_intent_rate_limit'));
+  assert.equal(limits.length,2);
+  for(const c of limits)assert.ok(c.values.some(v=>/^[0-9a-f]{64}$/.test(String(v))));
+  assert.ok(limits.every(c=>!c.values.some(v=>String(v).includes('241234567'))));
+  assert.ok(!sql.calls.some(c=>/\brecord_rate_limit_event\b/.test(c.text)));
 });
 test('the code is stored hashed, never in clear',async()=>{
   const sql=fakeSql();await handler(post(guest),response(),opts(sql));

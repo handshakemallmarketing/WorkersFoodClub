@@ -22,3 +22,12 @@ test('phone is unique per lead and the table is add-only',()=>{
   assert.match(sql,/phone_normalized text NOT NULL UNIQUE/);
   assert.doesNotMatch(sql,/DROP TABLE|ALTER TABLE .* DROP/i);
 });
+test('responses record per-answer verification',()=>{
+  assert.match(sql,/quantity numeric[^\n]*\n  verified_at timestamptz,/);
+});
+test('intent rate limiting has its own table and function, with hashed keys',()=>{
+  assert.match(sql,/CREATE TABLE IF NOT EXISTS offer_intent_rate_limit_event/);
+  assert.match(sql,/key_hash text NOT NULL/);
+  for(const b of ['OFFER_INTENT_IP','OFFER_INTENT_PHONE','OFFER_INTENT_VERIFY_IP','OFFER_VIEW_IP'])assert.ok(sql.includes("'"+b+"'"),b);
+  assert.match(sql,/CREATE OR REPLACE FUNCTION record_offer_intent_rate_limit/);
+});

@@ -14,9 +14,9 @@ export default async function handler(req, res, options = {}) {
     const rows = await sql`
       SELECT o.offer_id,o.name,
         COALESCE((SELECT sum(v.views) FROM offer_view_daily v WHERE v.offer_id=o.offer_id),0)::int AS views,
-        count(*) FILTER (WHERE r.lead_id IS NOT NULL AND l.verified_at IS NULL)::int AS guest_unverified,
-        count(*) FILTER (WHERE r.lead_id IS NOT NULL AND l.verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM membership_application a WHERE a.phone=l.phone_normalized AND a.resulting_membership_id IS NOT NULL))::int AS guest_verified,
-        count(*) FILTER (WHERE r.participant_id IS NOT NULL OR (l.verified_at IS NOT NULL AND EXISTS (SELECT 1 FROM membership_application a WHERE a.phone=l.phone_normalized AND a.resulting_membership_id IS NOT NULL)))::int AS member,
+        count(*) FILTER (WHERE r.lead_id IS NOT NULL AND r.verified_at IS NULL)::int AS guest_unverified,
+        count(*) FILTER (WHERE r.lead_id IS NOT NULL AND r.verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM membership_application a WHERE a.phone=l.phone_normalized AND a.resulting_membership_id IS NOT NULL))::int AS guest_verified,
+        count(*) FILTER (WHERE r.participant_id IS NOT NULL OR (r.verified_at IS NOT NULL AND EXISTS (SELECT 1 FROM membership_application a WHERE a.phone=l.phone_normalized AND a.resulting_membership_id IS NOT NULL)))::int AS member,
         (SELECT count(*) FROM preview_member_commitment c WHERE c.offer_id=o.offer_id AND c.state='OPEN')::int AS commitments,
         (SELECT count(*) FROM preview_member_commitment c WHERE c.offer_id=o.offer_id AND c.state='OPEN' AND c.qualification_state IN ('DEMAND_QUALIFIED','CURRENT_BATCH_RESCHEDULE','PRORATED_FULFILLMENT','FULLY_PAID'))::int AS qualified_commitments
       FROM preview_member_offer o
