@@ -10,6 +10,23 @@ import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 
 const LOCK_KEY = 7_204_001; // arbitrary, fixed: one migrator at a time
+const SAFE_NAME = /^[A-Za-z0-9_.-]+$/;
+
+/**
+ * One statement string that applies the file and records it in the same transaction, so a crash can never
+ * leave a migration applied but unrecorded (and then replayed, which several files cannot survive).
+ * A file without its own transaction gets the record appended and runs as one implicit transaction. A file
+ * with a top-level BEGIN;/COMMIT; gets the record inserted just before its single COMMIT;.
+ */
+export function buildStatement(text, file, sha256) {
+  if (!SAFE_NAME.test(file) || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`MIGRATION_NAME_INVALID:${file}`);
+  const record = `INSERT INTO schema_migration(filename, sha256) VALUES ('${file}','${sha256}')`;
+  if (!/^[ \t]*(BEGIN|START[ \t]+TRANSACTION)[ \t]*;/im.test(text)) return `${text}\n;${record};`;
+  const commits = [...text.matchAll(/^[ \t]*COMMIT[ \t]*;[ \t]*$/gim)];
+  if (commits.length !== 1) throw new Error(`MIGRATION_TRANSACTION_SHAPE:${file}`);
+  const at = commits[0].index;
+  return `${text.slice(0, at)}${record};\n${text.slice(at)}`;
+}
 
 export async function migrate({ connectionString, directory = path.resolve('packages/durability/sql'), log = console.log }) {
   if (!connectionString) throw new Error('DATABASE_URL_MISSING');
@@ -30,12 +47,11 @@ export async function migrate({ connectionString, directory = path.resolve('pack
         continue;
       }
       try {
-        await client.query(text); // one simple-protocol call: files may carry their own BEGIN/COMMIT
+        await client.query(buildStatement(text, file, sha256)); // one simple-protocol call, recorded atomically
       } catch (error) {
         await client.query('ROLLBACK').catch(() => {});
         throw new Error(`MIGRATION_FAILED:${file}:${error.message}`);
       }
-      await client.query('INSERT INTO schema_migration(filename, sha256) VALUES ($1, $2)', [file, sha256]);
       ran += 1; log(`applied ${file}`);
     }
     log(ran ? `${ran} migration(s) applied` : 'database is up to date');
