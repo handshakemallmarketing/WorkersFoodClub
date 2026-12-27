@@ -4,7 +4,7 @@
 # plus only the scripts the certification needs. No ports are exposed and nothing is scheduled.
 FROM mcr.microsoft.com/playwright:v1.63.0-noble
 WORKDIR /app
-RUN npm init -y >/dev/null 2>&1 && npm install --no-audit --no-fund --ignore-scripts pg@8.13.1 playwright@1.63.0
+RUN npm init -y >/dev/null 2>&1 && npm pkg set type=module && npm install --no-audit --no-fund --ignore-scripts pg@8.13.1 playwright@1.63.0
 COPY lib ./lib
 COPY scripts/certify-hosted.mjs scripts/verify-railway-release.mjs ./scripts/
 COPY tests/e2e/club-browser.mjs ./tests/e2e/club-browser.mjs
