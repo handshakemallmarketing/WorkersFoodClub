@@ -10,3 +10,7 @@
 | Rollback after new writes | Code rollback is possible; data written under new schema/identities is not undone. Proven locally for compatibility only; hosted behaviour of the rolled-back build not exercised (G17 provisional). | OPEN. |
 | Employee identity provider | production OIDC wiring not verified here | OPEN: owner decision and credentials. |
 | Privacy text, R2, email delivery, former-admin grants | decisions not recorded | OPEN: owner decisions; no real sends were made. |
+
+## Update 2026-12-27: Vercel is being retired (owner statement)
+
+Consequence: the daily renewal (06:00) and purge (04:00) crons defined in `vercel.json` stop when Vercel goes, and Railway has no scheduler for them. Gate: define Railway cron services (or an equivalent) for `membership-renewal-cron` and `offer-intent-purge`, with `CRON_SECRET`, and test them in the `test` environment before Vercel is removed. Until then nothing renews memberships or purges intents. Nothing was changed by me.

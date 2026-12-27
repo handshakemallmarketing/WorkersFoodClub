@@ -10,7 +10,7 @@ Evidence is reported per environment. Only "local" is new in this milestone.
 | Session expiry, revocation | club tests (live checks) | same | not re-run | not run |
 | Crosswalk confirm, conflict, replay, concurrency | club-crosswalk tests | same | Run 3 | not run |
 | Public and member journeys | `tests/e2e/club-browser.mjs` | not in CI | Run 3 remote suite | not run |
-| Backoffice search / relationship visibility by permission | backoffice tests + browser script | PR checks | **not run** (needs deploy of this branch) | not run |
+| Backoffice search / relationship visibility by permission | backoffice tests + browser script | PR checks (`conformance` green on `f2202c9`) | **HOSTED VERIFIED at `e90b4c44`** (API permission checks; UI page local only), see HOSTED_EVIDENCE.md | not run |
 | Migration repeatability, rollback, identity preservation | migrations:verify, MIGRATION.md | same | Run 3 | not run |
 | Synthetic cleanup | scratch DB dropped by harness | n/a | Run 3 `remaining: 0` | n/a |
 
