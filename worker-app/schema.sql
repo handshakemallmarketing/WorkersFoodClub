@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS identity_crosswalk (
   CHECK (state <> 'CONFIRMED' OR (canonical_membership_id IS NOT NULL AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL))
 );
 
+-- One account per membership once confirmed: the database refuses a second CONFIRMED link to the same membership.
+CREATE UNIQUE INDEX IF NOT EXISTS identity_crosswalk_one_confirmed_per_membership ON identity_crosswalk (canonical_membership_id) WHERE state = 'CONFIRMED';
+
 -- Cloudflare's boolean is_admin is never imported as authority. Each former admin is listed here for a deliberate grant.
 CREATE TABLE IF NOT EXISTS legacy_admin_review (
   account_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

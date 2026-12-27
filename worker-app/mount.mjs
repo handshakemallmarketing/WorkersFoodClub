@@ -7,12 +7,13 @@ import { createHandler, migrate, makePool } from './server.mjs';
 import { makeDb } from './shim.mjs';
 import { clubSession, enforceMembership } from './bridge.mjs';
 import { createEmployeeAccess } from './employee-access.mjs';
+import { createCrosswalkReview } from './crosswalk-review.mjs';
 
 const EXACT = new Set(['/account', '/account/logins', '/announcements', '/events', '/events.ics', '/forgot', '/login', '/prices', '/privacy', '/reset', '/unsubscribe', '/verify', '/confirm-email',
   '/admin/announcements', '/admin/audit', '/admin/events', '/admin/items', '/admin/items.csv', '/admin/members', '/admin/sessions',
   '/api/account/delete', '/api/account/email', '/api/account/notify', '/api/account/password', '/api/account/update', '/api/announcements/delete', '/api/announcements/save',
   '/api/events/delete', '/api/events/save', '/api/forgot', '/api/items/delete', '/api/items/image', '/api/items/import', '/api/items/save', '/api/items/vote', '/api/login', '/api/logout',
-  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup', '/api/club-session', '/api/club-employee-session', '/api/club-employee-logout']);
+  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup', '/api/club-session', '/api/club-employee-session', '/api/club-employee-logout', '/admin/crosswalk', '/api/crosswalk/confirm']);
 const PATTERNS = [/^\/events\/\d+\.ics$/, /^\/img\/\d+$/, /^\/admin\/members\/\d+\/logins$/];
 
 export function clubMatches(pathname) {
@@ -34,6 +35,7 @@ export async function mountClub(env, { worker, employeeMode, verifyOidc } = {}) 
   const origin = env.PUBLIC_ORIGIN;
   const employees = createEmployeeAccess({ pool, env, mode: employeeMode, verifyOidc });
   employees.install();
+  const crosswalk = createCrosswalkReview({ pool, employees, origin });
   const handle = async (req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
     if (pathname === '/api/club-session') return clubSession(pool, req, res, { origin });
@@ -41,6 +43,7 @@ export async function mountClub(env, { worker, employeeMode, verifyOidc } = {}) 
     if (pathname === '/api/club-employee-logout') return employees.leave(req, res, { origin });
     if (pathname === '/api/signup') { res.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ error: 'Membership enrollment is at /join.', redirect: '/join' })); }
     try { await employees.annotate(req); } catch (e) { console.error('employee check failed', { code: e?.code }); delete req.headers['x-club-employee']; }
+    if (pathname === '/admin/crosswalk' || pathname === '/api/crosswalk/confirm') { try { return await crosswalk.handle(req, res, pathname); } catch (e) { console.error('crosswalk review failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'text/plain' }); return res.end('Please try again shortly.'); } }
     try { await enforceMembership(pool, req); } catch (e) { console.error('membership check failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'text/plain' }); return res.end('Please try again shortly.'); }
     return inner(req, res);
   };

@@ -95,6 +95,9 @@ export async function enforceMembership(pool, req) {
   if (!row) return;
   const memberSessionDead = row.member_session_id && (!row.ms_state || row.ms_state !== 'ACTIVE' || row.ms_revoked || new Date(row.ms_expires).getTime() <= Date.now());
   const membershipDead = row.canonical_membership_id && (row.m_state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(row.m_standing)));
+  // a confirmed link means canonical member sign-in is the only way in: a session not opened from a member session (legacy password era) does not survive
+  const legacyOnConfirmed = row.canonical_membership_id && !row.member_session_id;
   if (membershipDead) await pool.query('DELETE FROM club.sessions WHERE user_id = $1', [row.user_id]);
+  else if (legacyOnConfirmed) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [SHA_B64(m[1])]);
   else if (memberSessionDead) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [SHA_B64(m[1])]);
 }

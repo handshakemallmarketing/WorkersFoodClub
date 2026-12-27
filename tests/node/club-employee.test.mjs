@@ -135,17 +135,19 @@ test('Owner protection: an account of an Owner (or of the actor) cannot be disab
   void ownerCred; void mc;
 });
 
-test('a human-confirmed crosswalk (password-era club account) is held to the same membership rules, and an employee grant is unaffected', async () => {
-  await h.membership(19); const cred = await h.employee(19, ['operator:catalog.manage']);
+test('a human-confirmed crosswalk: the legacy password-era session does not survive, the canonical member session is held to membership rules, employee duties are unaffected', async () => {
+  const mt0 = await h.membership(19); const cred = await h.employee(19, ['operator:catalog.manage']);
   const id = (await h.db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt,email_verified) VALUES('Person 19','m19@example.test','x','y',1) RETURNING id`)).rows[0].id;
   await h.db.query(`INSERT INTO club.identity_crosswalk(account_id,state,canonical_membership_id,reason,reviewed_by,reviewed_at) VALUES($1,'CONFIRMED','m19','human review','person:reviewer',now())`, [id]);
   const tok = 'legacy-' + 'q'.repeat(40);
   const { createHash } = await import('node:crypto');
   await h.db.query(`INSERT INTO club.sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)`, [createHash('sha256').update(tok).digest('base64'), id, Date.now() + 3600_000]);
-  const mc = 'session=' + tok; const ec = await enter(cred);
-  assert.equal((await (await h.send('/api/me', { cookie: mc })).json()).user.name, 'Person 19');
+  const ec = await enter(cred);
+  assert.equal((await (await h.send('/api/me', { cookie: 'session=' + tok })).json()).user, null, 'a session that was not opened from a member session does not outlive the confirmation');
+  const mc = h.cookieOf(await h.send('/api/club-session', { method: 'POST', headers: { authorization: 'Bearer ' + mt0 } }));
+  assert.equal((await (await h.send('/api/me', { cookie: mc })).json()).user.name, 'Person 19', 'the canonical member session attaches to the existing account');
   await h.db.query(`UPDATE application_membership SET state='SUSPENDED', standing='SUSPENDED' WHERE membership_id='m19'`);
-  assert.equal((await (await h.send('/api/me', { cookie: mc })).json()).user, null, 'suspension ends the human-confirmed member session too');
+  assert.equal((await (await h.send('/api/me', { cookie: mc })).json()).user, null, 'suspension ends the member session');
   assert.equal((await h.db.query('SELECT count(*)::int n FROM club.sessions WHERE user_id=$1', [id])).rows[0].n, 0);
   assert.equal(await status('/admin/items', ec), 200, 'employee duties continue');
 });

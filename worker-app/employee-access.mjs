@@ -65,6 +65,8 @@ export function createEmployeeAccess({ pool, env, mode, verifyOidc, now = () => 
       const claims = [];
       let denied = 401;
       for (const s of ALL) { const r = verifyPreviewApiToken(req, s, now()); if (r.ok) claims.push(r.principal); else if (r.status === 403) denied = 403; }
+      const ownerTok = verifyPreviewApiToken(req, 'authority:owner', now()); // an Owner-scoped preview token covers every club area, like the canonical owner action
+      if (ownerTok.ok) claims.push({ ...ownerTok.principal, scopes: [...ownerTok.principal.scopes, ...ALL] });
       if (!claims.length) return send(denied, { error: denied === 403 ? 'EMPLOYEE_AUTHORITY_REQUIRED' : 'EMPLOYEE_AUTHENTICATION_REQUIRED' });
       const c = claims[0];
       identity = { actorId: c.actorId, subject: c.subject, previewScopes: claims.length ? ALL.filter((s) => claims.some((p) => p.scopes.includes(s))) : [], expiresAt: c.expiresAt * 1000 };
@@ -117,6 +119,22 @@ export function createEmployeeAccess({ pool, env, mode, verifyOidc, now = () => 
     req.headers['x-club-employee'] = `${payload}.${mac(key, payload)}`;
   }
 
+  /** Verified actor for ONE exact scope on this request (after annotate), or null. Used by host-side pages that are not part of the generated worker. */
+  async function authorize(req, scope) {
+    const h = req.headers['x-club-employee'];
+    return h && globalThis.__clubEmployee ? globalThis.__clubEmployee(h, scope) : null;
+  }
+
+  /** Re-runs the canonical check from the stored binding right now (used inside a transaction, immediately before a state change). */
+  async function fresh(req, scope) {
+    const c = /(?:^|;\s*)emp_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
+    if (!c) return null;
+    const row = (await pool.query('SELECT * FROM club.employee_access WHERE token_hash=$1', [sha(c[1])])).rows[0];
+    if (!row || Number(row.expires_at) <= now() || row.mode !== m) return null;
+    const r = await scopesFor({ actorId: row.actor_id, issuer: row.issuer, subject: row.subject, employeeSessionId: row.employee_session_id, previewScopes: row.preview_scopes || [], expiresAt: Number(row.expires_at) });
+    return r.scopes.includes(scope) ? { actor: row.actor_id } : null;
+  }
+
   /** Installed once on globalThis for the generated worker (see adminFor in worker.mjs). */
   function install() {
     globalThis.__clubEmployee = async (header, scope) => {
@@ -136,5 +154,5 @@ export function createEmployeeAccess({ pool, env, mode, verifyOidc, now = () => 
       return r.rows.some((row) => row.owner || row.participant_id === actor.actor);
     };
   }
-  return { mode: m, enter, leave, annotate, install, COOKIE };
+  return { mode: m, enter, leave, annotate, authorize, fresh, install, COOKIE };
 }
