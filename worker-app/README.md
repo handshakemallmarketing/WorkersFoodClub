@@ -2,12 +2,10 @@
 
 Runs the Workers Food Club sign-up site on Railway so it can run beside the main app.
 
-**Status: work in progress, NOT current.** `worker.mjs` is a snapshot of the live Cloudflare Worker `workersfoodclub`
-read on 2026-12-26 between about 19:08 and 19:50 UTC (the Worker was being re-uploaded during that time, so the snapshot may
-mix versions). By 19:55 UTC the live Worker was at version 35 and had grown from 55 KB to 73 KB: new routes
-(`/confirm-email`, `/admin/sessions`, `/admin/audit`, `/api/account/update|password|email`, `/api/members/disable`,
-`/api/sessions/revoke`) and a new `audit_log` table. None of that is here. Do not cut live over to this until it is
-re-ported from a frozen version.
+**Status: ported from Cloudflare Worker version 42** (`7535c8dd-051e-4ac6-a5c1-c0facc63c36d`, captured 2026-12-27). The frozen
+snapshot and its provenance are in `source/cloudflare/`; `worker.mjs` is generated from it by `node tools/port-worker.mjs` and must not be edited
+by hand (`--check` runs in CI). The consolidation plan, feature register, migration and cutover documents are in `../docs/consolidation/`.
+It can run alone (`node server.mjs`) or be mounted into the main server with `CLUB_SITE_ENABLED=true` (`mount.mjs`).
 
 ## What maps to what
 | Worker binding | Here |
@@ -26,7 +24,7 @@ re-ported from a frozen version.
 
 ## Tests
 `TEST_DATABASE_URL=postgres://... npm test` (any empty database; it drops and recreates the `club` schema).
-14 end-to-end tests: signup, verify, login, lockout, rate limits, votes, admin, CSV import, password reset, delete, gate.
+`npm test` runs every file in `test/` one at a time (they share one scratch database and refuse any database whose name does not contain test, canon, scratch or rehearsal): signup, login, lockout, rate limits, votes, admin, CSV import, reset, delete, gate (`app.test.mjs`); announcements, email once, unsubscribe, events, .ics, login history, sessions, disable, account self-service, audit (`features.test.mjs`); the D1 migration rehearsal and identity crosswalk (`migration.test.mjs`). Set `CANON_DATABASE_URL` to a database prepared with `node scripts/migrate.mjs` to include the real-schema crosswalk test.
 
 ## Privacy policy text
-`worker.mjs` still says the site runs on Cloudflare. That is wrong once it runs here and must be updated before anyone real uses it.
+The privacy text now names Railway and Cloudflare. It has not had owner or legal review and must before anyone real uses it.

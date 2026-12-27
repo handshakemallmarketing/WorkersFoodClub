@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Reproducible port of the frozen Cloudflare Worker snapshot (source/cloudflare/worker.js) to the Node host in this folder.
+// Usage: node tools/port-worker.mjs [--check]   (--check fails if worker.mjs is not exactly what this script would write)
+// Every edit must match exactly once, and the snapshot hash must match PROVENANCE.md, so a stale or edited snapshot cannot be ported silently.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const SNAPSHOT_SHA256 = 'f67683ae2136f47c2791cff5e20f37d3745558dd8e5c0f66d11c68a7c053ee96';
+const SOURCE_VERSION = '42 (7535c8dd-051e-4ac6-a5c1-c0facc63c36d)';
+
+const PRIVACY_OLD = "<h3>Services we use</h3><p>The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.</p>";
+// REVIEW REQUIRED before real use: this wording describes the Railway deployment and has not had operator or legal review.
+const PRIVACY_NEW = "<h3>Services we use</h3><p>The site and its database run on Railway, which hosts the code and stores our data and item photos. Cloudflare provides our domain name service and traffic protection, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Railway and Cloudflare may process data outside Ghana.</p>";
+
+export const EDITS = [
+  ["const ORIGIN = 'https://workersfoodclub.com';", "const ORIGIN = process.env.PUBLIC_ORIGIN || 'https://workersfoodclub.com';"],
+  ["const TS_SITEKEY = '0x4AAAAAAG_ssqhS9WNPkPKe';", "const TS_SITEKEY = process.env.TURNSTILE_SITEKEY || '0x4AAAAAAG_ssqhS9WNPkPKe';\nconst TS_VERIFY_URL = process.env.TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify';"],
+  ["await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {method:'POST', body:fd})", "await fetch(TS_VERIFY_URL, {method:'POST', body:fd})"],
+  ["String((request.cf && request.cf.country) || '')", "String((request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '')"],
+  [PRIVACY_OLD, PRIVACY_NEW],
+  // Club administration is employee authority passed in by the host per request (worker-app/employee-access.mjs); members are never administrators.
+  ["u.email_verified,u.is_admin,u.pending_email", "u.email_verified,0 AS is_admin,u.pending_email"],
+  ["email_verified,is_admin,disabled,created_at FROM users ORDER BY is_admin DESC", "email_verified,0 AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC"],
+  ["const DUMMY_SALT = new Uint8Array(16);", "// Club administration is EMPLOYEE authority. The host (worker-app/employee-access.mjs) authenticates the employee session actually presented on this\n// request and passes the scopes it verified; this returns an actor for one exact scope, or null. A member session never reaches this.\nasync function adminFor(request, env, scope){ const h = request.headers.get('x-club-employee'); if (!h || !globalThis.__clubEmployee) return null; return (await globalThis.__clubEmployee(h, scope)) || null; }\nconst DUMMY_SALT = new Uint8Array(16);"],
+  ["if (p === '/admin/members') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/members') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) {"],
+  ["if (m) { const u = await currentUser(request, env); if (u && u.is_admin) { const tid = parseInt(m[1],10);", "if (m) { const u = await adminFor(request, env, 'operator:support.manage'); if (u) { const tid = parseInt(m[1],10);"],
+  ["if (p === '/admin/events') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/events') { const u = await adminFor(request, env, 'operator:broadcast.manage'); if (u) {"],
+  ["if (p === '/admin/announcements') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/announcements') { const u = await adminFor(request, env, 'operator:broadcast.manage'); if (u) {"],
+  ["if (p === '/admin/sessions') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/sessions') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) {"],
+  ["if (p === '/admin/audit') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/audit') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) {"],
+  ["if (p === '/admin/items') { const u = await currentUser(request, env); if (u && u.is_admin) {", "if (p === '/admin/items') { const u = await adminFor(request, env, 'operator:catalog.manage'); if (u) {"],
+  ["if (p === '/admin/items.csv') {\n      const u = await currentUser(request, env);\n      if (u && u.is_admin) {", "if (p === '/admin/items.csv') {\n      const u = await adminFor(request, env, 'operator:catalog.manage');\n      if (u) {"],
+  ["const h = pricesPage(results, !!(u && u.is_admin), byVotes, !!u);", "const h = pricesPage(results, !!(await adminFor(request, env, 'operator:catalog.manage')), byVotes, !!u);"],
+  ["if (!row || (!row.available && !(u && u.is_admin))) return nf();", "if (!row || (!row.available && !(await adminFor(request, env, 'operator:catalog.manage')))) return nf();"],
+  ["if (p === '/api/items/image') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/items/image') {\n      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/events/save' || p === '/api/events/delete') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/events/save' || p === '/api/events/delete') {\n      const au = await adminFor(request, env, 'operator:broadcast.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/announcements/save' || p === '/api/announcements/delete') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/announcements/save' || p === '/api/announcements/delete') {\n      const au = await adminFor(request, env, 'operator:broadcast.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/sessions/revoke') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/sessions/revoke') {\n      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/members/disable') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/members/disable') {\n      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/items/import') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/items/import') {\n      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/items/save' || p === '/api/items/delete') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/items/save' || p === '/api/items/delete') {\n      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
+  ["if (p === '/api/members/role') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/members/role') {\n      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);\n      return J({error:'Roles are not managed here. Club administration comes from canonical employee authority.'}, 409);"],
+  ["      if (want && t.is_admin) return J({error:'Remove admin from this member before disabling their account.'}, 400);", "      if (want && globalThis.__clubProtected && await globalThis.__clubProtected(tid, au)) return J({error:'This account belongs to an Owner or to the person making the request and cannot be disabled here.'}, 403);"],
+];
+
+export function port(source) {
+  let out = source;
+  for (const [a, b] of EDITS) {
+    const n = out.split(a).length - 1;
+    if (n !== 1) throw new Error(`port edit matched ${n} times (expected 1): ${a.slice(0, 60)}`);
+    out = out.replace(a, () => b);
+  }
+  const header = `// Ported from the Cloudflare Worker "workersfoodclub", version ${SOURCE_VERSION}, by tools/port-worker.mjs. DO NOT EDIT BY HAND:\n// change source/cloudflare/worker.js (or tools/port-worker.mjs) and run \`node tools/port-worker.mjs\`.\n// Differences from the Worker: ORIGIN, the Turnstile site key and verify URL come from environment variables; login history falls back to the\n// cf-ipcountry header; the privacy text names Railway. Bindings env.DB / EMAIL / IMAGES / RL_* are provided by shim.mjs.\n`;
+  return header + out;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const src = readFileSync(here('../source/cloudflare/worker.js'), 'utf8');
+  const hash = createHash('sha256').update(src.trim()).digest('hex');
+  if (hash !== SNAPSHOT_SHA256) { console.error(`snapshot hash ${hash} does not match PROVENANCE.md; refusing to port`); process.exit(1); }
+  const out = port(src);
+  const target = here('../worker.mjs');
+  if (process.argv.includes('--check')) {
+    if (readFileSync(target, 'utf8') !== out) { console.error('worker.mjs is not the output of tools/port-worker.mjs'); process.exit(1); }
+    console.log('worker.mjs matches the port of the snapshot');
+  } else { writeFileSync(target, out); console.log(`wrote worker.mjs (${out.length} characters)`); }
+}

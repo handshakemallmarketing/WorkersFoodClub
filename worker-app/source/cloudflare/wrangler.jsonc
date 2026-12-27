@@ -1,0 +1,44 @@
+{
+  // Cloudflare Worker for workersfoodclub.com. Deploy with: npx wrangler deploy
+  "name": "workersfoodclub",
+  "main": "worker.js",
+  "compatibility_date": "2025-01-01",
+
+  // Custom domains. Wrangler creates the proxied DNS records and certificates.
+  "routes": [
+    { "pattern": "workersfoodclub.com", "custom_domain": true },
+    { "pattern": "www.workersfoodclub.com", "custom_domain": true }
+  ],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "workersfoodclub-signups",
+      "database_id": "937fee0b-14cd-4fac-8788-4541327bdb9d"
+    }
+  ],
+
+  // Item photos (private bucket, served to members through the Worker at /img/<id>)
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "workersfoodclub-items" }],
+
+  // Cloudflare Email Sending. Sender: hello@workersfoodclub.com
+  "send_email": [{ "name": "EMAIL" }],
+
+  // Per-IP rate limits (approximate: counters are per machine, so bursts can slip through, sustained abuse is blocked).
+  "ratelimits": [
+    { "name": "RL_SIGNUP", "namespace_id": "7101", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RL_FORGOT", "namespace_id": "7102", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RL_LOGIN",  "namespace_id": "7103", "simple": { "limit": 10, "period": 60 } }
+  ],
+
+  // Turnstile secret is a Worker secret, not stored in this repo. Set it with:
+  //   npx wrangler secret put TURNSTILE_SECRET
+  // The public site key is in worker.js (TS_SITEKEY). Widget: "workersfoodclub signup and forgot forms".
+
+  // Logs are on. Query strings are redacted because reset and verify links carry their token in the URL.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true }
+  }
+}

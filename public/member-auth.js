@@ -35,7 +35,7 @@
   }
   async function verify(challengeId, code) {
     const response = await upstream('/api/member-auth-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId, code }) });
-    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); token = body.sessionToken; await check();
+    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); token = body.sessionToken; try { upstream('/api/club-session', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {}); } catch { /* club pages not mounted */ } await check();
   }
   function renderCode(challenge, body) {
     body.innerHTML = ''; const message = document.createElement('p'); message.textContent = 'Enter the 6-digit code sent to your registered phone.';

@@ -4,13 +4,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
+import { assertScratchDatabase } from './scratch-guard.mjs';
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const ORIGIN = 'https://club.test';
 let server, base, pool, logLines = [], realLog = console.log;
 
 before(async () => {
-  assert.ok(DB_URL, 'set TEST_DATABASE_URL');
+  assert.ok(DB_URL, 'set TEST_DATABASE_URL'); assertScratchDatabase(DB_URL);
   const ts = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
       res.setHeader('content-type', 'application/json');
@@ -38,9 +39,13 @@ after(async () => { console.log = realLog; server?.closeAllConnections(); server
 
 let ipn = 0;
 const newIp = () => `10.0.0.${++ipn}`;
+// Employee authority is presented by the host in production (employee-access.mjs); the standalone harness stands in for it:
+// the marker cookie 'EMP' sends an internal header and this hook accepts it for every scope.
+globalThis.__clubEmployee = async (h, scope) => (h === 'all' || h.split(',').includes(scope) ? { id: null, email: 'employee:test', name: 'Employee', is_admin: 1, actor: 'test' } : null);
+globalThis.__clubProtected = async () => false;
 async function call(path, { method = 'GET', json, cookie, ip = newIp(), origin = ORIGIN, headers = {} } = {}) {
   const h = { 'x-real-ip': ip, 'x-forwarded-proto': 'https', ...headers };
-  if (cookie) h.cookie = cookie;
+  if (cookie === 'EMP') h['x-club-employee'] = 'all'; else if (cookie) h.cookie = cookie;
   if (method === 'POST') { h.origin = origin; h['content-type'] = 'application/json'; }
   const r = await fetch(base + path, { method, headers: h, body: json === undefined ? undefined : JSON.stringify(json), redirect: 'manual' });
   const text = await r.text();
@@ -112,8 +117,9 @@ test('account lockout after 10 failures', async () => {
 
 let admin;
 test('admin: items, prices, votes, csv, import, members, roles', async () => {
-  await pool.query('UPDATE users SET is_admin=1 WHERE email=$1', ['one@example.test']);
-  admin = (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'password-one' } })).cookie;
+  const pw = (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'password-one' } })).cookie;
+  assert.equal((await call('/admin/items', { cookie: pw })).status, 404, 'a member sign-in alone administers nothing');
+  admin = 'EMP';
   assert.equal((await call('/admin/items')).status, 404, 'anonymous gets the not-found page');
   assert.equal((await call('/admin/items', { cookie: admin })).status, 200);
   assert.equal((await call('/api/items/save', { method: 'POST', json: { name: 'Rice' } })).status, 403);
@@ -159,8 +165,8 @@ test('admin: items, prices, votes, csv, import, members, roles', async () => {
   assert.equal((await call('/api/items/save', { method: 'POST', cookie: plain.cookie, json: { name: 'x' } })).status, 403);
   const lockId = (await pool.query("SELECT id FROM users WHERE email='lock@example.test'")).rows[0].id;
   const selfId = (await pool.query("SELECT id FROM users WHERE email='one@example.test'")).rows[0].id;
-  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: selfId, admin: false } })).status, 400);
-  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: lockId, admin: true } })).status, 200);
+  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: lockId, admin: true } })).status, 409, 'roles are no longer editable here');
+  assert.equal((await pool.query('SELECT is_admin FROM users WHERE id=$1', [lockId])).rows[0].is_admin, 0);
   assert.equal((await call('/api/members/role', { method: 'POST', json: { id: lockId, admin: false } })).status, 403);
 });
 
@@ -168,7 +174,7 @@ test('images: not found without storage, upload rejected for non-admin and for b
   const id = (await pool.query("SELECT id FROM items WHERE name='Rice'")).rows[0].id;
   assert.equal((await call(`/img/${id}`)).status, 404);
   assert.equal((await call(`/api/items/image?id=${id}`, { method: 'POST', json: {} })).status, 403);
-  const r = await fetch(`${base}/api/items/image?id=${id}`, { method: 'POST', headers: { origin: ORIGIN, cookie: admin, 'x-real-ip': newIp(), 'content-type': 'text/plain' }, body: 'not an image' });
+  const r = await fetch(`${base}/api/items/image?id=${id}`, { method: 'POST', headers: { origin: ORIGIN, 'x-club-employee': 'all', 'x-real-ip': newIp(), 'content-type': 'text/plain' }, body: 'not an image' });
   assert.equal(r.status, 400);
 });
 
@@ -207,13 +213,6 @@ test('resend verification is throttled; logout; account delete', async () => {
   assert.equal((await pool.query('SELECT 1 FROM sessions s LEFT JOIN users u ON u.id=s.user_id WHERE u.id IS NULL')).rowCount, 0, 'no orphan sessions');
   const lo = await call('/api/logout', { method: 'POST', cookie: member, json: {} });
   assert.equal(lo.status, 200); assert.equal((await call('/api/me', { cookie: member })).j.user, null);
-});
-
-test('last admin cannot delete themselves', async () => {
-  await pool.query("UPDATE users SET is_admin=0 WHERE email<>'one@example.test'");
-  const c = (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'brand-new-pass' } })).cookie;
-  const r = await call('/api/account/delete', { method: 'POST', cookie: c, json: { password: 'brand-new-pass' } });
-  assert.equal(r.status, 400); assert.match(r.j.error, /only admin/);
 });
 
 test('signup limiter: 4th signup in a minute from one address is refused', async () => {

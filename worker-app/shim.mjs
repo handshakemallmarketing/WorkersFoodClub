@@ -5,15 +5,29 @@ import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } fro
 // COUNT(*) is bigint; expires_at / locked_until are bigint millisecond clocks. Both must be JS numbers, as in D1.
 pg.types.setTypeParser(20, (v) => parseInt(v, 10));
 
-const NOW_MINUS_1_DAY = "to_char((now() at time zone 'utc') - interval '1 day', 'YYYY-MM-DD HH24:MI:SS')";
+const UTC_TEXT = "to_char((now() at time zone 'utc')%s, 'YYYY-MM-DD HH24:MI:SS')";
+
+/**
+ * The Worker's SQL is SQLite. These are the only dialect differences it uses, rewritten one by one (anything else fails loudly in tests):
+ * ? placeholders, datetime('now'[, '-N days']), and rowid on sessions.
+ */
+export function translateSql(sql) {
+  let n = 0;
+  return sql
+    .replace(/\?/g, () => `$${++n}`)
+    .replace(/datetime\('now'(?:\s*,\s*'-(\d+) days?')?\)/g, (_, d) => UTC_TEXT.replace('%s', d ? ` - interval '${Number(d)} days'` : ''))
+    .replace(/\bs\.rowid\b/g, 's.id')
+    .replace(/\bWHERE rowid=/g, 'WHERE id=');
+}
+
+// D1 reports meta.last_row_id; the Worker reads it after inserting these rows.
+const RETURNS_ID = /^\s*INSERT INTO (users|items|announcements|events)\b/i;
 
 /** D1-compatible database on Postgres: prepare(sql).bind(...).first()/all()/run(), and batch([...]) in one transaction. */
 export function makeDb(pool) {
   const translate = (sql) => {
-    let n = 0;
-    let out = sql.replace(/\?/g, () => `$${++n}`).replace(/datetime\('now','-1 day'\)/g, NOW_MINUS_1_DAY);
-    // D1 reports meta.last_row_id; the Worker reads it after inserting a user.
-    if (/^\s*INSERT INTO (users|items)\b/i.test(out) && !/RETURNING/i.test(out)) out += ' RETURNING id';
+    let out = translateSql(sql);
+    if (RETURNS_ID.test(out) && !/RETURNING/i.test(out)) out += ' RETURNING id';
     return out;
   };
   async function exec(client, sql, params) {
