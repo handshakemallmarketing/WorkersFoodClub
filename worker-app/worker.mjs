@@ -129,8 +129,11 @@ function eventsAdminPage(rows){
 function memberNav(h){return h.replace('<a id="authlink" href="/login">Log in</a>','<a href="/announcements">Announcements</a><a href="/events">Events</a><a id="authlink" href="/account">My account</a>')}
 function noJoin(h){return h.replace('<a href="/#join">Join</a>','')}
 function memberHome(h){h=noJoin(h).replace('<a class="btn" href="#join">Register as a member</a>','<a class="btn" href="/account">My account</a>');const a=h.indexOf('<div class="join">'),b=h.indexOf('<section id="faq">');return a>0&&b>a?h.slice(0,a)+h.slice(b):h}
-async function currentUser(req, env){ const t = getToken(req); if(!t) return null; return await env.DB.prepare('SELECT u.id,u.name,u.email,u.party_size,u.notes,u.created_at,u.email_verified,club.is_canonical_admin(u.id,s.id) AS is_admin,u.pending_email,u.notify_announcements FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0').bind(await sha(t), Date.now()).first(); }
+async function currentUser(req, env){ const t = getToken(req); if(!t) return null; return await env.DB.prepare('SELECT u.id,u.name,u.email,u.party_size,u.notes,u.created_at,u.email_verified,0 AS is_admin,u.pending_email,u.notify_announcements FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0').bind(await sha(t), Date.now()).first(); }
 async function startSession(env, userId){ const token = rndToken(); await env.DB.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').bind(await sha(token), userId, Date.now()+SESSION_MS).run(); env.DB.prepare('DELETE FROM sessions WHERE expires_at<?').bind(Date.now()).run().catch(()=>{}); return cookie(token, SESSION_MS/1000); }
+// Club administration is EMPLOYEE authority. The host (worker-app/employee-access.mjs) authenticates the employee session actually presented on this
+// request and passes the scopes it verified; this returns an actor for one exact scope, or null. A member session never reaches this.
+async function adminFor(request, env, scope){ const h = request.headers.get('x-club-employee'); if (!h || !globalThis.__clubEmployee) return null; return (await globalThis.__clubEmployee(h, scope)) || null; }
 const DUMMY_SALT = new Uint8Array(16);
 const validPw = pw => pw.length >= 8 && pw.length <= 200;
 
@@ -278,12 +281,12 @@ async function handle(request, env, ctx) {
       let voter = null; if (u) voter = 'u:'+u.id; else { const cm = (request.headers.get('cookie')||'').match(/(?:^|;\s*)vid=([A-Za-z0-9_-]{16,64})/); if (cm) voter = 'a:'+(await sha(cm[1])); }
       const byVotes = url.searchParams.get('sort') === 'votes';
       const {results} = await env.DB.prepare('SELECT i.*, (SELECT COUNT(*) FROM votes v WHERE v.item_id=i.id) AS votes, (SELECT 1 FROM votes v WHERE v.item_id=i.id AND v.voter=?) AS mine FROM items i WHERE i.available=1 ORDER BY '+(byVotes?'votes DESC, ':'')+'i.sort, i.name').bind(voter||'').all();
-      const h = pricesPage(results, !!(u && u.is_admin), byVotes, !!u);
+      const h = pricesPage(results, !!(await adminFor(request, env, 'operator:catalog.manage')), byVotes, !!u);
       return HTMLR(u ? memberNav(noJoin(h)) : h);
     }
-    if (p === '/admin/members') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT id,name,email,email_verified,club.is_canonical_admin_account(id) AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC, created_at DESC LIMIT 500').all(); return HTMLR(memberNav(membersPage(results, u.id))); } }
+    if (p === '/admin/members') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) { const {results} = await env.DB.prepare('SELECT id,name,email,email_verified,0 AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC, created_at DESC LIMIT 500').all(); return HTMLR(memberNav(membersPage(results, u.id))); } }
     if (p === '/account/logins') { const u = await currentUser(request, env); if (!u) return Response.redirect(url.origin+'/login', 302); const {results} = await env.DB.prepare('SELECT at,result,device,country,net FROM login_events WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(u.id).all(); return HTMLR(memberNav(noJoin(loginsPage(results, 'Recent sign-ins', '', '/account', 'Back to my account')))); }
-    { const m = p.match(/^\/admin\/members\/(\d+)\/logins$/); if (m) { const u = await currentUser(request, env); if (u && u.is_admin) { const tid = parseInt(m[1],10); const t = await env.DB.prepare('SELECT id,name,email FROM users WHERE id=?').bind(tid).first(); if (t) { const {results} = await env.DB.prepare('SELECT at,result,device,country,net FROM login_events WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(tid).all(); await audit(env, u, 'member.logins.view', 'user '+tid+' '+t.email, ''); return HTMLR(memberNav(loginsPage(results, 'Login history', '<strong>'+esc(t.name)+'</strong> ('+esc(t.email)+')', '/admin/members', 'Back to members'))); } } } }
+    { const m = p.match(/^\/admin\/members\/(\d+)\/logins$/); if (m) { const u = await adminFor(request, env, 'operator:support.manage'); if (u) { const tid = parseInt(m[1],10); const t = await env.DB.prepare('SELECT id,name,email FROM users WHERE id=?').bind(tid).first(); if (t) { const {results} = await env.DB.prepare('SELECT at,result,device,country,net FROM login_events WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(tid).all(); await audit(env, u, 'member.logins.view', 'user '+tid+' '+t.email, ''); return HTMLR(memberNav(loginsPage(results, 'Login history', '<strong>'+esc(t.name)+'</strong> ('+esc(t.email)+')', '/admin/members', 'Back to members'))); } } } }
     if (p === '/events.ics' || /^\/events\/\d+\.ics$/.test(p)) {
       const u = await currentUser(request, env); if (!u) return Response.redirect(url.origin+'/login', 302);
       if (p === '/events.ics') { const cut = new Date(Date.now()-12*3600*1000).toISOString().slice(0,16).replace('T',' '); const {results} = await env.DB.prepare('SELECT id,title,starts_at,location,description FROM events WHERE published=1 AND starts_at>=? ORDER BY starts_at LIMIT 100').bind(cut).all(); return ICS(icsCalendar(results), 'workers-food-club-events.ics'); }
@@ -291,14 +294,14 @@ async function handle(request, env, ctx) {
       if (e) return ICS(icsCalendar([e]), 'event-'+e.id+'.ics');
     }
     if (p === '/events') { const u = await currentUser(request, env); if (!u) return Response.redirect(url.origin+'/login', 302); const cut = new Date(Date.now()-12*3600*1000).toISOString().slice(0,16).replace('T',' '); const up = (await env.DB.prepare('SELECT id,title,starts_at,location,description FROM events WHERE published=1 AND starts_at>=? ORDER BY starts_at LIMIT 100').bind(cut).all()).results; const past = (await env.DB.prepare('SELECT id,title,starts_at,location,description FROM events WHERE published=1 AND starts_at<? ORDER BY starts_at DESC LIMIT 20').bind(cut).all()).results; return HTMLR(memberNav(noJoin(eventsPage(up, past, !!u.is_admin)))); }
-    if (p === '/admin/events') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT * FROM events ORDER BY starts_at DESC LIMIT 200').all(); return HTMLR(memberNav(eventsAdminPage(results))); } }
+    if (p === '/admin/events') { const u = await adminFor(request, env, 'operator:broadcast.manage'); if (u) { const {results} = await env.DB.prepare('SELECT * FROM events ORDER BY starts_at DESC LIMIT 200').all(); return HTMLR(memberNav(eventsAdminPage(results))); } }
     if (p === '/announcements') { const u = await currentUser(request, env); if (!u) return Response.redirect(url.origin+'/login', 302); const {results} = await env.DB.prepare('SELECT title,body,pinned,created_at FROM announcements WHERE published=1 ORDER BY pinned DESC, id DESC LIMIT 50').all(); return HTMLR(memberNav(noJoin(announcementsPage(results, !!u.is_admin)))); }
-    if (p === '/admin/announcements') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT * FROM announcements ORDER BY pinned DESC, id DESC LIMIT 100').all(); return HTMLR(memberNav(annAdminPage(results))); } }
-    if (p === '/admin/sessions') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT s.rowid AS rid, s.token_hash, s.expires_at, u.id AS uid, u.name, u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.expires_at>? ORDER BY u.email, s.expires_at DESC LIMIT 500').bind(Date.now()).all(); const t = getToken(request); return HTMLR(memberNav(sessionsPage(results, t ? await sha(t) : ''))); } }
-    if (p === '/admin/audit') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT at,actor_email,action,target,detail FROM audit_log ORDER BY id DESC LIMIT 200').all(); return HTMLR(memberNav(auditPage(results))); } }
+    if (p === '/admin/announcements') { const u = await adminFor(request, env, 'operator:broadcast.manage'); if (u) { const {results} = await env.DB.prepare('SELECT * FROM announcements ORDER BY pinned DESC, id DESC LIMIT 100').all(); return HTMLR(memberNav(annAdminPage(results))); } }
+    if (p === '/admin/sessions') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) { const {results} = await env.DB.prepare('SELECT s.rowid AS rid, s.token_hash, s.expires_at, u.id AS uid, u.name, u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.expires_at>? ORDER BY u.email, s.expires_at DESC LIMIT 500').bind(Date.now()).all(); const t = getToken(request); return HTMLR(memberNav(sessionsPage(results, t ? await sha(t) : ''))); } }
+    if (p === '/admin/audit') { const u = await adminFor(request, env, 'operator:support.manage'); if (u) { const {results} = await env.DB.prepare('SELECT at,actor_email,action,target,detail FROM audit_log ORDER BY id DESC LIMIT 200').all(); return HTMLR(memberNav(auditPage(results))); } }
     if (p === '/admin/items.csv') {
-      const u = await currentUser(request, env);
-      if (u && u.is_admin) {
+      const u = await adminFor(request, env, 'operator:catalog.manage');
+      if (u) {
         const {results} = await env.DB.prepare('SELECT i.id,i.name,i.unit,i.benchmark_pesewas,i.member_pesewas,i.available,i.sort,(SELECT COUNT(*) FROM votes v WHERE v.item_id=i.id) AS votes FROM items i ORDER BY i.sort, i.name').all();
         const cell = v => { let s = v==null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'"+s; return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
         const rows = [['id','name','unit','retail_benchmark_ghs','member_price_ghs','listed','sort','votes']].concat(results.map(i => [i.id, i.name, i.unit, i.benchmark_pesewas==null?'':num(i.benchmark_pesewas), i.member_pesewas==null?'':num(i.member_pesewas), i.available?'yes':'no', i.sort, i.votes]));
@@ -306,11 +309,11 @@ async function handle(request, env, ctx) {
         return new Response('\ufeff'+rows.map(r => r.map(cell).join(',')).join('\r\n')+'\r\n', {headers:{'content-type':'text/csv;charset=utf-8','content-disposition':'attachment; filename="price-list-'+new Date().toISOString().slice(0,10)+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'}});
       }
     }
-    if (p === '/admin/items') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT * FROM items ORDER BY sort, name').all(); return HTMLR(memberNav(adminPage(results))); } }
+    if (p === '/admin/items') { const u = await adminFor(request, env, 'operator:catalog.manage'); if (u) { const {results} = await env.DB.prepare('SELECT * FROM items ORDER BY sort, name').all(); return HTMLR(memberNav(adminPage(results))); } }
     { const m = p.match(/^\/img\/(\d+)$/); if (m) {
       const u = await currentUser(request, env); const nf = () => new Response('Not found', {status:404});
       const row = await env.DB.prepare('SELECT available FROM items WHERE id=? AND image_v>0').bind(parseInt(m[1],10)).first();
-      if (!row || (!row.available && !(u && u.is_admin))) return nf();
+      if (!row || (!row.available && !(await adminFor(request, env, 'operator:catalog.manage')))) return nf();
       const obj = await env.IMAGES.get('items/'+m[1]); if (!obj) return nf();
       return new Response(obj.body, {headers:{'content-type':(obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream', 'cache-control':'private, max-age=86400', 'x-content-type-options':'nosniff', 'content-security-policy':"default-src 'none'"}});
     } }
@@ -348,7 +351,7 @@ async function handle(request, env, ctx) {
       return J({voted: !ex, count: n.n}, 200, fresh ? {'set-cookie':'vid='+fresh+'; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax'} : {});
     }
     if (p === '/api/items/image') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const iid = parseInt(url.searchParams.get('id'),10)||0;
       if (!(await env.DB.prepare('SELECT id FROM items WHERE id=?').bind(iid).first())) return J({error:'Item not found.'}, 404);
       if (url.searchParams.get('remove')) { await env.IMAGES.delete('items/'+iid); await env.DB.prepare('UPDATE items SET image_v=0 WHERE id=?').bind(iid).run(); await audit(env, au, 'item.photo.remove', 'item '+iid, ''); return J({message:'Removed'}); }
@@ -365,7 +368,7 @@ async function handle(request, env, ctx) {
     let d; try { d = await request.json(); } catch { return J({error:'Invalid request.'}, 400); }
     if (p === '/api/signup' || p === '/api/forgot') { if (!(await verifyTurnstile(env, String(d['cf-turnstile-response']||''), request.headers.get('cf-connecting-ip')))) return J({error:'Please complete the verification check and try again.'}, 400); }
     if (p === '/api/events/save' || p === '/api/events/delete') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:broadcast.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const eid = parseInt(d.id,10)||0;
       if (p === '/api/events/delete') {
         const o = await env.DB.prepare('SELECT title FROM events WHERE id=?').bind(eid).first(); if (!o) return J({error:'Event not found.'}, 404);
@@ -389,7 +392,7 @@ async function handle(request, env, ctx) {
       return J({message:'Saved'});
     }
     if (p === '/api/announcements/save' || p === '/api/announcements/delete') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:broadcast.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const aid = parseInt(d.id,10)||0; let nid = aid;
       if (p === '/api/announcements/delete') {
         const o = await env.DB.prepare('SELECT title FROM announcements WHERE id=?').bind(aid).first(); if (!o) return J({error:'Announcement not found.'}, 404);
@@ -420,7 +423,7 @@ async function handle(request, env, ctx) {
       return J({message:'Saved.'+note});
     }
     if (p === '/api/sessions/revoke') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const cur = await sha(getToken(request));
       if (d.user_id) {
         const uid = parseInt(d.user_id,10)||0; const t = await env.DB.prepare('SELECT email FROM users WHERE id=?').bind(uid).first(); if (!t) return J({error:'Member not found.'}, 404);
@@ -437,20 +440,20 @@ async function handle(request, env, ctx) {
       return J({message:'Revoked'});
     }
     if (p === '/api/members/disable') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const tid = parseInt(d.id,10)||0, want = d.disabled ? 1 : 0;
       if (tid === au.id) return J({error:'You cannot disable your own account.'}, 400);
       const t = await env.DB.prepare('SELECT id,email,is_admin FROM users WHERE id=?').bind(tid).first();
       if (!t) return J({error:'Member not found.'}, 404);
-      if (want && t.is_admin) return J({error:'Remove admin from this member before disabling their account.'}, 400);
+      if (want && globalThis.__clubProtected && await globalThis.__clubProtected(tid, au)) return J({error:'This account belongs to an Owner or to the person making the request and cannot be disabled here.'}, 403);
       await env.DB.prepare('UPDATE users SET disabled=? WHERE id=?').bind(want, tid).run();
       if (want) await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(tid).run();
       await audit(env, au, want ? 'member.disable' : 'member.enable', 'user '+tid+' '+t.email, want ? 'signed out everywhere; login blocked' : 'login allowed again');
       return J({message:'Updated'});
     }
     if (p === '/api/members/role') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
-      return J({error:'Roles are not managed here. Club administration comes from verified canonical authority.'}, 409);
+      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);
+      return J({error:'Roles are not managed here. Club administration comes from canonical employee authority.'}, 409);
       const tid = parseInt(d.id,10)||0, want = d.admin ? 1 : 0;
       if (tid === au.id) return J({error:'You cannot change your own role. Ask another admin.'}, 400);
       const t = await env.DB.prepare('SELECT id,email,email_verified,is_admin,disabled FROM users WHERE id=?').bind(tid).first();
@@ -462,7 +465,7 @@ async function handle(request, env, ctx) {
       return J({message:'Updated'});
     }
     if (p === '/api/items/import') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const csv = String(d.csv||''); if (csv.length > 400000) return J({error:'That file is too large.'}, 413);
       const rows = parseCsv(csv); if (rows.length < 2) return J({error:'The file has no item rows.'}, 400);
       if (rows.length > 501) return J({error:'At most 500 items per import.'}, 400);
@@ -490,7 +493,7 @@ async function handle(request, env, ctx) {
       return J({created, updated});
     }
     if (p === '/api/items/save' || p === '/api/items/delete') {
-      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);
       const iid = parseInt(d.id,10)||0;
       if (p === '/api/items/delete') { const o = await env.DB.prepare('SELECT name FROM items WHERE id=?').bind(iid).first(); await env.IMAGES.delete('items/'+iid); await env.DB.batch([env.DB.prepare('DELETE FROM votes WHERE item_id=?').bind(iid), env.DB.prepare('DELETE FROM items WHERE id=?').bind(iid)]); await audit(env, au, 'item.delete', 'item '+iid+' '+(o?o.name:''), ''); return J({message:'Deleted'}); }
       const iname = String(d.name||'').trim().slice(0,100), iunit = String(d.unit||'').trim().slice(0,30), ib = toPes(d.benchmark), im = toPes(d.member), isort = parseInt(d.sort,10)||0, iav = d.available ? 1 : 0;
@@ -547,7 +550,7 @@ async function handle(request, env, ctx) {
       const pw = String(d.password||'').slice(0,200);
       const row = await env.DB.prepare('SELECT pw_hash,pw_salt FROM users WHERE id=?').bind(u.id).first();
       if (!row || !same(await hashPw(pw, unb64(row.pw_salt)), row.pw_hash)) return J({error:'Incorrect password.'}, 403);
-      if (u.is_admin) { const c = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE club.is_canonical_admin_account(id)=1 AND id<>?').bind(u.id).first(); if (!c || !c.n) return J({error:'You are the only admin. Make another member an admin first.'}, 400); }
+      if (u.is_admin) { const c = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE is_admin=1 AND id<>?').bind(u.id).first(); if (!c || !c.n) return J({error:'You are the only admin. Make another member an admin first.'}, 400); }
       await env.DB.batch([env.DB.prepare('DELETE FROM votes WHERE voter=?').bind('u:'+u.id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM tokens WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM login_events WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)]);
       console.log('account deleted: user '+u.id); if (u.is_admin) await audit(env, u, 'admin.account.delete', 'user '+u.id, 'admin deleted own account');
       return J({message:'Your account has been deleted.', redirect:'/'}, 200, {'set-cookie': cookie('', 0)});

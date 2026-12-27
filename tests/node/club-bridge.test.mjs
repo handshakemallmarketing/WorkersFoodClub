@@ -146,35 +146,3 @@ test('an expired member session ends its club session', async () => {
   await db.query(`UPDATE member_session SET expires_at=now()-interval '1 second' WHERE membership_id='m21'`);
   assert.equal(await me(c), null);
 });
-
-async function employee(n, actions) {
-  await db.query(`INSERT INTO application_identity_binding(binding_id,issuer,subject,participant_id,scopes,state,provider_evidence_id,bound_at,bound_by) VALUES($1,'iss',$2,$3,ARRAY['operator:catalog.manage'],'ACTIVE','ev',now(),$3)`, ['b' + n, 'sub' + n, 'p' + n]);
-  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from) VALUES($1,$2,$2,$3,now()-interval '1 day')`, ['g' + n, 'p' + n, actions]);
-  await db.query(`INSERT INTO employee_session(session_id,participant_id,issued_at,expires_at,step_up_subject,step_up_issuer,step_up_token_iat) VALUES($1,$2,now(),now()+interval '1 hour','s','i',now())`, ['e' + n, 'p' + n]);
-}
-
-test('club administration comes only from verified canonical authority, re-checked on every request', async () => {
-  const t = await member(30); const c = sc(await post('/api/club-session', { token: t }));
-  const admin = async () => (await get('/admin/items', c)).status;
-  assert.equal(await admin(), 404, 'a member is not an administrator');
-  await assert.rejects(db.query(`UPDATE club.users SET is_admin=1`), /users_is_admin_inert/, 'the stored flag cannot grant anything');
-  assert.equal((await post('/api/members/role', { cookie: c })).status, 403 /* not admin */);
-  await employee(30, ['operator:catalog.manage']);
-  assert.equal(await admin(), 404, 'one operator scope is not enough');
-  await db.query(`UPDATE application_authority_grant SET actions=ARRAY['operator:catalog.manage','operator:broadcast.manage'] WHERE grant_id='g30'`);
-  assert.equal(await admin(), 200, 'verified grant + employee session + member-session sign-in');
-  assert.equal((await post('/api/members/role', { cookie: c })).status, 409, 'role editing is retired');
-  await db.query(`UPDATE employee_session SET revoked_at=now() WHERE session_id='e30'`);
-  assert.equal(await admin(), 404, 'employee session revoked: effective immediately');
-  await db.query(`UPDATE employee_session SET revoked_at=NULL WHERE session_id='e30'`);
-  assert.equal(await admin(), 200);
-  await db.query(`UPDATE application_authority_grant SET revoked_at=now() WHERE grant_id='g30'`);
-  assert.equal(await admin(), 404, 'grant revoked: effective immediately');
-  await db.query(`UPDATE application_authority_grant SET revoked_at=NULL WHERE grant_id='g30'`);
-  await db.query(`UPDATE application_identity_binding SET state='DISABLED' WHERE binding_id='b30'`);
-  assert.equal(await admin(), 404, 'identity binding disabled');
-  await db.query(`UPDATE application_identity_binding SET state='ACTIVE' WHERE binding_id='b30'`);
-  assert.equal(await admin(), 200);
-  await db.query(`UPDATE member_session SET revoked_at=now() WHERE membership_id='m30'`);
-  assert.equal(await admin(), 404, 'member session revoked: the administrator is signed out of the club too');
-});

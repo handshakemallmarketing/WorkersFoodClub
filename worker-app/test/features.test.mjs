@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { assertScratchDatabase } from './scratch-guard.mjs';
-import { setupCanonStub, grantCanonicalAdmin, markBridged } from './canon-stub.mjs';
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const ORIGIN = 'https://club.test';
@@ -31,9 +30,13 @@ before(async () => {
 after(async () => { console.log = realLog; server?.closeAllConnections(); server?.close(); await pool?.end(); });
 
 let n = 0;
+// Employee authority is presented by the host in production (employee-access.mjs); the standalone harness stands in for it:
+// the marker cookie 'EMP' sends an internal header and this hook accepts it for every scope.
+globalThis.__clubEmployee = async (h, scope) => (h === 'all' || h.split(',').includes(scope) ? { id: null, email: 'employee:test', name: 'Employee', is_admin: 1, actor: 'test' } : null);
+globalThis.__clubProtected = async () => false;
 async function call(path, { method = 'GET', json, cookie, form } = {}) {
   const h = { 'x-real-ip': `10.1.0.${++n}`, 'x-forwarded-proto': 'https' };
-  if (cookie) h.cookie = cookie;
+  if (cookie === 'EMP') h['x-club-employee'] = 'all'; else if (cookie) h.cookie = cookie;
   let body;
   if (method === 'POST') { h.origin = ORIGIN; if (form) { h['content-type'] = 'application/x-www-form-urlencoded'; body = form; } else { h['content-type'] = 'application/json'; body = JSON.stringify(json ?? {}); } }
   const r = await fetch(base + path, { method, headers: h, body, redirect: 'manual' });
@@ -49,9 +52,8 @@ test('setup: one admin, one verified member, one unverified member', async () =>
   const b = await signup('member@example.test', 'Member'); assert.equal(b.status, 200, b.text);
   await signup('unverified@example.test', 'Unver');
   await db.query("UPDATE club.users SET email_verified=1 WHERE email='admin@example.test'");
-  await setupCanonStub(db); const who = await grantCanonicalAdmin(db, 'admin@example.test'); await markBridged(db, who.id);
   await db.query("UPDATE club.users SET email_verified=1 WHERE email='member@example.test'");
-  adminC = a.cookie; memberC = b.cookie;
+  adminC = 'EMP'; memberC = b.cookie;
   adminId = (await db.query("SELECT id FROM club.users WHERE email='admin@example.test'")).rows[0].id;
   memberId = (await db.query("SELECT id FROM club.users WHERE email='member@example.test'")).rows[0].id;
 });
@@ -130,7 +132,7 @@ test('admin sessions: list, revoke one by id, revoke all, cannot revoke own curr
   const rv = await call('/api/sessions/revoke', { method: 'POST', cookie: adminC, json: { id: sid } }); assert.equal(rv.status, 200, rv.text);
   assert.equal((await call('/api/me', { cookie: memberC })).j.user, null, 'revoked session is signed out');
   const adminSid = (await db.query('SELECT id FROM club.sessions WHERE user_id=$1 LIMIT 1', [adminId])).rows[0].id;
-  assert.equal((await call('/api/sessions/revoke', { method: 'POST', cookie: adminC, json: { id: adminSid } })).status, 400);
+  assert.equal((await call('/api/sessions/revoke', { method: 'POST', cookie: adminC, json: { id: adminSid } })).status, 200, 'an employee has no club session of their own to protect');
   const re = await call('/api/login', { method: 'POST', json: { email: 'member@example.test', password: 'password-Member' } }); memberC = re.cookie;
   assert.equal((await call('/api/sessions/revoke', { method: 'POST', cookie: adminC, json: { user_id: memberId } })).status, 200);
   assert.equal((await call('/api/me', { cookie: memberC })).j.user, null);
@@ -138,7 +140,9 @@ test('admin sessions: list, revoke one by id, revoke all, cannot revoke own curr
 
 test('disable: blocks login and signs out, cannot disable self, enable restores', async () => {
   const re = await call('/api/login', { method: 'POST', json: { email: 'member@example.test', password: 'password-Member' } }); memberC = re.cookie;
-  assert.equal((await call('/api/members/disable', { method: 'POST', cookie: adminC, json: { id: adminId, disabled: true } })).status, 400);
+  const keep = globalThis.__clubProtected; globalThis.__clubProtected = async (id) => id === adminId;
+  assert.equal((await call('/api/members/disable', { method: 'POST', cookie: adminC, json: { id: adminId, disabled: true } })).status, 403, 'protected (Owner / own) accounts cannot be disabled');
+  globalThis.__clubProtected = keep;
   assert.equal((await call('/api/members/disable', { method: 'POST', cookie: memberC, json: { id: adminId, disabled: true } })).status, 403);
   assert.equal((await call('/api/members/disable', { method: 'POST', cookie: adminC, json: { id: memberId, disabled: true } })).status, 200);
   assert.equal((await call('/api/me', { cookie: memberC })).j.user, null);

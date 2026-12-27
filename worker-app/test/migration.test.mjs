@@ -121,32 +121,7 @@ test('report never contains emails, password material or tokens', async () => {
   assert.ok(!/example\.test|xxxxxxxx|yyyyyyyy|unsub-key/.test(r));
 });
 
-test('former admins have no authority; the stored flag cannot be turned on; only verified canonical authority administers', async () => {
-  const { setupCanonStub, grantCanonicalAdmin, markBridged } = await import('./canon-stub.mjs');
+test('the stored flag is inert: former admins have nothing, and no function or table can turn it on', async () => {
   await assert.rejects(pool.query('UPDATE club.users SET is_admin=1 WHERE id=1'), /users_is_admin_inert/);
-  await setupCanonStub(pool);
-  const isAdmin = async (id) => (await pool.query('SELECT club.is_canonical_admin_account($1) a', [id])).rows[0].a;
-  assert.equal(await isAdmin(1), 0, 'a former Cloudflare admin has nothing');
-  await pool.query("DELETE FROM club.identity_crosswalk WHERE account_id=1");
-  const who = await grantCanonicalAdmin(pool, (await pool.query('SELECT email FROM club.users WHERE id=1')).rows[0].email);
-  assert.equal(await isAdmin(1), 1);
-  const bySession = async () => (await pool.query('SELECT club.is_canonical_admin($1, (SELECT max(id) FROM club.sessions WHERE user_id=$1)) a', [1])).rows[0].a;
-  await pool.query("INSERT INTO club.sessions(token_hash,user_id,expires_at) VALUES('t1',1,$1)", [Date.now() + 1e6]);
-  assert.equal(await bySession(), 0, 'password-style session cannot administer');
-  await markBridged(pool, 1); assert.equal(await bySession(), 1);
-  for (const [name, sql, undo] of [
-    ['grant revoked', "UPDATE public.application_authority_grant SET revoked_at=now()", "UPDATE public.application_authority_grant SET revoked_at=NULL"],
-    ['grant expired', "UPDATE public.application_authority_grant SET valid_until=now()-interval '1 minute'", "UPDATE public.application_authority_grant SET valid_until=NULL"],
-    ['employee session revoked', "UPDATE public.employee_session SET revoked_at=now()", "UPDATE public.employee_session SET revoked_at=NULL"],
-    ['employee session expired', "UPDATE public.employee_session SET expires_at=now()-interval '1 minute'", "UPDATE public.employee_session SET expires_at=now()+interval '1 hour'"],
-    ['binding disabled', "UPDATE public.application_identity_binding SET state='DISABLED'", "UPDATE public.application_identity_binding SET state='ACTIVE'"],
-    ['membership suspended', "UPDATE public.application_membership SET state='SUSPENDED'", "UPDATE public.application_membership SET state='ACTIVE'"],
-    ['standing restricted', "UPDATE public.application_membership SET standing='RESTRICTED'", "UPDATE public.application_membership SET standing='ACTIVE'"],
-    ['scope too narrow', "UPDATE public.application_authority_grant SET actions=ARRAY['operator:catalog.manage']", "UPDATE public.application_authority_grant SET actions=ARRAY['authority:owner']"],
-    ['target-scoped grant', "UPDATE public.application_authority_grant SET target_prefix='x'", "UPDATE public.application_authority_grant SET target_prefix=NULL"],
-    ['crosswalk only proposed', "UPDATE club.identity_crosswalk SET state='PROPOSED', reviewed_by=NULL, reviewed_at=NULL WHERE account_id=1", "UPDATE club.identity_crosswalk SET state='CONFIRMED', reviewed_by='r', reviewed_at=now() WHERE account_id=1"],
-  ]) { await pool.query(sql); assert.equal(await bySession(), 0, name); await pool.query(undo); assert.equal(await bySession(), 1, name + ' undone'); }
-  await pool.query("UPDATE public.application_authority_grant SET actions=ARRAY['operator:catalog.manage','operator:broadcast.manage']"); assert.equal(await bySession(), 1, 'the two operator scopes together are enough');
-  await pool.query('DROP TABLE public.employee_session'); assert.equal(await isAdmin(1), 0, 'missing canonical table fails closed');
-  assert.ok(who.id === 1);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='club' AND p.proname LIKE 'is_canonical_admin%'")).rows[0].n, 0, 'the superseded membership-based admin functions are gone');
 });
