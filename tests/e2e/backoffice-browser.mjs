@@ -39,6 +39,13 @@ try {
   await page.click('button[data-view=people]'); await page.getByRole('button', { name: 'p1' }).waitFor(); ok('support user: people list with member number column');
   await page.getByRole('button', { name: 'p2' }).click(); await page.getByText(/roles:/).waitFor(); ok('person detail opens for a participant without membership');
   await page.fill('#bo-q', 'x'); await page.click('#bo-search-form button'); await page.getByText('Enter at least two characters').waitFor(); ok('short query: clear message, no request');
+  // a bounded answer says so
+  await page.route('**/api/backoffice?view=search*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, available: ['people'], people: [], peopleTruncated: true }) }));
+  await page.fill('#bo-q', 'p1'); await page.click('#bo-search-form button'); await page.getByText(/More people match than are shown/).waitFor(); ok('truncated search result says it is truncated');
+  // permission withdrawn while the page is open: the next read is refused and the page shows a denial, not stale data
+  await page.route('**/api/backoffice?view=people*', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"error":"FORBIDDEN"}' }));
+  await page.click('button[data-view=people]'); await page.getByText(/not permitted to view this section/).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'p1' }).count(), 0, 'no stale rows remain after the denial'); ok('permission revoked mid-session: denial shown, no stale data');
   await ctx.close();
 
   ({ ctx, page } = await open(tok(['operator:support.manage']), { fail: true }));

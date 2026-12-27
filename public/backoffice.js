@@ -43,12 +43,14 @@
   const PEOPLE_HEAD = ['Participant', 'Kind', 'State', 'Member number', 'Membership', 'Employment'];
   const THING_HEAD = ['SKU', 'Name', 'Category', 'Status', 'Specification'];
 
+  const notice = (text) => el('p', { class: 'state muted', role: 'status', text });
   function relationships(list) {
     if (!list.length) return el('p', { class: 'state muted', text: 'No relationships recorded.' });
     return table(['Type', 'Linked record', 'Status', 'Since', 'Until', 'Recorded by'], list.map((r) => ({ cells: [r.type, (r.label || '') + (r.to ? ' · ' + r.to : ''), r.status, when(r.since), when(r.until), r.provenance] })));
   }
-  function timeline(events) {
+  function timeline(events, truncated) {
     if (!events.length) return el('p', { class: 'state muted', text: 'No administrative events recorded.' });
+    if (truncated) return el('div', {}, table(['When', 'Source', 'Event', 'Subject', 'By', 'Outcome'], events.map((e) => ({ cells: [when(e.at), e.source, e.event, e.subject, e.actor, e.outcome] }))), notice('Older events exist than are shown here.'));
     return table(['When', 'Source', 'Event', 'Subject', 'By', 'Outcome'], events.map((e) => ({ cells: [when(e.at), e.source, e.event, e.subject, e.actor, e.outcome] })));
   }
 
@@ -58,11 +60,12 @@
       view.replaceChildren(
         el('button', { type: 'button', onclick: () => go('people'), text: '← People' }),
         el('h2', { text: p.participantId }),
-        el('p', { text: p.kind + ' · ' + p.state + ' · roles: ' + (d.roles.join(', ') || 'none recorded') + (d.rolesComplete ? '' : ' (employee authority is not shown to your role)') }),
+        el('p', { text: p.kind + ' · ' + p.state + ' · roles: ' + (d.roles.join(', ') || 'none current') + ((d.formerRoles || []).length ? ' · former: ' + d.formerRoles.join(', ') : '') + (d.rolesComplete ? '' : ' (employee authority is not shown to your role)') }),
+        ...(d.relationshipsComplete === false ? [notice('Some sections hold more records than are shown: ' + d.truncated.join(', ') + '.')] : []),
         el('h3', { text: 'Memberships' }), table(['Membership', 'Member number', 'State', 'Standing', 'Established', 'Ended'], d.memberships.map((m) => ({ cells: [m.membershipId, m.publicMemberId, m.state, m.standing, when(m.establishedAt), when(m.endedAt)] }))),
         el('h3', { text: 'Relationships' }), relationships(d.relationships),
         el('h3', { text: 'Support cases' }), table(['Case', 'State', 'Category', 'Opened'], d.supportCases.map((c) => ({ cells: [c.caseId, c.state, c.category, when(c.openedAt)] }))),
-        el('h3', { text: 'Audit timeline' }), timeline(a.events));
+        el('h3', { text: 'Audit timeline' }), timeline(a.events, a.truncated));
     });
   }
   function openThing(id) {
@@ -74,16 +77,16 @@
         el('p', { text: 'SKU ' + t.sku + ' · ' + (t.active ? 'Active' : 'Inactive') + ' · ' + (t.categoryName || 'no category') + ' · unit ' + (t.baseUnit || '—') }),
         el('h3', { text: 'Relationships' }), relationships(d.relationships),
         el('h3', { text: 'Offers' }), table(['Offer', 'Status', 'Quantity', 'Fulfilment', 'Price (minor)'], d.offers.map((o) => ({ cells: [o.name, o.status, o.unit, o.fulfillment, o.priceMinor == null ? '—' : o.priceMinor + ' ' + (o.currency || '')] }))),
-        el('h3', { text: 'Audit timeline' }), timeline(a.events));
+        el('h3', { text: 'Audit timeline' }), timeline(a.events, a.truncated));
     });
   }
 
   function go(section, extra = {}) {
     for (const b of nav.querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.view === section) || b.removeAttribute('aria-current');
     for (const b of nav.querySelectorAll('button')) if (b.dataset.view === section) b.setAttribute('aria-current', 'page');
-    if (section === 'people') return show(() => api({ view: 'people', ...extra }), (d) => view.replaceChildren(table(PEOPLE_HEAD, personRows(d.people))));
-    if (section === 'things') return show(() => api({ view: 'things', ...extra }), (d) => view.replaceChildren(table(THING_HEAD, thingRows(d.things))));
-    if (section === 'audit') return show(() => api({ view: 'audit' }), (d) => view.replaceChildren(timeline(d.events)));
+    if (section === 'people') return show(() => api({ view: 'people', ...extra }), (d) => view.replaceChildren(table(PEOPLE_HEAD, personRows(d.people)), ...(d.nextAfter ? [notice('More people exist than are listed; use search to narrow.')] : [])));
+    if (section === 'things') return show(() => api({ view: 'things', ...extra }), (d) => view.replaceChildren(table(THING_HEAD, thingRows(d.things)), ...(d.nextAfter ? [notice('More things exist than are listed; use search to narrow.')] : [])));
+    if (section === 'audit') return show(() => api({ view: 'audit' }), (d) => view.replaceChildren(timeline(d.events, d.truncated)));
     return state('Enter at least two characters to search.');
   }
 
@@ -93,8 +96,8 @@
     if (q.length < 2) return state('Enter at least two characters to search.');
     show(() => api({ view: 'search', q }), (d) => {
       const out = [];
-      if (d.people) out.push(el('h2', { text: 'People' }), table(PEOPLE_HEAD, personRows(d.people)));
-      if (d.things) out.push(el('h2', { text: 'Things' }), table(THING_HEAD, thingRows(d.things)));
+      if (d.people) out.push(el('h2', { text: 'People' }), table(PEOPLE_HEAD, personRows(d.people)), ...(d.peopleTruncated ? [notice('More people match than are shown; refine the search.')] : []));
+      if (d.things) out.push(el('h2', { text: 'Things' }), table(THING_HEAD, thingRows(d.things)), ...(d.thingsTruncated ? [notice('More things match than are shown; refine the search.')] : []));
       view.replaceChildren(...out);
     });
   });
