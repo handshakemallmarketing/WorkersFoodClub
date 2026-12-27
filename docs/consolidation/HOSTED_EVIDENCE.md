@@ -1,0 +1,74 @@
+# Hosted certification evidence (Railway `test` environment)
+
+Sanitized record of the controlled hosted certification exercise authorized under WFC-184-FC. No credential value appears here: the runner
+received `SITE_PASSWORD`, `DATABASE_URL` and `PREVIEW_API_AUTH_SECRET` only as Railway reference variables (`${{web.*}}`), and the
+report is scrubbed of them before it is printed.
+
+## Execution
+
+| Item | Value |
+|---|---|
+| Runner | temporary Railway service `cert-runner` (`77484588-0124-4f30-8994-f5405565ec02`) in the existing project `workersfoodclub` (`985c07e4-05ae-4f4d-80cb-3f5d58f2ff97`), environment `test` (`ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a`) |
+| Runner properties | Dockerfile `ops/certify-runner/Dockerfile` (official Playwright 1.63.0 image: Node.js, Chromium); no public domain, no TCP proxy, no volume; restart policy NEVER; no cron; `RUNNER_MODE=certify` was set only for the runs and the entrypoint does nothing in any other mode |
+| Execution location (observed by the script) | `railway-hosted-container (replica/deployment variables present)`, service id equal to the runner's own |
+| Runner source | `4e419a76efdeb78a5511ffcf1f2f2f5c0927c707` (differs from the candidate in `scripts/certify-hosted.mjs`, `ops/` and tests only; no application runtime file) |
+| Candidate under test | `web` service `bfbb43cb-c634-4145-b1a6-22a12e9af2c8`, deployment `c3e27a72-d4f4-4b72-9433-541c8ad4d491`, commit `37853561c62103b010e789ed062a8c9f6bd428ae`, `APP_URL=https://web-test-85b0bc18.up.railway.app` |
+| Cost | one small container for roughly a minute per run plus three image builds; no volume, no database, no public egress service. Not material; no approval gate applied |
+
+## Run history (all against the same web deployment `c3e27a72`)
+
+| Run | Runner deployment | Result | Cause |
+|---|---|---|---|
+| 1 | `00581bad` | FAILED | the child-process environment dropped `PLAYWRIGHT_BROWSERS_PATH`, so Chromium was not found. Isolation (10/10), release verifier (exit 0) and cleanup (0 remaining) passed. Runner defect, fixed in `ba1568a4` |
+| 2 | `8166fca4` | FAILED | release verifier exit 0, **remote browser suite exit 0**, isolation passed, cleanup passed. Two certifier expectations were wrong (J16 forgot the one account the signed-in canonical member legitimately creates; J25 counted the new member-bound session as legacy). Certifier-only fix in `4e419a76`, covered by a rehearsal test that now reproduces the bridging |
+| 3 | `e855422c` | **HOSTED VERIFIED** | release verifier exit 0; remote browser suite exit 0; every database-effect check passed; cleanup `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+
+## Isolation evidence (run 3; identical in runs 1 and 2)
+
+All of these checks passed, from inside the Railway test environment:
+
+- target environment is not Live; local `RAILWAY_ENVIRONMENT_ID` and `RAILWAY_PROJECT_ID` equal the test constants (absent would fail)
+- the hosted service reports environment `preview`, project `985c07e4-…`, environment `ba7d32c1-…` (never `ab38df72-…`), commit `37853561…`, service `bfbb43cb-…`
+- the runner reaches the database by the private host `postgres.railway.internal` and the hosted service reports the same host
+- database identity hash (sha256 of system_identifier and database name) equal on both sides: `5d398508dd5edd86267c2ae3381398d9fb2aaa9ab982fc345c93ce4876e799be`
+- liveness nonce: the runner held a PostgreSQL advisory lock named by a fresh random nonce and the hosted service observed it held (`nonceHeld: true`), which a clone, restore or replica cannot
+- the site-password gate was exercised through the real form (a wrong password stayed blocked); the hosted service reported `preview`, so production application access paths were not in use
+
+## Release verifier
+
+Exit code 0 against the candidate (build identity equals the expected commit, environment `preview`, gate enforced).
+
+## Remote browser journeys (run 3, Chromium inside Railway, against the hosted site)
+
+Every line below printed `ok`:
+
+| Journey | Hosted check |
+|---|---|
+| gate | private site gate blocks the club pages; a wrong password does not open the gate; the real password form opens it |
+| build identity | environment is preview, not production; the running commit is the expected commit |
+| entry | `/join` is the enrollment journey; club signup answers 410 and points to `/join` |
+| J05 | a canonical synthetic member signs in; club session with no or unknown token is refused; forged session cookie is not an account; no account page without a member session; a synthetic member session opens the club account page; session cookie is HttpOnly, SameSite=Lax, Secure |
+| J01/J07 | anonymous and member-less callers get no review page and cannot confirm; a member session cannot confirm, not even its own link |
+| J08 | a catalog-only employee cannot review or confirm; catalog administration opens for the catalog scope; account-security, audit and announcement areas stay closed to catalog authority; catalog authority cannot disable accounts |
+| J09 | a broadcast-only employee cannot confirm |
+| J10 | a support-authorized employee opens the review page (emails masked) |
+| J22 | an expired employee credential cannot enter or confirm |
+| J26 | a forged employee cookie is refused |
+| J27 | a cross-origin confirmation is refused with a valid review session attached |
+| employee entry | entry without credentials is refused; a member token is not employee authentication; employee entry works without any membership; employee cookie is HttpOnly, SameSite=Lax; the employee cookie carries no member features; an ordinary member cannot reach club administration |
+| J06 | the unlinked migrated account is listed as PROPOSED, awaiting review |
+| J11 | the eligible proposal is confirmed; the reviewer confirms by clicking the real review button (CSP nonce script runs) |
+| J17, J18, J19, J20 | quarantined (NOT_REVIEWABLE), unverified (CONTACT_NOT_VERIFIED), ineligible (MEMBERSHIP_NOT_ELIGIBLE) and conflict (MEMBERSHIP_ALREADY_LINKED) confirmations are refused |
+| J21 | an identical replay is idempotent; simultaneous confirmations produce one effect |
+| J25 | the old password-era session no longer identifies the confirmed account |
+| J15 | the confirmed member opens the club on the original account |
+| J23 | a revoked member session cannot open the club |
+| J29 | employee logout ends the review session (and the administration session) |
+
+Database effects checked by the orchestrator in the same run, all passed: J11 (both confirmations stored), J12 (original account id preserved), J13 (canonical member number unchanged), J14 (votes, login history and notes kept), J16 (no duplicate membership or account), J21 (exactly one audit event for the replayed confirmation), J28 (audit and review attribution is the reviewing employee), J17-J20 (four refused proposals stayed unconfirmed), J25 (no legacy session remains), J24 (employee authority created no grant or membership).
+
+Limits stated plainly: employee authentication is the **preview** token mechanism (not a production identity provider, which stays in the cutover register), and mid-session revocation of a member session is proven by the local browser run, not hosted.
+
+## Synthetic cleanup (J30)
+
+Label `synthetic-8bbbb1e31c`. After the run the orchestrator revoked the synthetic member sessions, deleted every labelled row (accounts, crosswalk rows, votes, login events, club sessions, employee access rows, items, **confirmation audit rows**, memberships, participants, applications, member sessions) and re-counted: `remaining: 0`. It also compared row counts of everything outside the label before and after: `nonSyntheticRowsUnchanged: true`. A pre-existing check covers the same for runs 1 and 2.
