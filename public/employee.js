@@ -31,6 +31,9 @@
   };
 
   const ERROR_EXPLANATIONS = {
+    EMPLOYEE_AUTHORITY_REQUIRED: 'You are signed in, but no live authority grant covers club administration for this account.',
+    EMPLOYEE_SESSION_REQUIRED: 'The employee session was missing or invalid. Sign in again.',
+    PRODUCTION_APPLICATION_ACCESS_DISABLED: 'Production application access is not enabled on this deployment.',
     AUTHORITY_DIRECTORY_REQUIRES_OWNER_OR_ADMIN: "You're signed in, but this Google account doesn't hold Owner or Admin authority.",
     AUTHORITY_INVITE_STEP_UP_NOT_FRESH: 'Your Google sign-in was a few seconds too old by the time the request reached the server. Click "Sign in with Google" again immediately.',
     AUTHORITY_REVOKE_STEP_UP_NOT_FRESH: 'Your Google sign-in was a few seconds too old by the time the request reached the server. Click "Sign in with Google" again immediately.',
@@ -232,6 +235,20 @@
     return body.employeeSessionToken;
   }
 
+  // Club administration entry: same Google credential + fresh employee session as every other employee action. The server binds the club
+  // cookie to this exact employee session and re-checks the route's scope on each request.
+  async function openClubAdmin(credential, sessionToken) {
+    const response = await fetch('/api/club-employee-session', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${credential}`, 'x-employee-session': sessionToken, Accept: 'application/json' },
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || body.ok !== true) throw new ApiError(body?.error || `HTTP_${response.status}`);
+    const scopes = body.scopes || [];
+    const first = scopes.includes('operator:catalog.manage') ? '/admin/items' : scopes.includes('operator:broadcast.manage') ? '/admin/announcements' : '/admin/members';
+    window.location.assign(first);
+  }
+
   async function loadDirectory(credential, sessionToken) {
     const response = await fetch('/api/authority-directory', {
       headers: { Authorization: `Bearer ${credential}`, 'x-employee-session': sessionToken, Accept: 'application/json' },
@@ -309,6 +326,7 @@
       if (action.type === 'invite') await submitInvite(credential, sessionToken, action.actions);
       else if (action.type === 'revoke') await submitRevoke(credential, sessionToken, action.grantId);
       else if (action.type === 'cancel') await submitCancel(credential, sessionToken, action.invitationId);
+      else if (action.type === 'club-admin') await openClubAdmin(credential, sessionToken);
       else if (action.type === 'decide-application') await submitDecideApplication(credential, sessionToken, action.applicationId, action.decision);
       else await loadDirectory(credential, sessionToken);
     } catch (error) {
@@ -378,6 +396,11 @@
     const preset = ROLE_PRESETS[selectedRoleKey];
     pendingAction = { type: 'invite', actions: preset.actions };
     setGateStatus(`Click "Sign in with Google" above to confirm and send the ${preset.label} invitation.`);
+  });
+
+  document.getElementById('employees-club-open')?.addEventListener('click', () => {
+    pendingAction = { type: 'club-admin' };
+    setGateStatus('Click "Sign in with Google" above to confirm and open club administration.');
   });
 
   document.getElementById('employees-grants')?.addEventListener('click', (event) => {

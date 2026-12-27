@@ -14,6 +14,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { appEnvironment } from '../lib/app-environment.js';
 import { resolveApplicationPrincipal } from '../lib/application-principal-binding.js';
 import { signEmployeeSessionToken, verifyEmployeeSessionTokenShape, extractEmployeeSessionToken } from '../lib/employee-session.js';
+import { requireProductionApplicationAccess } from '../lib/production-access-policy.js';
 import { verifyPreviewApiToken } from '../lib/preview-api-auth.js';
 import { verifyProductionOidcRequest } from '../lib/production-oidc-auth.js';
 
@@ -40,6 +41,7 @@ export function createEmployeeAccess({ pool, env, mode, verifyOidc, now = () => 
   /** Scopes (of the club ones) that this exact presentation of credentials is authorized for, re-evaluated now. */
   async function scopesFor(identity) {
     const granted = [];
+    if (m === 'canonical' && !requireProductionApplicationAccess(env).ok) return { actorId: null, scopes: [] };
     if (m === 'preview') {
       for (const s of ALL) if (identity.previewScopes.includes(s) && now() < identity.expiresAt) granted.push(s);
       return { actorId: identity.actorId, scopes: granted };
@@ -67,6 +69,9 @@ export function createEmployeeAccess({ pool, env, mode, verifyOidc, now = () => 
       const c = claims[0];
       identity = { actorId: c.actorId, subject: c.subject, previewScopes: claims.length ? ALL.filter((s) => claims.some((p) => p.scopes.includes(s))) : [], expiresAt: c.expiresAt * 1000 };
     } else {
+      // the same production-access gate the employee-session endpoint applies: nothing is enabled until the exact-release authorization exists
+      const access = requireProductionApplicationAccess(env);
+      if (!access.ok) return send(access.status, { error: access.error });
       const sessionToken = extractEmployeeSessionToken(req);
       const sessionId = verifyEmployeeSessionTokenShape(env.EMPLOYEE_SESSION_SECRET, sessionToken);
       if (!sessionId) return send(401, { error: 'EMPLOYEE_SESSION_REQUIRED' });

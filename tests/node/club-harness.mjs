@@ -13,7 +13,7 @@ export const ORIGIN = 'https://club.test';
 export const SECRET = 'e'.repeat(48);
 export const hex = (v) => createHash('sha256').update(v).digest('hex');
 
-export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview' } = {}) {
+export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview', accessEnabled = true } = {}) {
   const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
   const name = 'club_h_test_' + randomBytes(4).toString('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
@@ -22,7 +22,7 @@ export async function startHarness({ employeeMode = 'canonical', appEnv = 'previ
   await migrate({ connectionString: dbUrl, log: () => {} });
   const db = new pg.Pool({ connectionString: dbUrl, max: 3 });
   process.env.PUBLIC_ORIGIN = ORIGIN; process.env.APP_ENV = appEnv;
-  const env = { APP_ENV: appEnv, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, MAIL_MODE: 'log', TURNSTILE_SECRET: 's', EMPLOYEE_SESSION_SECRET: SECRET };
+  const env = { APP_ENV: appEnv, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, MAIL_MODE: 'log', TURNSTILE_SECRET: 's', EMPLOYEE_SESSION_SECRET: SECRET, ...(accessEnabled ? { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true' } : {}) };
   // the OIDC verifier is the only stand-in: "Bearer oidc:<issuer>|<subject>" is accepted as a verified identity
   const verifyOidc = async (req) => { const m = /^Bearer oidc:([^|]+)\|(.+)$/.exec(String(req.headers.authorization || '')); return m ? { ok: true, principal: { issuer: m[1], subject: m[2] } } : { ok: false, status: 401, error: 'OIDC_INVALID' }; };
   const ext = await mountClub(env, { employeeMode, verifyOidc });

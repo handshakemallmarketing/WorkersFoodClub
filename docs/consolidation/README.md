@@ -33,15 +33,32 @@ Consequence: possessing a club account, or being linked, grants no membership, n
 5. **Images:** R2 retained initially (S3-compatible endpoint, keys unchanged). **Email:** the Cloudflare Email API stays behind the host's mail adapter; `MAIL_MODE=log` is the simulated delivery used in tests and on Railway test.
 6. **Privacy text** names Railway; **owner/legal review is still required before real use** (does not block isolated testing).
 
+## Employee entry from the browser
+
+`/employee.html` (existing page) has a **Club administration** card that is available to any signed-in employee, not only Owners or Admins. Clicking it, then "Sign in with Google", runs the existing flow: Google credential -> `POST /api/employee-session` (explicit step-up intent header, fresh step-up required, existing 20-minute employee session) -> `POST /api/club-employee-session` with the same credential and the new `x-employee-session` token -> `emp_session` cookie -> redirect to the first area the granted scopes open. In production-class environments the entry is also refused while `PRODUCTION_APPLICATION_ACCESS_ENABLED` is not `true` or the exact-release authorization is missing, exactly like the employee-session endpoint; nothing in this branch enables it. `tests/e2e/employee-entry-ui.mjs` drives the real page in Chromium with only Google's script and the API answers stubbed at the network edge (header wiring, no credential in a URL, per-scope landing page, visible refusal); it does not certify a real identity provider. Also fixed: `public/employee-terminology.js` rewrote "System Owner" into "System System Owner" on every mutation, which made the employee page spin forever whenever the word "Owner" was on it.
+
+## Migrated-account handover (defined; the confirmation step is not built)
+
+Goal: an existing Cloudflare club account holder reaches the club pages as a member with no second membership, no replacement member number and no loss of account history (votes, notification choices, login history stay on the existing `club.users` row).
+
+1. The holder has, or completes `/join` to obtain, a canonical membership (member number is issued only there).
+2. The holder signs in with the main member flow and opens the club (`POST /api/club-session`). If a club account with the same email exists, the bridge answers `409 CLUB_ACCOUNT_REVIEW_REQUIRED` and creates nothing.
+3. `migrate-d1` has already recorded a `PROPOSED` crosswalk row when exactly one verified canonical application shares the email; ambiguous matches are `QUARANTINED`; name-only or unverified matches are never proposed.
+4. **Not built yet:** a person with `operator:support.manage` confirms the row through the employee path (an audited action recording the reviewer and time; `CONFIRMED` requires `reviewed_by`, enforced by the database). Only then does the bridge attach the member session to the existing account, keeping its history.
+5. Until confirmed, the account keeps password sign-in and no membership link. Ending or suspending the membership ends club sessions through the existing per-request enforcement.
+
+## Decision status
+
+| Item | Status |
+|---|---|
+| Images stay on R2 initially | **Decided direction, implemented** (S3-compatible endpoint, keys unchanged). Needs R2 S3 credentials on Railway at cutover, which is a missing credential, not an open decision. |
+| Real admin grants | **Owner decision, open.** None made; the employee path simply uses whatever the existing authority process grants. |
+| Privacy text | **Owner/legal approval, open.** Text names Railway. |
+| Migrated-account confirmation tool | Defined above, to build. |
+| Production employee entry | Interface built (above); not enabled; certified only with simulated providers. |
+
 ## Still open
 
 - **Which former club admins should receive canonical grants**, and under which scopes: a governance decision made through the existing authority process. No grants were made, and no real employee authority was created for this work.
-- **Production employee entry** needs the existing employee-session issuance (`/api/employee-session`, step-up) wired to the club entry page; this branch ships the server side and the preview path only. The production path is covered by tests with a stand-in OIDC verifier, not by a live identity provider.
-- **Migrated Cloudflare accounts**: how an existing account holder moves to a member session (the supported path is: complete `/join`, then the review of the proposed crosswalk row by a person). Until then migrated accounts keep their password sign-in and have no membership link.
-
-## Not done, and why
-
-- **Deployed to Railway `test` only** (see RAILWAY_READINESS.md for the prior configuration and rollback). Production (`Live`) is untouched. The test site password is unreadable through the Railway connector (values are redacted), so the browser journeys were run against the same commit locally; running them against the deployed URL needs the password.
-- **Vercel-specific authorization workflows** (`VERCEL_GIT_COMMIT_SHA` in `production-application-access-activation.yml` and `production-access-v2-recovery.yml`, the Vercel wait step in `conformance.yml`) are **not** rewritten here: they are exact-release controls and changing them needs the executive-approval path. Inventory and proposed change in RAILWAY_READINESS.md.
-- **No production data was read.** The D1 database holds 1 account, 15 sample items and 1 vote; the rehearsal uses synthetic data only.
-- Browser journeys (`tests/e2e/club-browser.mjs`, Chromium, 16 checks) pass against the mounted app on a throwaway PostgreSQL. The same script has a remote mode for the isolated Railway URL (see RAILWAY_READINESS.md); it has not been run there because the gate password cannot be read from here.
+- **Migrated Cloudflare accounts**: the confirmation step above.
+- **Real identity-provider verification** of the production employee path (needs the production-access authorization; deliberately not done).
