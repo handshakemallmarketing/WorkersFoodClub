@@ -32,3 +32,11 @@ Enable these in the repository's rulesets page. Suggested order: create the rule
 ## Needed from the owner
 
 One decision: authorize applying the ruleset above (or tell us which settings to change). An independent human reviewer must also be named, because the ruleset cannot approve a PR on anyone's behalf.
+
+## Main protection status (2026-12-27): NOT ACTIVE
+
+Verified: `main` is unprotected, there are no rulesets, no classic protection. Not applied, because it would be unsatisfiable or unverifiable:
+1. No independent reviewer is visible. The repository is personal, all recent PRs are by one account, and the collaborators endpoint is not readable through this session's proxy. "Approval of the latest push by someone other than the pusher" cannot be met by a sole owner, and I may not grant myself a bypass.
+2. `falsify` runs only on path-filtered PRs, so requiring it everywhere would block unrelated PRs. `conformance` runs on every PR and is safe to require.
+
+Proposed ruleset: `docs/consolidation/main-ruleset.proposed.json` (PR required, 1 approval, stale approvals dismissed, last-push approval, `conformance` required, no force push, no deletion, no bypass actors). Needed from the owner: invite a second GitHub account with write access (or accept the owner as sole reviewer and drop `require_last_push_approval`), and decide on `falsify` (an always-running wrapper job, or leave it advisory). Apply with `gh api -X POST repos/handshakemallmarketing/WorkersFoodClub/rulesets --input main-ruleset.proposed.json` after that.

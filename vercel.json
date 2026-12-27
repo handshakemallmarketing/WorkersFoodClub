@@ -4,6 +4,7 @@
   "rewrites": [
     { "source": "/employee", "destination": "/employee.html" },
     { "source": "/catalog-admin", "destination": "/catalog-admin.html" },
+    { "source": "/backoffice", "destination": "/backoffice.html" },
     { "source": "/operator-fulfillment", "destination": "/operator-fulfillment.html" },
     { "source": "/settings", "destination": "/settings.html" },
     { "source": "/workforce", "destination": "/workforce.html" },
