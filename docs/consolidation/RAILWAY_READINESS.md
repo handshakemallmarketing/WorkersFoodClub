@@ -43,3 +43,7 @@ Nothing is scheduled by this branch, and no production job is enabled. The scrip
 ## Release verification
 
 `scripts/verify-railway-release.mjs` (read-only; tests in `tests/node/verify-railway-release.test.mjs`) compares the commit the running service reports at `/api/build-info` (`RAILWAY_GIT_COMMIT_SHA`) with an expected 40-character id and, optionally, the environment name. It authorizes nothing and deploys nothing. The existing exact-release controls and the production approval boundary are unchanged.
+
+## Browser suite against the isolated Railway URL
+
+`tests/e2e/club-browser.mjs` has a remote mode: `BASE_URL=https://<test domain> SITE_PASSWORD=... [EXPECTED_COMMIT_SHA=<40 hex>] [MEMBER_TEST_TOKEN=<token of a synthetic test member>] NODE_PATH=$(npm root -g) node tests/e2e/club-browser.mjs`. Credentials come from the environment only; they are never printed (error text is scrubbed), never placed in a URL, and sent only to `BASE_URL`. The run refuses a non-https or non-bare URL, the production domains, and any site whose `/api/build-info` reports `production` or no environment. It uses the real password form and also proves that no password and a wrong password stay blocked, so it cannot weaken or bypass the gate. Without `MEMBER_TEST_TOKEN` it runs the unauthenticated and adverse checks only and says what it skipped. The token must be the session token of a synthetic member prepared in the test database by an operator; no real member is used. Run it from a workstation or CI secret store, not from a shared log.

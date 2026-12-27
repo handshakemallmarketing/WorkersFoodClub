@@ -12,14 +12,14 @@ const rnd = (n = 32) => randomBytes(n).toString('base64url');
 export async function canonicalMember(pool, token) {
   if (typeof token !== 'string' || !token.startsWith('wfc_')) return { ok: false, status: 401, error: 'MEMBER_SESSION_INVALID' };
   const rows = (await pool.query(
-    `SELECT s.membership_id, s.expires_at, s.state, m.state AS membership_state, m.standing
+    `SELECT s.membership_id, s.expires_at, s.state, s.revoked_at, m.state AS membership_state, m.standing
        FROM public.member_session s JOIN public.application_membership m ON m.membership_id = s.membership_id
       WHERE s.session_id = $1`, [`member-session:${SHA_HEX(token)}`])).rows;
   if (rows.length !== 1) return { ok: false, status: 401, error: 'MEMBER_SESSION_INVALID' };
   const r = rows[0];
-  if (r.state !== 'ACTIVE' || new Date(r.expires_at).getTime() <= Date.now()) return { ok: false, status: 401, error: 'MEMBER_SESSION_EXPIRED' };
+  if (r.state !== 'ACTIVE' || r.revoked_at || new Date(r.expires_at).getTime() <= Date.now()) return { ok: false, status: 401, error: 'MEMBER_SESSION_EXPIRED' };
   if (r.membership_state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(r.standing))) return { ok: false, status: 403, error: 'MEMBERSHIP_NOT_ACTIVE' };
-  return { ok: true, membershipId: r.membership_id, expiresAt: new Date(r.expires_at).getTime() };
+  return { ok: true, sessionId: `member-session:${SHA_HEX(token)}`, membershipId: r.membership_id, expiresAt: new Date(r.expires_at).getTime() };
 }
 
 async function accountFor(c, membershipId) {
@@ -63,7 +63,7 @@ export async function clubSession(pool, req, res, { origin }) {
     if (acct.disabled) { await c.query('ROLLBACK'); return send(403, { error: 'CLUB_ACCOUNT_DISABLED' }); }
     const token = rnd();
     // the club session never outlives the member session that opened it
-    await c.query('INSERT INTO club.sessions (token_hash,user_id,expires_at) VALUES ($1,$2,$3)', [SHA_B64(token).trim(), acct.id, member.expiresAt]);
+    await c.query('INSERT INTO club.sessions (token_hash,user_id,expires_at,member_session_id) VALUES ($1,$2,$3,$4)', [SHA_B64(token).trim(), acct.id, member.expiresAt, member.sessionId]);
     await c.query('COMMIT');
     const maxAge = Math.max(1, Math.floor((member.expiresAt - Date.now()) / 1000));
     return send(200, { ok: true }, { 'set-cookie': `session=${token.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}` });
@@ -74,14 +74,27 @@ export async function clubSession(pool, req, res, { origin }) {
   } finally { c.release(); }
 }
 
-/** Run before every club request: a bridged account loses its club sessions the moment the membership is no longer ACTIVE (standing ACTIVE/GRACE). */
+/**
+ * Run before every club request. A club session is only as alive as the canonical state behind it:
+ *  - opened from a member session: that member session must still be ACTIVE, unrevoked and unexpired;
+ *  - linked to a membership (CONFIRMED crosswalk): the membership must still be ACTIVE with standing ACTIVE or GRACE.
+ * A dead membership removes every club session of the account; a dead member session removes the club session it opened. Both happen before the request is served.
+ */
 export async function enforceMembership(pool, req) {
   const m = /(?:^|;\s*)session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
   if (!m) return;
   const row = (await pool.query(
-    `SELECT x.account_id, mm.state, mm.standing FROM club.sessions s
-       JOIN club.identity_crosswalk x ON x.account_id = s.user_id AND x.state = 'CONFIRMED' AND x.reviewed_by = $2
-       JOIN public.application_membership mm ON mm.membership_id = x.canonical_membership_id
-      WHERE s.token_hash = $1`, [SHA_B64(m[1]), SYSTEM_REVIEWER])).rows[0];
-  if (row && (row.state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(row.standing)))) await pool.query('DELETE FROM club.sessions WHERE user_id = $1', [row.account_id]);
+    `SELECT s.user_id, s.member_session_id,
+            ms.state AS ms_state, ms.revoked_at AS ms_revoked, ms.expires_at AS ms_expires,
+            x.canonical_membership_id, mm.state AS m_state, mm.standing AS m_standing
+       FROM club.sessions s
+       LEFT JOIN public.member_session ms ON ms.session_id = s.member_session_id
+       LEFT JOIN club.identity_crosswalk x ON x.account_id = s.user_id AND x.state = 'CONFIRMED'
+       LEFT JOIN public.application_membership mm ON mm.membership_id = x.canonical_membership_id
+      WHERE s.token_hash = $1`, [SHA_B64(m[1])])).rows[0];
+  if (!row) return;
+  const memberSessionDead = row.member_session_id && (!row.ms_state || row.ms_state !== 'ACTIVE' || row.ms_revoked || new Date(row.ms_expires).getTime() <= Date.now());
+  const membershipDead = row.canonical_membership_id && (row.m_state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(row.m_standing)));
+  if (membershipDead) await pool.query('DELETE FROM club.sessions WHERE user_id = $1', [row.user_id]);
+  else if (memberSessionDead) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [SHA_B64(m[1])]);
 }

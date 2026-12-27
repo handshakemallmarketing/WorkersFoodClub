@@ -23,7 +23,7 @@
 | 17 | Security headers (CSP, frame, nosniff, referrer, permissions), HEAD handling | no | same | port | `features.test.mjs` #2 |
 | 18 | Permission checks (admin-only 404/403, Origin check on `/api/` POST) | partly | same | port | `features.test.mjs`, `app.test.mjs`, `club-mount.test.mjs` |
 | 19 | D1 tables absent from earlier port: announcements, events, login_events, audit_log; users columns `pending_email`, `disabled`, `notify_announcements`, `unsub_key` | no | `worker-app/schema.sql` (idempotent) | add | schema applies twice; tests |
-| 20 | Cloudflare `is_admin` boolean as authority | yes | n/a | **not carried as employee/operator authority**; imported as 0 | `migration.test.mjs` #5 |
+| 20 | Cloudflare `is_admin` boolean as authority | yes | n/a | **not authority anywhere**: imported as 0, column constrained to 0, role route retired (409); club administration is derived per request from verified canonical authority (`is_canonical_admin`) | `migration.test.mjs` (authority matrix), `club-bridge.test.mjs` |
 | 21 | Member numbers | n/a (never existed in Worker; only `users.id`) | main application | unchanged; no club code touches them | crosswalk test |
 | 22 | Edge-only behaviour (HSTS at Cloudflare edge, Turnstile, DNS) | n/a | Cloudflare stays in front | retain | CUTOVER.md |
 

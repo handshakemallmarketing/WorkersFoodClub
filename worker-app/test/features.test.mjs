@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { assertScratchDatabase } from './scratch-guard.mjs';
+import { setupCanonStub, grantCanonicalAdmin, markBridged } from './canon-stub.mjs';
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const ORIGIN = 'https://club.test';
@@ -47,7 +48,8 @@ test('setup: one admin, one verified member, one unverified member', async () =>
   const a = await signup('admin@example.test', 'Admin'); assert.equal(a.status, 200, a.text);
   const b = await signup('member@example.test', 'Member'); assert.equal(b.status, 200, b.text);
   await signup('unverified@example.test', 'Unver');
-  await db.query("UPDATE club.users SET is_admin=1, email_verified=1 WHERE email='admin@example.test'");
+  await db.query("UPDATE club.users SET email_verified=1 WHERE email='admin@example.test'");
+  await setupCanonStub(db); const who = await grantCanonicalAdmin(db, 'admin@example.test'); await markBridged(db, who.id);
   await db.query("UPDATE club.users SET email_verified=1 WHERE email='member@example.test'");
   adminC = a.cookie; memberC = b.cookie;
   adminId = (await db.query("SELECT id FROM club.users WHERE email='admin@example.test'")).rows[0].id;

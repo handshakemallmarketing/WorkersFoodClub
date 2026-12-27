@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { assertScratchDatabase } from './scratch-guard.mjs';
+import { setupCanonStub, grantCanonicalAdmin, markBridged } from './canon-stub.mjs';
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const ORIGIN = 'https://club.test';
@@ -113,8 +114,11 @@ test('account lockout after 10 failures', async () => {
 
 let admin;
 test('admin: items, prices, votes, csv, import, members, roles', async () => {
-  await pool.query('UPDATE users SET is_admin=1 WHERE email=$1', ['one@example.test']);
+  assert.equal((await call('/admin/items', { cookie: (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'password-one' } })).cookie })).status, 404, 'a password sign-in alone administers nothing');
+  await setupCanonStub(pool); const who = await grantCanonicalAdmin(pool, 'one@example.test');
   admin = (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'password-one' } })).cookie;
+  assert.equal((await call('/admin/items', { cookie: admin })).status, 404, 'canonical grant without a member-session sign-in is not enough');
+  await markBridged(pool, who.id);
   assert.equal((await call('/admin/items')).status, 404, 'anonymous gets the not-found page');
   assert.equal((await call('/admin/items', { cookie: admin })).status, 200);
   assert.equal((await call('/api/items/save', { method: 'POST', json: { name: 'Rice' } })).status, 403);
@@ -160,8 +164,8 @@ test('admin: items, prices, votes, csv, import, members, roles', async () => {
   assert.equal((await call('/api/items/save', { method: 'POST', cookie: plain.cookie, json: { name: 'x' } })).status, 403);
   const lockId = (await pool.query("SELECT id FROM users WHERE email='lock@example.test'")).rows[0].id;
   const selfId = (await pool.query("SELECT id FROM users WHERE email='one@example.test'")).rows[0].id;
-  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: selfId, admin: false } })).status, 400);
-  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: lockId, admin: true } })).status, 200);
+  assert.equal((await call('/api/members/role', { method: 'POST', cookie: admin, json: { id: lockId, admin: true } })).status, 409, 'roles are no longer editable here');
+  assert.equal((await pool.query('SELECT is_admin FROM users WHERE id=$1', [lockId])).rows[0].is_admin, 0);
   assert.equal((await call('/api/members/role', { method: 'POST', json: { id: lockId, admin: false } })).status, 403);
 });
 
@@ -213,6 +217,7 @@ test('resend verification is throttled; logout; account delete', async () => {
 test('last admin cannot delete themselves', async () => {
   await pool.query("UPDATE users SET is_admin=0 WHERE email<>'one@example.test'");
   const c = (await call('/api/login', { method: 'POST', json: { email: 'one@example.test', password: 'brand-new-pass' } })).cookie;
+  await markBridged(pool, (await pool.query("SELECT id FROM users WHERE email='one@example.test'")).rows[0].id);
   const r = await call('/api/account/delete', { method: 'POST', cookie: c, json: { password: 'brand-new-pass' } });
   assert.equal(r.status, 400); assert.match(r.j.error, /only admin/);
 });

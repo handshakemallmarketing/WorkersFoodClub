@@ -129,7 +129,7 @@ function eventsAdminPage(rows){
 function memberNav(h){return h.replace('<a id="authlink" href="/login">Log in</a>','<a href="/announcements">Announcements</a><a href="/events">Events</a><a id="authlink" href="/account">My account</a>')}
 function noJoin(h){return h.replace('<a href="/#join">Join</a>','')}
 function memberHome(h){h=noJoin(h).replace('<a class="btn" href="#join">Register as a member</a>','<a class="btn" href="/account">My account</a>');const a=h.indexOf('<div class="join">'),b=h.indexOf('<section id="faq">');return a>0&&b>a?h.slice(0,a)+h.slice(b):h}
-async function currentUser(req, env){ const t = getToken(req); if(!t) return null; return await env.DB.prepare('SELECT u.id,u.name,u.email,u.party_size,u.notes,u.created_at,u.email_verified,u.is_admin,u.pending_email,u.notify_announcements FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0').bind(await sha(t), Date.now()).first(); }
+async function currentUser(req, env){ const t = getToken(req); if(!t) return null; return await env.DB.prepare('SELECT u.id,u.name,u.email,u.party_size,u.notes,u.created_at,u.email_verified,club.is_canonical_admin(u.id,s.id) AS is_admin,u.pending_email,u.notify_announcements FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0').bind(await sha(t), Date.now()).first(); }
 async function startSession(env, userId){ const token = rndToken(); await env.DB.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').bind(await sha(token), userId, Date.now()+SESSION_MS).run(); env.DB.prepare('DELETE FROM sessions WHERE expires_at<?').bind(Date.now()).run().catch(()=>{}); return cookie(token, SESSION_MS/1000); }
 const DUMMY_SALT = new Uint8Array(16);
 const validPw = pw => pw.length >= 8 && pw.length <= 200;
@@ -281,7 +281,7 @@ async function handle(request, env, ctx) {
       const h = pricesPage(results, !!(u && u.is_admin), byVotes, !!u);
       return HTMLR(u ? memberNav(noJoin(h)) : h);
     }
-    if (p === '/admin/members') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT id,name,email,email_verified,is_admin,disabled,created_at FROM users ORDER BY is_admin DESC, created_at DESC LIMIT 500').all(); return HTMLR(memberNav(membersPage(results, u.id))); } }
+    if (p === '/admin/members') { const u = await currentUser(request, env); if (u && u.is_admin) { const {results} = await env.DB.prepare('SELECT id,name,email,email_verified,club.is_canonical_admin_account(id) AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC, created_at DESC LIMIT 500').all(); return HTMLR(memberNav(membersPage(results, u.id))); } }
     if (p === '/account/logins') { const u = await currentUser(request, env); if (!u) return Response.redirect(url.origin+'/login', 302); const {results} = await env.DB.prepare('SELECT at,result,device,country,net FROM login_events WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(u.id).all(); return HTMLR(memberNav(noJoin(loginsPage(results, 'Recent sign-ins', '', '/account', 'Back to my account')))); }
     { const m = p.match(/^\/admin\/members\/(\d+)\/logins$/); if (m) { const u = await currentUser(request, env); if (u && u.is_admin) { const tid = parseInt(m[1],10); const t = await env.DB.prepare('SELECT id,name,email FROM users WHERE id=?').bind(tid).first(); if (t) { const {results} = await env.DB.prepare('SELECT at,result,device,country,net FROM login_events WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(tid).all(); await audit(env, u, 'member.logins.view', 'user '+tid+' '+t.email, ''); return HTMLR(memberNav(loginsPage(results, 'Login history', '<strong>'+esc(t.name)+'</strong> ('+esc(t.email)+')', '/admin/members', 'Back to members'))); } } } }
     if (p === '/events.ics' || /^\/events\/\d+\.ics$/.test(p)) {
@@ -450,6 +450,7 @@ async function handle(request, env, ctx) {
     }
     if (p === '/api/members/role') {
       const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);
+      return J({error:'Roles are not managed here. Club administration comes from verified canonical authority.'}, 409);
       const tid = parseInt(d.id,10)||0, want = d.admin ? 1 : 0;
       if (tid === au.id) return J({error:'You cannot change your own role. Ask another admin.'}, 400);
       const t = await env.DB.prepare('SELECT id,email,email_verified,is_admin,disabled FROM users WHERE id=?').bind(tid).first();
@@ -546,7 +547,7 @@ async function handle(request, env, ctx) {
       const pw = String(d.password||'').slice(0,200);
       const row = await env.DB.prepare('SELECT pw_hash,pw_salt FROM users WHERE id=?').bind(u.id).first();
       if (!row || !same(await hashPw(pw, unb64(row.pw_salt)), row.pw_hash)) return J({error:'Incorrect password.'}, 403);
-      if (u.is_admin) { const c = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE is_admin=1 AND id<>?').bind(u.id).first(); if (!c || !c.n) return J({error:'You are the only admin. Make another member an admin first.'}, 400); }
+      if (u.is_admin) { const c = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE club.is_canonical_admin_account(id)=1 AND id<>?').bind(u.id).first(); if (!c || !c.n) return J({error:'You are the only admin. Make another member an admin first.'}, 400); }
       await env.DB.batch([env.DB.prepare('DELETE FROM votes WHERE voter=?').bind('u:'+u.id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM tokens WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM login_events WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)]);
       console.log('account deleted: user '+u.id); if (u.is_admin) await audit(env, u, 'admin.account.delete', 'user '+u.id, 'admin deleted own account');
       return J({message:'Your account has been deleted.', redirect:'/'}, 200, {'set-cookie': cookie('', 0)});

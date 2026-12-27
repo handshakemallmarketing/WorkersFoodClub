@@ -11,7 +11,7 @@ Tool: `worker-app/tools/migrate-d1.mjs`. Rehearsal data: `worker-app/tools/synth
 | Ids and clocks | Ids and the D1 timestamp text are preserved. Identity sequences are moved to `max(id)+1` so new rows never collide. |
 | Sessions and one-time tokens | **Not migrated, deliberately.** Everyone signs in again; pending verify/reset/confirm links must be requested again. |
 | Passwords | `pw_hash`/`pw_salt` are carried unchanged: same PBKDF2-SHA256 algorithm and parameters run in both places, so members keep their passwords and authentication is not weakened. They are never printed, logged or put in the report (tested). |
-| `is_admin` | Imported as `0`. Former admins are listed in `legacy_admin_review` for a deliberate grant. A later grant is not treated as drift. |
+| `is_admin` | Imported as `0`; the column can only hold 0. Former admins are listed in `legacy_admin_review` for the governance process. Club administration is derived from canonical grants, never from this flag. |
 | Canonical tables | Read-only. The crosswalk writes only `club.identity_crosswalk`. A club signup never creates or edits a membership. |
 | Reconciliation | Per table: source rows, inserted, already present, drift; relationship checks (votes -> items, login history -> accounts, audit actors, member votes -> accounts); a content digest per table over the source's primary keys. Any problem fails the run. The report contains counts only, no emails. |
 | Images | Rows keep `image_v`; objects stay at key `items/<id>`. See the R2 decision in README. |

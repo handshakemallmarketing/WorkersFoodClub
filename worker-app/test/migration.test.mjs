@@ -58,12 +58,9 @@ test('is_admin is not imported as authority; former admins wait for a deliberate
   assert.deepEqual(q, [{ account_id: 1, state: 'PENDING_REVIEW' }]);
 });
 
-test('repeat run is a no-op; a later deliberate admin grant is not drift; a changed source row is drift', async () => {
-  await pool.query('UPDATE club.users SET is_admin=1 WHERE id=1');
+test('repeat run is a no-op; a changed source row is drift', async () => {
   const again = await run({ pool, data: synthetic(), apply: true });
   assert.equal(again.tables.users.inserted, 0); assert.equal(again.tables.users.already_present, 5); assert.deepEqual(again.problems, []);
-  assert.equal((await pool.query('SELECT is_admin FROM club.users WHERE id=1')).rows[0].is_admin, 1, 'not reset');
-  await pool.query('UPDATE club.users SET is_admin=0 WHERE id=1');
   const changed = synthetic(); changed.items[0].name = 'Renamed at source';
   await assert.rejects(run({ pool, data: changed, apply: true }), (e) => /drift in items/.test(e.message) && e.report.tables.items.drift === 1);
   assert.equal((await pool.query('SELECT name FROM club.items WHERE id=1')).rows[0].name, 'Sample item 1', 'never overwritten');
@@ -124,16 +121,32 @@ test('report never contains emails, password material or tokens', async () => {
   assert.ok(!/example\.test|xxxxxxxx|yyyyyyyy|unsub-key/.test(r));
 });
 
-test('club admin grant: needs an Owner approval record, only former admins, dry run by default, audited', async () => {
-  const { grant } = await import('../tools/club-admin-grant.mjs');
-  await assert.rejects(grant(pool, { account: 1, approvedBy: '', approvalRef: 'x' }), /required/);
-  await assert.rejects(grant(pool, { account: 2, approvedBy: 'Owner', approvalRef: 'ref-1' }), /not a Cloudflare admin/);
-  await pool.query('DELETE FROM club.identity_crosswalk WHERE account_id=1');
-  assert.deepEqual(await grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1' }), { account: 1, applied: false });
-  assert.equal((await pool.query('SELECT is_admin FROM club.users WHERE id=1')).rows[0].is_admin, 0, 'dry run');
-  await grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1', apply: true });
-  assert.equal((await pool.query('SELECT is_admin FROM club.users WHERE id=1')).rows[0].is_admin, 1);
-  assert.equal((await pool.query("SELECT detail FROM club.audit_log WHERE action='role.grant.owner_approved'")).rows[0].detail, 'ref: ref-1');
-  await assert.rejects(grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1', apply: true }), /already GRANTED/);
-  assert.equal((await pool.query('SELECT count(*)::int n FROM club.users WHERE is_admin=1')).rows[0].n, 1, 'no one else');
+test('former admins have no authority; the stored flag cannot be turned on; only verified canonical authority administers', async () => {
+  const { setupCanonStub, grantCanonicalAdmin, markBridged } = await import('./canon-stub.mjs');
+  await assert.rejects(pool.query('UPDATE club.users SET is_admin=1 WHERE id=1'), /users_is_admin_inert/);
+  await setupCanonStub(pool);
+  const isAdmin = async (id) => (await pool.query('SELECT club.is_canonical_admin_account($1) a', [id])).rows[0].a;
+  assert.equal(await isAdmin(1), 0, 'a former Cloudflare admin has nothing');
+  await pool.query("DELETE FROM club.identity_crosswalk WHERE account_id=1");
+  const who = await grantCanonicalAdmin(pool, (await pool.query('SELECT email FROM club.users WHERE id=1')).rows[0].email);
+  assert.equal(await isAdmin(1), 1);
+  const bySession = async () => (await pool.query('SELECT club.is_canonical_admin($1, (SELECT max(id) FROM club.sessions WHERE user_id=$1)) a', [1])).rows[0].a;
+  await pool.query("INSERT INTO club.sessions(token_hash,user_id,expires_at) VALUES('t1',1,$1)", [Date.now() + 1e6]);
+  assert.equal(await bySession(), 0, 'password-style session cannot administer');
+  await markBridged(pool, 1); assert.equal(await bySession(), 1);
+  for (const [name, sql, undo] of [
+    ['grant revoked', "UPDATE public.application_authority_grant SET revoked_at=now()", "UPDATE public.application_authority_grant SET revoked_at=NULL"],
+    ['grant expired', "UPDATE public.application_authority_grant SET valid_until=now()-interval '1 minute'", "UPDATE public.application_authority_grant SET valid_until=NULL"],
+    ['employee session revoked', "UPDATE public.employee_session SET revoked_at=now()", "UPDATE public.employee_session SET revoked_at=NULL"],
+    ['employee session expired', "UPDATE public.employee_session SET expires_at=now()-interval '1 minute'", "UPDATE public.employee_session SET expires_at=now()+interval '1 hour'"],
+    ['binding disabled', "UPDATE public.application_identity_binding SET state='DISABLED'", "UPDATE public.application_identity_binding SET state='ACTIVE'"],
+    ['membership suspended', "UPDATE public.application_membership SET state='SUSPENDED'", "UPDATE public.application_membership SET state='ACTIVE'"],
+    ['standing restricted', "UPDATE public.application_membership SET standing='RESTRICTED'", "UPDATE public.application_membership SET standing='ACTIVE'"],
+    ['scope too narrow', "UPDATE public.application_authority_grant SET actions=ARRAY['operator:catalog.manage']", "UPDATE public.application_authority_grant SET actions=ARRAY['authority:owner']"],
+    ['target-scoped grant', "UPDATE public.application_authority_grant SET target_prefix='x'", "UPDATE public.application_authority_grant SET target_prefix=NULL"],
+    ['crosswalk only proposed', "UPDATE club.identity_crosswalk SET state='PROPOSED', reviewed_by=NULL, reviewed_at=NULL WHERE account_id=1", "UPDATE club.identity_crosswalk SET state='CONFIRMED', reviewed_by='r', reviewed_at=now() WHERE account_id=1"],
+  ]) { await pool.query(sql); assert.equal(await bySession(), 0, name); await pool.query(undo); assert.equal(await bySession(), 1, name + ' undone'); }
+  await pool.query("UPDATE public.application_authority_grant SET actions=ARRAY['operator:catalog.manage','operator:broadcast.manage']"); assert.equal(await bySession(), 1, 'the two operator scopes together are enough');
+  await pool.query('DROP TABLE public.employee_session'); assert.equal(await isAdmin(1), 0, 'missing canonical table fails closed');
+  assert.ok(who.id === 1);
 });

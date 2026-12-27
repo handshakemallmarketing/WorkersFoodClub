@@ -20,6 +20,12 @@ export const EDITS = [
   ["await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {method:'POST', body:fd})", "await fetch(TS_VERIFY_URL, {method:'POST', body:fd})"],
   ["String((request.cf && request.cf.country) || '')", "String((request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '')"],
   [PRIVACY_OLD, PRIVACY_NEW],
+  // Club administration is canonical authority (schema.sql is_canonical_admin*), never the stored is_admin flag.
+  ["u.email_verified,u.is_admin,u.pending_email", "u.email_verified,club.is_canonical_admin(u.id,s.id) AS is_admin,u.pending_email"],
+  ["email_verified,is_admin,disabled,created_at FROM users ORDER BY is_admin DESC", "email_verified,club.is_canonical_admin_account(id) AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC"],
+  ["if (p === '/api/members/role') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);",
+   "if (p === '/api/members/role') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);\n      return J({error:'Roles are not managed here. Club administration comes from verified canonical authority.'}, 409);"],
+  ["WHERE is_admin=1 AND id<>?", "WHERE club.is_canonical_admin_account(id)=1 AND id<>?"],
 ];
 
 export function port(source) {

@@ -124,3 +124,37 @@ CREATE TABLE IF NOT EXISTS legacy_admin_review (
   decided_by TEXT,
   decided_at TIMESTAMPTZ
 );
+
+-- Revocation: a club session opened through a member session remembers it, and dies with it (see bridge.mjs enforceMembership).
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS member_session_id TEXT;
+
+-- The stored users.is_admin flag is inert: it can only be 0. Club administration comes from canonical authority (below).
+DO $$ BEGIN
+  ALTER TABLE users ADD CONSTRAINT users_is_admin_inert CHECK (is_admin = 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Club content administration = verified canonical authority, evaluated on every request, failing closed:
+--   confirmed link to an ACTIVE membership in good standing, an ACTIVE identity binding, a live unrevoked grant
+--   ('authority:owner' or both operator:catalog.manage and operator:broadcast.manage) and a live unrevoked employee session.
+-- is_canonical_admin additionally requires that this club session was opened from a member session (not a legacy password sign-in).
+CREATE OR REPLACE FUNCTION is_canonical_admin_account(uid INTEGER) RETURNS INTEGER LANGUAGE plpgsql STABLE AS $f$
+BEGIN
+  RETURN COALESCE((SELECT 1 FROM club.identity_crosswalk x
+      JOIN public.application_membership m ON m.membership_id = x.canonical_membership_id
+      JOIN public.application_identity_binding b ON b.participant_id = m.participant_id AND b.state = 'ACTIVE'
+      JOIN public.application_authority_grant g ON g.actor_id = m.participant_id
+      JOIN public.employee_session e ON e.participant_id = m.participant_id
+     WHERE x.account_id = uid AND x.state = 'CONFIRMED'
+       AND m.state = 'ACTIVE' AND m.standing IN ('ACTIVE','GRACE')
+       AND g.target_prefix IS NULL AND g.revoked_at IS NULL AND g.valid_from <= now() AND (g.valid_until IS NULL OR g.valid_until > now())
+       AND ('authority:owner' = ANY(g.actions) OR ('operator:catalog.manage' = ANY(g.actions) AND 'operator:broadcast.manage' = ANY(g.actions)))
+       AND e.expires_at > now() AND e.revoked_at IS NULL
+     LIMIT 1), 0);
+EXCEPTION WHEN undefined_table OR undefined_column THEN RETURN 0;
+END $f$;
+
+CREATE OR REPLACE FUNCTION is_canonical_admin(uid INTEGER, sid BIGINT) RETURNS INTEGER LANGUAGE plpgsql STABLE AS $f$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM club.sessions WHERE id = sid AND user_id = uid AND member_session_id IS NOT NULL) THEN RETURN 0; END IF;
+  RETURN club.is_canonical_admin_account(uid);
+END $f$;

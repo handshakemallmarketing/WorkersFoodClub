@@ -116,3 +116,65 @@ test('a disabled club account is refused, and concurrent first calls create one 
 test('member number is untouched', async () => {
   assert.equal((await db.query(`SELECT public_member_id p FROM application_membership WHERE membership_id='m4'`)).rows[0].p, '200000000004');
 });
+
+// ---- Regression: canonical session revocation, and canonical-only club administration ----------------------------
+
+async function extraMemberSession(n) {
+  const token = 'wfc_' + randomBytes(24).toString('base64url');
+  await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) SELECT $1,membership_id,participant_id,now()+interval '2 hours' FROM application_membership WHERE membership_id=$2`, [`member-session:${hex(token)}`, 'm' + n]);
+  return token;
+}
+const me = async (cookie) => (await (await get('/api/me', cookie)).json()).user;
+
+test('revoking the member session that opened a club session ends that club session on the next request', async () => {
+  const a = await member(20); const b = await extraMemberSession(20);
+  const ca = sc(await post('/api/club-session', { token: a })), cb = sc(await post('/api/club-session', { token: b }));
+  assert.ok(await me(ca)); assert.ok(await me(cb));
+  assert.equal((await db.query(`SELECT count(DISTINCT user_id)::int n FROM club.sessions s JOIN club.identity_crosswalk x ON x.account_id=s.user_id WHERE x.canonical_membership_id='m20'`)).rows[0].n, 1, 'one account, two sessions');
+  await db.query(`UPDATE member_session SET revoked_at=now() WHERE session_id=$1`, [`member-session:${hex(a)}`]);
+  assert.equal(await me(ca), null, 'revoked (revoked_at)');
+  assert.ok(await me(cb), 'the other member session is unaffected');
+  assert.equal((await db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id=$1`, [`member-session:${hex(a)}`])).rows[0].n, 0, 'row deleted, not just hidden');
+  await db.query(`UPDATE member_session SET state='REVOKED' WHERE session_id=$1`, [`member-session:${hex(b)}`]);
+  assert.equal(await me(cb), null, 'revoked (state)');
+  assert.equal((await post('/api/club-session', { token: a })).status, 401, 'the revoked token cannot open another');
+});
+
+test('an expired member session ends its club session', async () => {
+  const t = await member(21); const c = sc(await post('/api/club-session', { token: t }));
+  assert.ok(await me(c));
+  await db.query(`UPDATE member_session SET expires_at=now()-interval '1 second' WHERE membership_id='m21'`);
+  assert.equal(await me(c), null);
+});
+
+async function employee(n, actions) {
+  await db.query(`INSERT INTO application_identity_binding(binding_id,issuer,subject,participant_id,scopes,state,provider_evidence_id,bound_at,bound_by) VALUES($1,'iss',$2,$3,ARRAY['operator:catalog.manage'],'ACTIVE','ev',now(),$3)`, ['b' + n, 'sub' + n, 'p' + n]);
+  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from) VALUES($1,$2,$2,$3,now()-interval '1 day')`, ['g' + n, 'p' + n, actions]);
+  await db.query(`INSERT INTO employee_session(session_id,participant_id,issued_at,expires_at,step_up_subject,step_up_issuer,step_up_token_iat) VALUES($1,$2,now(),now()+interval '1 hour','s','i',now())`, ['e' + n, 'p' + n]);
+}
+
+test('club administration comes only from verified canonical authority, re-checked on every request', async () => {
+  const t = await member(30); const c = sc(await post('/api/club-session', { token: t }));
+  const admin = async () => (await get('/admin/items', c)).status;
+  assert.equal(await admin(), 404, 'a member is not an administrator');
+  await assert.rejects(db.query(`UPDATE club.users SET is_admin=1`), /users_is_admin_inert/, 'the stored flag cannot grant anything');
+  assert.equal((await post('/api/members/role', { cookie: c })).status, 403 /* not admin */);
+  await employee(30, ['operator:catalog.manage']);
+  assert.equal(await admin(), 404, 'one operator scope is not enough');
+  await db.query(`UPDATE application_authority_grant SET actions=ARRAY['operator:catalog.manage','operator:broadcast.manage'] WHERE grant_id='g30'`);
+  assert.equal(await admin(), 200, 'verified grant + employee session + member-session sign-in');
+  assert.equal((await post('/api/members/role', { cookie: c })).status, 409, 'role editing is retired');
+  await db.query(`UPDATE employee_session SET revoked_at=now() WHERE session_id='e30'`);
+  assert.equal(await admin(), 404, 'employee session revoked: effective immediately');
+  await db.query(`UPDATE employee_session SET revoked_at=NULL WHERE session_id='e30'`);
+  assert.equal(await admin(), 200);
+  await db.query(`UPDATE application_authority_grant SET revoked_at=now() WHERE grant_id='g30'`);
+  assert.equal(await admin(), 404, 'grant revoked: effective immediately');
+  await db.query(`UPDATE application_authority_grant SET revoked_at=NULL WHERE grant_id='g30'`);
+  await db.query(`UPDATE application_identity_binding SET state='DISABLED' WHERE binding_id='b30'`);
+  assert.equal(await admin(), 404, 'identity binding disabled');
+  await db.query(`UPDATE application_identity_binding SET state='ACTIVE' WHERE binding_id='b30'`);
+  assert.equal(await admin(), 200);
+  await db.query(`UPDATE member_session SET revoked_at=now() WHERE membership_id='m30'`);
+  assert.equal(await admin(), 404, 'member session revoked: the administrator is signed out of the club too');
+});
