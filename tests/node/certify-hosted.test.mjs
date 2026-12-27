@@ -26,6 +26,8 @@ const fakeRun = (calls) => async ({ script, env, label }) => {
   const ent = await h.send('/api/club-employee-session', { method: 'POST', headers: { authorization: 'Bearer ' + env.SUPPORT_TEST_TOKEN } }); assert.equal(ent.status, 200);
   const cookie = h.cookieOf(ent); const post = (f) => h.send('/api/crosswalk/confirm', { method: 'POST', cookie, body: JSON.stringify({ account_id: f.account_id, membership_id: f.membership_id, version: f.version }) });
   assert.equal((await post(V)).status, 200); assert.equal((await post(V)).status, 200); assert.equal((await post(fx.ui)).status, 200);   // the real suite confirms `ui` by clicking the review button
+  // the real suite also signs in the synthetic members: the bridge opens a member-session-bound club session (not legacy) and creates the canonical member's one account
+  for (const t of [env.MEMBER_TEST_TOKEN, env.VALID_MEMBER_TOKEN]) assert.equal((await h.send('/api/club-session', { method: 'POST', headers: { authorization: 'Bearer ' + t } })).status, 200);
   for (const k of ['quarantined', 'unverified', 'ineligible', 'conflict']) assert.equal((await post(fx[k])).status, 409, k);
   return { label, exitCode: 0, output: ['rehearsal'] };
 };

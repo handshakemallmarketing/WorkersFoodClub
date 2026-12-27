@@ -225,14 +225,15 @@ export async function databaseEffects({ db, seed }) {
   add('J13', 'the canonical member number is unchanged', (await q('SELECT public_member_id p FROM application_membership WHERE membership_id=$1', [v.membershipId]))[0]?.p === v.number);
   const hist = (await q('SELECT (SELECT count(*) FROM club.votes WHERE voter=$1)::int v, (SELECT count(*) FROM club.login_events WHERE user_id=$2)::int l, (SELECT notes FROM club.users WHERE id=$2) n', ['u:' + v.id, v.id]))[0];
   add('J14', 'votes, login history and notes remain on the account', hist.v === 1 && hist.l === 1 && hist.n === 'synthetic history', JSON.stringify(hist));
-  const expectedMemberships = Object.keys(seed.accounts).length + 1, expectedAccounts = Object.keys(seed.accounts).length + 1;   // each migrated account + the canonical member / the earlier-link holder
+  const expectedMemberships = Object.keys(seed.accounts).length + 1, expectedAccounts = Object.keys(seed.accounts).length + 1;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
   const counts = (await q(`SELECT (SELECT count(*) FROM application_membership WHERE membership_id LIKE $1)::int m, (SELECT count(*) FROM club.users WHERE email LIKE $2)::int u`, [`${seed.P}-%`, `${seed.P}-%@example.invalid`]))[0];
-  add('J16', 'no duplicate membership or account was created', counts.m === expectedMemberships && counts.u === expectedAccounts, JSON.stringify(counts));
+  const bridged = (await q(`SELECT count(*)::int n FROM club.users WHERE email = $1`, [`${seed.P}-member@example.invalid`]))[0].n;   // signing in the synthetic canonical member legitimately creates exactly one bridged account
+  add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
   add('J21', 'the replay produced exactly one confirmation audit event', (await q(`SELECT count(*)::int n FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0].n === 1);
   const au = (await q(`SELECT actor_email FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0];
   add('J28', 'the audit event is attributed to the reviewing employee', au?.actor_email === `employee:${seed.P}-emp` && cw?.reviewed_by === `employee:${seed.P}-emp`, au?.actor_email);
   for (const k of ['quarantined', 'unverified', 'ineligible', 'conflict']) add(k === 'quarantined' ? 'J17' : k === 'unverified' ? 'J18' : k === 'ineligible' ? 'J19' : 'J20', `${k} proposal stayed unconfirmed`, (await q('SELECT state FROM club.identity_crosswalk WHERE account_id=$1', [seed.accounts[k].id]))[0].state === (k === 'quarantined' ? 'QUARANTINED' : 'PROPOSED'));
-  add('J25', 'the legacy password-era session of the confirmed account is gone', (await q('SELECT count(*)::int n FROM club.sessions WHERE user_id=$1', [v.id]))[0].n === 0);
+  add('J25', 'the legacy password-era session of the confirmed account is gone (sessions opened from a member session are not legacy)', (await q('SELECT count(*)::int n FROM club.sessions WHERE user_id=$1 AND member_session_id IS NULL', [v.id]))[0].n === 0);
   add('J24', 'employee authority created no grant or membership', (await q(`SELECT count(*)::int n FROM application_authority_grant WHERE actor_id LIKE $1 OR grantor_id LIKE $1`, [`${seed.P}%`]))[0].n === 0);
   return checks;
 }
