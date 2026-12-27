@@ -50,8 +50,10 @@ jobs:
           node worker-app/tools/port-worker.mjs --check
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE club_rehearsal_test'
           export TEST_DATABASE_URL="${DATABASE_URL%/*}/club_rehearsal_test"
-          export CANON_DATABASE_URL="$TEST_DATABASE_URL"
-          DATABASE_URL="$TEST_DATABASE_URL" node scripts/migrate.mjs
+          # The club tests build stand-in canonical tables inside their own database, so the real canonical schema lives in a second scratch database.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE club_canon_scratch'
+          export CANON_DATABASE_URL="${DATABASE_URL%/*}/club_canon_scratch"
+          DATABASE_URL="$CANON_DATABASE_URL" node scripts/migrate.mjs
           pnpm --filter wfc-club-site test
       # The Postgres service container is version 16. The runner image's own pg_dump is newer and writes settings
       # (for example transaction_timeout) that a 16 server rejects on restore, and its package archive no longer
