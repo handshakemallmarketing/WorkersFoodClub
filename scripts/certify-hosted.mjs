@@ -165,7 +165,7 @@ export async function cleanupRun({ db, seed }) {
 export function runChild({ script, env, secrets, label }) {
   return new Promise((resolve) => {
     const scrub = (t) => secrets.filter((s) => s && s.length > 3).reduce((x, s) => x.split(s).join('[redacted]'), String(t));
-    const p = spawn(process.execPath, [script], { env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_PATH: process.env.NODE_PATH || '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [script], { env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_PATH: process.env.NODE_PATH || '', ...(process.env.PLAYWRIGHT_BROWSERS_PATH ? { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH } : {}), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
     p.on('close', (code) => resolve({ label, exitCode: code, output: scrub(out).split('\n').filter(Boolean).slice(-400) }));
     p.on('error', (e) => resolve({ label, exitCode: 127, output: [scrub(e.message)] }));
