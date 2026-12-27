@@ -9,7 +9,7 @@ const STATES = ['PROPOSED', 'CONFIRMED', 'QUARANTINED', 'NO_MATCH'];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mask = (e) => { const [l, d = ''] = String(e || '').split('@'); return `${l.slice(0, 1)}***@${d.slice(0, 1)}***`; };
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
-const readBody = (req) => new Promise((ok, bad) => { let n = 0; const b = []; req.on('data', (c) => { n += c.length; if (n > 4096) { bad(new Error('too large')); req.destroy(); } else b.push(c); }); req.on('end', () => ok(Buffer.concat(b).toString('utf8'))); req.on('error', bad); });
+const readBody = (req) => new Promise((ok, bad) => { let n = 0; const b = []; req.on('data', (c) => { n += c.length; if (n > 4096) { bad(new Error('too large')); req.resume(); } else b.push(c); }); req.on('end', () => ok(Buffer.concat(b).toString('utf8'))); req.on('error', bad); });
 
 export const CROSSWALK_SCOPE = SCOPE;
 
@@ -26,8 +26,9 @@ export function createCrosswalkReview({ pool, employees, origin }) {
               EXISTS (SELECT 1 FROM club.identity_crosswalk y WHERE y.canonical_membership_id = x.canonical_membership_id AND y.state = 'CONFIRMED' AND y.account_id <> x.account_id) AS membership_linked_elsewhere
          FROM club.identity_crosswalk x JOIN club.users u ON u.id = x.account_id
          LEFT JOIN public.application_membership m ON m.membership_id = x.canonical_membership_id
-        WHERE ($1::text IS NULL OR x.state = $1) ORDER BY x.state, x.account_id LIMIT 300`, [state]);
-    return q.rows.map((r) => {
+        WHERE ($1::text IS NULL OR x.state = $1) ORDER BY CASE x.state WHEN 'PROPOSED' THEN 0 WHEN 'QUARANTINED' THEN 1 WHEN 'NO_MATCH' THEN 2 ELSE 3 END, x.account_id LIMIT 301`, [state]);
+    const truncated = q.rows.length > 300; if (truncated) q.rows.length = 300;
+    const out = q.rows.map((r) => {
       const eligible = r.m_state === 'ACTIVE' && ['ACTIVE', 'GRACE'].includes(String(r.m_standing));
       const conflicts = [];
       if (r.state === 'PROPOSED') {
@@ -36,8 +37,9 @@ export function createCrosswalkReview({ pool, employees, origin }) {
         if (!eligible) conflicts.push('membership not eligible');
         if (r.membership_linked_elsewhere) conflicts.push('membership already linked to another account');
       }
-      return { ...r, eligible, conflicts, canConfirm: r.state === 'PROPOSED' && conflicts.length === 0 };
+      return { ...r, eligible, conflicts, canConfirm: r.state === 'PROPOSED' && conflicts.length === 0 && Boolean(r.email_verified) };
     });
+    out.truncated = truncated; return out;
   }
 
   function page(list, state, nonce) {
@@ -49,20 +51,24 @@ export function createCrosswalkReview({ pool, employees, origin }) {
       <td>${r.canConfirm ? `<button data-confirm data-account="${esc(r.account_id)}" data-membership="${esc(r.canonical_membership_id)}" data-version="${esc(r.version)}">Confirm link</button>` : ''}</td></tr>`).join('');
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Migrated account review</title></head><body>
 <h1>Migrated account review</h1><p>Confirming links an existing club account to an existing membership. It creates no membership, changes no member number and grants no authority. The account's history stays on the account; any old password-era sign-in is ended.</p>
-<p>${tabs}</p><p id="msg" role="status"></p>
+<p>${tabs}</p>${list.truncated ? '<p>Showing the first 300 rows, proposals first; filter by state to see the rest.</p>' : ''}<p id="msg" role="status"></p>
 <table border="1" cellpadding="6"><thead><tr><th>Account</th><th>State</th><th>Club email</th><th>Proposed membership</th><th>Evidence</th><th>Review</th><th></th></tr></thead><tbody>${body || '<tr><td colspan="7">Nothing in this state.</td></tr>'}</tbody></table>
 <script nonce="${nonce}">document.addEventListener('click',async e=>{const b=e.target.closest('[data-confirm]');if(!b)return;b.disabled=true;const r=await fetch('/api/crosswalk/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account_id:Number(b.dataset.account),membership_id:b.dataset.membership,version:b.dataset.version})});const j=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?(j.replayed?'Already confirmed.':'Confirmed.'):'Refused: '+(j.error||r.status)+(j.detail?' ('+j.detail+')':'');if(r.ok)setTimeout(()=>location.reload(),600);else b.disabled=false;});</script></body></html>`;
   }
 
   async function confirm(req, actor, input) {
-    const accountId = Number(input.account_id), membershipId = String(input.membership_id || ''), version = String(input.version || '');
-    if (!Number.isInteger(accountId) || accountId <= 0 || !membershipId || !version) return [400, { error: 'BAD_REQUEST' }];
+    const idIn = input.account_id, membershipId = input.membership_id, version = input.version;
+    const accountId = typeof idIn === 'number' ? idIn : (typeof idIn === 'string' && /^[0-9]{1,10}$/.test(idIn)) ? Number(idIn) : NaN;
+    const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max && !/[\u0000-\u001f]/.test(v);
+    if (!Number.isInteger(accountId) || accountId <= 0 || accountId > 2147483647 || !text(membershipId, 128) || !text(version, 64)) return [400, { error: 'BAD_REQUEST' }];
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
-      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['wfc-crosswalk-membership:' + membershipId]);
-      const x = (await c.query('SELECT account_id, state, canonical_membership_id, proposed_at::text AS version FROM club.identity_crosswalk WHERE account_id=$1 FOR UPDATE', [accountId])).rows[0];
       const refuse = async (status, error, detail) => { await c.query('ROLLBACK'); return [status, { error, ...(detail ? { detail } : {}) }]; };
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [membershipId]);   // the same key the club-session bridge takes, so the two paths exclude each other
+      const u = (await c.query('SELECT email, email_verified, disabled FROM club.users WHERE id=$1 FOR UPDATE', [accountId])).rows[0];   // users row before the crosswalk row: the same order as an account deletion
+      if (!u) return await refuse(404, 'NOT_FOUND');
+      const x = (await c.query('SELECT account_id, state, canonical_membership_id, proposed_at::text AS version FROM club.identity_crosswalk WHERE account_id=$1 FOR UPDATE', [accountId])).rows[0];
       if (!x) return await refuse(404, 'NOT_FOUND');
       if (x.state === 'CONFIRMED') { await c.query('ROLLBACK'); return x.canonical_membership_id === membershipId ? [200, { ok: true, replayed: true }] : [409, { error: 'ALREADY_CONFIRMED_ELSEWHERE' }]; }
       if (x.state !== 'PROPOSED') return await refuse(409, 'NOT_REVIEWABLE', x.state);
@@ -71,8 +77,8 @@ export function createCrosswalkReview({ pool, employees, origin }) {
       const mem = (await c.query('SELECT participant_id, state, standing FROM public.application_membership WHERE membership_id=$1 FOR SHARE', [membershipId])).rows[0];
       if (!mem) return await refuse(409, 'MEMBERSHIP_NOT_FOUND');
       if (mem.state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(mem.standing))) return await refuse(409, 'MEMBERSHIP_NOT_ELIGIBLE');
-      const u = (await c.query('SELECT email FROM club.users WHERE id=$1 FOR UPDATE', [accountId])).rows[0];
-      if (!u) return await refuse(404, 'NOT_FOUND');
+      if (!u.email_verified) return await refuse(409, 'ACCOUNT_EMAIL_UNVERIFIED');
+      if (u.disabled) return await refuse(409, 'ACCOUNT_DISABLED');
       const ev = (await c.query(`SELECT count(*) FILTER (WHERE resulting_membership_id=$2)::int AS this_one, count(DISTINCT resulting_membership_id)::int AS distinct_memberships
                                    FROM public.membership_application WHERE verified_at IS NOT NULL AND state='APPROVED' AND resulting_membership_id IS NOT NULL AND lower(email)=lower($1)`, [u.email, membershipId])).rows[0];
       if (!ev.this_one) return await refuse(409, 'CONTACT_NOT_VERIFIED');
@@ -107,7 +113,7 @@ export function createCrosswalkReview({ pool, employees, origin }) {
     if (req.headers.origin !== origin) return json(res, 403, { error: 'Forbidden' });
     const who = await actorOf(req);
     if (!who) return json(res, 403, { error: 'Forbidden' });
-    let input; try { input = JSON.parse(await readBody(req)); } catch { return json(res, 400, { error: 'BAD_REQUEST' }); }
+    let input; try { input = JSON.parse(await readBody(req)); } catch (e) { return json(res, e?.message === 'too large' ? 413 : 400, { error: e?.message === 'too large' ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST' }); }
     const [status, body] = await confirm(req, who.actor, input || {});
     return json(res, status, body);
   }

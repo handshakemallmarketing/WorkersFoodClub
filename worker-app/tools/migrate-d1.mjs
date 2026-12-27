@@ -83,7 +83,8 @@ export async function proposeCrosswalk(c, { canonical }) {
     }
     await c.query(
       `INSERT INTO club.identity_crosswalk(account_id,state,canonical_membership_id,reason) VALUES($1,$2,$3,$4)
-       ON CONFLICT (account_id) DO UPDATE SET state=EXCLUDED.state, canonical_membership_id=EXCLUDED.canonical_membership_id, reason=EXCLUDED.reason, proposed_at=now()`,
+       ON CONFLICT (account_id) DO UPDATE SET state=EXCLUDED.state, canonical_membership_id=EXCLUDED.canonical_membership_id, reason=EXCLUDED.reason, proposed_at=now()
+       WHERE club.identity_crosswalk.state NOT IN ('CONFIRMED','REJECTED')`,   // a decision a reviewer commits while this long transaction runs is never overwritten
       [a.id, state, membership, reason]);
     out[state]++;
   }

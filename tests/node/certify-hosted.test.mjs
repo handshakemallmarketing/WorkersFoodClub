@@ -7,10 +7,10 @@ import { startHarness, ORIGIN } from './club-harness.mjs';
 import { certify, runChild, TEST_PROJECT_ID, TEST_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID } from '../../scripts/certify-hosted.mjs';
 
 const SECRET = 'p'.repeat(40), SHA = 'a'.repeat(40), APP = 'https://rehearsal.test';
-let h; let dbUrl; let rootDb;
+let h; let dbUrl; let rootDb; let LOCAL;   // LOCAL: the only programmatic override the rehearsal needs, the scratch database's host in place of the private Railway host
 before(async () => {
   Object.assign(process.env, { PREVIEW_API_AUTH_SECRET: SECRET, RAILWAY_PROJECT_ID: TEST_PROJECT_ID, RAILWAY_ENVIRONMENT_ID: TEST_ENVIRONMENT_ID, RAILWAY_SERVICE_ID: 'svc', RAILWAY_GIT_COMMIT_SHA: SHA });
-  h = await startHarness({ employeeMode: 'preview', appEnv: 'preview' }); dbUrl = h.db.options.connectionString; rootDb = process.env.DATABASE_URL; process.env.DATABASE_URL = dbUrl;   // the API handlers read process.env: point them at the scratch database, like the hosted service's own variable
+  h = await startHarness({ employeeMode: 'preview', appEnv: 'preview' }); dbUrl = h.db.options.connectionString; rootDb = process.env.DATABASE_URL; process.env.DATABASE_URL = dbUrl; LOCAL = { databaseHosts: [new URL(dbUrl).hostname] };   // the API handlers read process.env: point them at the scratch database, like the hosted service's own variable
 });
 after(async () => { process.env.DATABASE_URL = rootDb; await h?.close(); for (const k of ['PREVIEW_API_AUTH_SECRET', 'RAILWAY_PROJECT_ID', 'RAILWAY_ENVIRONMENT_ID', 'RAILWAY_SERVICE_ID', 'RAILWAY_GIT_COMMIT_SHA']) delete process.env[k]; });
 
@@ -32,10 +32,12 @@ const fakeRun = (calls) => async ({ script, env, label }) => {
 
 test('a full run seeds only labelled synthetic rows, the effects verify, cleanup leaves nothing and touches nothing else', async () => {
   await h.membership(500, { email: 'real-looking@example.test' }); const before = [await count('SELECT count(*)::int n FROM application_membership'), await count('SELECT count(*)::int n FROM club.users')];
-  const calls = []; const report = await certify({ env: baseEnv(), fetchImpl: toLocal, run: fakeRun(calls) });
+  const calls = []; const report = await certify({ expected: LOCAL, env: baseEnv(), fetchImpl: toLocal, run: fakeRun(calls) });
   assert.match(report.verdict, /^HOSTED VERIFIED/, JSON.stringify(report.error || report.database?.filter((c) => !c.pass)));
   assert.ok(report.isolation.checks.every((c) => c.pass)); assert.equal(report.execution.location, 'local-process-with-railway-variables-injected');
   assert.equal(report.cleanup.remaining, 0); assert.equal(report.cleanup.nonSyntheticRowsUnchanged, true);
+  assert.equal(await count(`SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:synthetic-%'`), 0, 'the confirmation audit rows this run created are removed too');
+  assert.ok(report.isolation.checks.some((c) => /observed the lock/.test(c.name)) && report.isolation.hosted.nonceHeld === true, 'the liveness nonce was observed');
   assert.deepEqual([await count('SELECT count(*)::int n FROM application_membership'), await count('SELECT count(*)::int n FROM club.users')], before, 'nothing but the synthetic rows was touched, and those are gone');
   assert.equal(await count(`SELECT count(*)::int n FROM member_session WHERE session_id LIKE 'member-session:%' AND membership_id LIKE 'synthetic-%'`), 0);
   const json = JSON.stringify(report); assert.ok(!json.includes('rehearsal-pw') && !json.includes(SECRET) && !json.includes(dbUrl) && !/wfc_[A-Za-z0-9_-]{20,}/.test(json), 'the report carries no secret');
@@ -44,22 +46,45 @@ test('a full run seeds only labelled synthetic rows, the effects verify, cleanup
 
 test('isolation fails closed: wrong project, Live environment, wrong commit, a different database, wrong password, production host', async () => {
   const before = await count('SELECT count(*)::int n FROM club.users');
-  const blocked = async (env, fetchImpl = toLocal) => { const r = await certify({ env, fetchImpl, run: async () => { throw new Error('must not run'); } }); assert.match(r.verdict, /^BLOCKED/, r.verdict); assert.equal(r.seeded, null, 'nothing is seeded'); return r; };
-  process.env.RAILWAY_PROJECT_ID = 'other-project'; await blocked(baseEnv({ RAILWAY_PROJECT_ID: TEST_PROJECT_ID })); process.env.RAILWAY_PROJECT_ID = TEST_PROJECT_ID;   // hosted reports another project
-  await blocked(baseEnv({ EXPECTED_RAILWAY_ENVIRONMENT_ID: LIVE_ENVIRONMENT_ID, RAILWAY_ENVIRONMENT_ID: LIVE_ENVIRONMENT_ID }));
-  await blocked(baseEnv({ EXPECTED_COMMIT_SHA: 'b'.repeat(40) }));
+  const blocked = async (env, why, over = {}, fetchImpl = toLocal) => { const r = await certify({ expected: { ...LOCAL, ...over }, env, fetchImpl, run: async () => { throw new Error('must not run'); } }); assert.match(r.verdict, /^BLOCKED/, r.verdict); assert.equal(r.seeded, null, 'nothing is seeded'); assert.match(r.error, why, r.error); return r; };
+  process.env.RAILWAY_PROJECT_ID = 'other-project'; await blocked(baseEnv(), /hosted project is the expected project/); process.env.RAILWAY_PROJECT_ID = TEST_PROJECT_ID;   // hosted reports another project
+  await blocked(baseEnv({ RAILWAY_ENVIRONMENT_ID: LIVE_ENVIRONMENT_ID }), /not Live/, { environmentId: LIVE_ENVIRONMENT_ID });
+  await blocked(baseEnv({ EXPECTED_COMMIT_SHA: 'b'.repeat(40) }), /expected commit/);
   const admin = new pg.Pool({ connectionString: dbUrl, max: 1 }); const other = 'cert_other_' + Date.now(); await admin.query(`CREATE DATABASE ${other}`);
-  const u = new URL(dbUrl); u.pathname = '/' + other; try { const r = await blocked(baseEnv({ DATABASE_URL: u.toString() })); assert.match(r.error, /database held here/); } finally { await admin.query(`DROP DATABASE ${other}`); await admin.end(); }
-  const r2 = await blocked(baseEnv({ SITE_PASSWORD: 'wrong-password' })); assert.match(r2.error, /gate/);
-  await assert.rejects(certify({ env: baseEnv({ APP_URL: 'https://workersfoodclub.com' }), fetchImpl: toLocal }), /production domain/);
-  await assert.rejects(certify({ env: baseEnv({ APP_URL: 'http://rehearsal.test' }), fetchImpl: toLocal }), /https origin/);
+  const u = new URL(dbUrl); u.pathname = '/' + other; try { await blocked(baseEnv({ DATABASE_URL: u.toString() }), /database held here/); } finally { await admin.query(`DROP DATABASE ${other}`); await admin.end(); }
+  await blocked(baseEnv({ SITE_PASSWORD: 'wrong-password' }), /gate/);
+  await assert.rejects(certify({ expected: LOCAL, env: baseEnv({ APP_URL: 'https://workersfoodclub.com' }), fetchImpl: toLocal }), /production domain/);
+  await assert.rejects(certify({ expected: LOCAL, env: baseEnv({ APP_URL: 'http://rehearsal.test' }), fetchImpl: toLocal }), /https origin/);
   assert.equal(await count('SELECT count(*)::int n FROM club.users'), before, 'a blocked run writes nothing');
 });
 
+test('isolation hardening: caller-controlled configuration cannot satisfy the proof', async () => {
+  const blocked = async (env, why, over = {}, fetchImpl = toLocal) => { const r = await certify({ expected: { ...LOCAL, ...over }, env, fetchImpl, run: async () => { throw new Error('must not run'); } }); assert.match(r.verdict, /^BLOCKED/, r.verdict); assert.equal(r.seeded, null); assert.match(r.error, why, r.error); };
+  // EXPECTED_RAILWAY_* in the environment is ignored: the constants decide
+  process.env.RAILWAY_ENVIRONMENT_ID = 'some-other-environment'; process.env.RAILWAY_PROJECT_ID = 'some-other-project';
+  await blocked(baseEnv({ EXPECTED_RAILWAY_PROJECT_ID: 'some-other-project', EXPECTED_RAILWAY_ENVIRONMENT_ID: 'some-other-environment' }), /hosted project is the expected project/);
+  process.env.RAILWAY_ENVIRONMENT_ID = TEST_ENVIRONMENT_ID; process.env.RAILWAY_PROJECT_ID = TEST_PROJECT_ID;
+  // absent local Railway variables are a failure, not a pass
+  const noRailway = baseEnv(); delete noRailway.RAILWAY_ENVIRONMENT_ID; delete noRailway.RAILWAY_PROJECT_ID;
+  await blocked(noRailway, /local variables name the test environment/);
+  // the database host must be the private test host (the rehearsal host is not)
+  await blocked(baseEnv(), /private test host/, { databaseHosts: ['postgres.railway.internal'] });
+  // a clone or replica shares the identity hash but cannot observe the lock held on the live database
+  const clone = (url, init) => toLocal(String(url).replace(/nonce=[0-9a-f]{32}/, 'nonce=' + '0'.repeat(32)), init);
+  await blocked(baseEnv(), /observed the lock/, {}, clone);
+  // a second run is refused while the run lock is held elsewhere
+  const holder = new pg.Client({ connectionString: dbUrl }); await holder.connect(); await holder.query('SELECT pg_advisory_lock(7204099)');
+  try { await blocked(baseEnv(), /run lock/); } finally { await holder.query('SELECT pg_advisory_unlock_all()'); await holder.end(); }
+  // the cleanup helper refuses a label that is not a generated run label (no wildcard can reach real rows)
+  const { cleanupRun } = await import('../../scripts/certify-hosted.mjs');
+  await assert.rejects(cleanupRun({ db: h.db, seed: { P: '%' } }), /generated synthetic run label/);
+  await assert.rejects(cleanupRun({ db: h.db, seed: { P: 'synthetic-%' } }), /generated synthetic run label/);
+});
+
 test('cleanup also runs, and verifies, when a child fails or throws', async () => {
-  const r = await certify({ env: baseEnv(), fetchImpl: toLocal, run: async ({ label }) => ({ label, exitCode: label === 'remote-browser' ? 1 : 0, output: ['boom'] }) });
+  const r = await certify({ expected: LOCAL, env: baseEnv(), fetchImpl: toLocal, run: async ({ label }) => ({ label, exitCode: label === 'remote-browser' ? 1 : 0, output: ['boom'] }) });
   assert.equal(r.verdict, 'FAILED'); assert.equal(r.cleanup.remaining, 0);
-  const r2 = await certify({ env: baseEnv(), fetchImpl: toLocal, run: async () => { throw new Error('child crashed'); } });
+  const r2 = await certify({ expected: LOCAL, env: baseEnv(), fetchImpl: toLocal, run: async () => { throw new Error('child crashed'); } });
   assert.match(r2.verdict, /^FAILED/); assert.equal(r2.cleanup.remaining, 0); assert.equal(await count(`SELECT count(*)::int n FROM club.users WHERE email LIKE 'synthetic-%'`), 0);
 });
 

@@ -174,3 +174,40 @@ test('membership suspension after confirmation ends every club session of the ac
   await h.db.query(`UPDATE application_membership SET state='SUSPENDED', standing='SUSPENDED' WHERE membership_id=$1`, ['m' + a.n]);
   assert.equal((await (await h.send('/api/me', { cookie: mc })).json()).user, null);
 });
+
+test('review hardening: unverified or disabled club accounts, malformed input and oversize bodies are refused with no change', async () => {
+  const sup = await enter(await h.employee(180, ['operator:support.manage']));
+  const unverified = await migrated(); await h.db.query('UPDATE club.users SET email_verified=0 WHERE id=$1', [unverified.id]);
+  const r = await post(sup, unverified.body); assert.equal(r.status, 409); assert.equal((await r.json()).error, 'ACCOUNT_EMAIL_UNVERIFIED'); assert.equal((await state(unverified.id)).state, 'PROPOSED');
+  const disabled = await migrated(); await h.db.query('UPDATE club.users SET disabled=1 WHERE id=$1', [disabled.id]);
+  const d = await post(sup, disabled.body); assert.equal(d.status, 409); assert.equal((await d.json()).error, 'ACCOUNT_DISABLED'); assert.equal((await state(disabled.id)).state, 'PROPOSED');
+  const ok = await migrated();
+  for (const bad of [{ ...ok.body, account_id: '1e3' }, { ...ok.body, account_id: true }, { ...ok.body, account_id: [ok.id] }, { ...ok.body, account_id: 1e300 }, { ...ok.body, account_id: -1 }, { ...ok.body, account_id: 2147483648 },
+    { ...ok.body, membership_id: 'm\u0000x' }, { ...ok.body, membership_id: 'x'.repeat(129) }, { ...ok.body, version: 5 }, { ...ok.body, version: '' }, {}]) {
+    const b = await post(sup, bad); assert.equal(b.status, 400, JSON.stringify(bad).slice(0, 60)); assert.equal((await b.json()).error, 'BAD_REQUEST');
+  }
+  assert.equal((await state(ok.id)).state, 'PROPOSED', 'malformed input changed nothing');
+  const big = await post(sup, { ...ok.body, pad: 'x'.repeat(6000) }); assert.equal(big.status, 413);
+  assert.equal((await post(sup, ok.body)).status, 200, 'a well-formed request still works afterwards');
+  const page = await (await h.send('/admin/crosswalk', { cookie: sup })).text();
+  assert.ok(!page.includes(`data-account="${unverified.id}" data-membership=`), 'no confirm button for an unverified club account');
+});
+
+test('the review and the club-session bridge take the same per-membership lock', async () => {
+  const a = await migrated(); const sup = await enter(await h.employee(181, ['operator:support.manage']));
+  const holder = await h.db.connect(); await holder.query('BEGIN'); await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', ['m' + a.n]);   // what the bridge holds while it links this membership
+  let done = false; const p = post(sup, a.body).then((r) => { done = true; return r; });
+  await new Promise((r) => setTimeout(r, 600)); assert.equal(done, false, 'the confirmation waits for the bridge');
+  await holder.query('COMMIT'); holder.release(); assert.equal((await p).status, 200);
+});
+
+test('the proposal tool never overwrites a CONFIRMED link, even one committed while it runs', async () => {
+  const { proposeCrosswalk } = await import('../../worker-app/tools/migrate-d1.mjs');
+  const a = await migrated(); const sup = await enter(await h.employee(182, ['operator:support.manage']));
+  assert.equal((await post(sup, a.body)).status, 200);
+  const c = await h.db.connect(); try { await c.query('BEGIN'); const out = await proposeCrosswalk(c, { canonical: true }); await c.query('COMMIT'); assert.ok(out.kept >= 1); } finally { c.release(); }
+  const x = (await h.db.query('SELECT state, canonical_membership_id FROM club.identity_crosswalk WHERE account_id=$1', [a.id])).rows[0]; assert.deepEqual([x.state, x.canonical_membership_id], ['CONFIRMED', 'm' + a.n]);
+  // the upsert itself is guarded: a stale in-memory "existing" cannot clobber a confirmed row
+  await h.db.query(`INSERT INTO club.identity_crosswalk(account_id,state,canonical_membership_id,reason) VALUES($1,'NO_MATCH',NULL,'stale') ON CONFLICT (account_id) DO UPDATE SET state=EXCLUDED.state WHERE club.identity_crosswalk.state NOT IN ('CONFIRMED','REJECTED')`, [a.id]);
+  assert.equal((await state(a.id)).state, 'CONFIRMED');
+});

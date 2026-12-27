@@ -16,13 +16,22 @@
  *   DATABASE_URL, PREVIEW_API_AUTH_SECRET           the test environment's own values, injected e.g. by `railway run` (a LOCAL
  *                                                   process with Railway variables: the database URL must be reachable from there,
  *                                                   normally its public TCP proxy; this script never changes exposure)
- *   EXPECTED_RAILWAY_PROJECT_ID / _ENVIRONMENT_ID   default to the WorkersFoodClub project and its `test` environment
+ *   (the expected Railway project, environment and database host are constants in this file; they cannot be overridden from the
+ *    environment. Only the programmatic `certify({ expected })` argument used by the local rehearsal tests can change them.)
  *
  * Isolation proof (fails closed). APP_ENV=preview alone proves nothing, so the script requires ALL of:
  *   - the hosted service, after the site gate, reports environment "preview", the expected Railway project, the expected `test`
  *     environment id (never the Live id) and the expected commit;
  *   - the hosted service's database identity (sha256 of the PostgreSQL system_identifier + database name, read server-side) is
- *     equal to the identity of the connection this process holds. A different cluster or a different database cannot match.
+ *     equal to the identity of the connection this process holds. A different cluster or a different database cannot match;
+ *   - liveness nonce: this process takes a PostgreSQL advisory lock named by a fresh random nonce and the hosted service must
+ *     observe that lock held. A restored backup, PITR clone or replica shares the identity hash but cannot observe a lock taken on
+ *     the live primary, so only the one running database passes;
+ *   - both sides reach the database by the private-network host of the test database (`postgres.railway.internal`), a name that
+ *     only resolves inside the `test` environment (never the Live database, never a public proxy);
+ *   - when `requireRailwayContext` (the default) this process itself must carry the test project and environment ids, so an
+ *     absent variable is a failure, not a pass;
+ *   - one certification run at a time: a session advisory lock refuses a concurrent run.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -33,10 +42,13 @@ import { mintPreviewApiToken } from '../lib/preview-api-auth.js';
 export const TEST_PROJECT_ID = '985c07e4-05ae-4f4d-80cb-3f5d58f2ff97';
 export const TEST_ENVIRONMENT_ID = 'ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a';
 export const LIVE_ENVIRONMENT_ID = 'ab38df72-6ef2-49ae-b06c-014efe02eabd';
+export const TEST_DATABASE_HOSTS = ['postgres.railway.internal'];
+const RUN_LOCK_KEY = 7204099;
 const FORBIDDEN_HOSTS = new Set(['workersfoodclub.com', 'www.workersfoodclub.com']);
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const b64 = (v) => createHash('sha256').update(v).digest('base64');
 
+export const dbHost = (url) => { try { return new URL(url).hostname; } catch { return null; } };
 export const dbIdentity = async (db) => { const r = (await db.query('SELECT system_identifier::text AS sid, current_database() AS db FROM pg_control_system()')).rows[0]; return sha(`${r.sid}/${r.db}`); };
 
 /** Where is this process running? Observed facts only; `railway run` is a local process, so it is never reported as "inside Railway". */
@@ -55,13 +67,16 @@ export async function openGate(appUrl, password, fetchImpl = fetch) {
   return cookie;
 }
 
-export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl = fetch, env = process.env }) {
+export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl = fetch, env = process.env, nonce, localHost }) {
   const checks = [];
   const need = (name, cond, detail) => { checks.push({ name, pass: Boolean(cond), ...(cond ? {} : { detail }) }); if (!cond) throw new Error(`isolation not proven: ${name}${detail ? ' (' + detail + ')' : ''}`); };
   need('target environment is not Live', expected.environmentId !== LIVE_ENVIRONMENT_ID, 'expected environment id is the Live id');
-  need('local variables name the test environment', !env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_ENVIRONMENT_ID === expected.environmentId, 'RAILWAY_ENVIRONMENT_ID differs');
-  need('local variables name the expected project', !env.RAILWAY_PROJECT_ID || env.RAILWAY_PROJECT_ID === expected.projectId, 'RAILWAY_PROJECT_ID differs');
-  const r = await fetchImpl(new URL('/api/db-health?probe=isolation-evidence', appUrl), { headers: { cookie }, redirect: 'error', signal: AbortSignal.timeout(15000) });
+  const strict = expected.requireRailwayContext !== false;
+  need('local variables name the test environment', strict ? env.RAILWAY_ENVIRONMENT_ID === expected.environmentId : !env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_ENVIRONMENT_ID === expected.environmentId, 'RAILWAY_ENVIRONMENT_ID absent or differs');
+  need('local variables name the expected project', strict ? env.RAILWAY_PROJECT_ID === expected.projectId : !env.RAILWAY_PROJECT_ID || env.RAILWAY_PROJECT_ID === expected.projectId, 'RAILWAY_PROJECT_ID absent or differs');
+  need('this process reaches the database by the private test host', (expected.databaseHosts || TEST_DATABASE_HOSTS).includes(localHost), `host ${localHost}`);
+  need('a liveness nonce is held', /^[0-9a-f]{32}$/.test(nonce || ''), 'nonce missing');
+  const r = await fetchImpl(new URL('/api/db-health?probe=isolation-evidence&nonce=' + nonce, appUrl), { headers: { cookie }, redirect: 'error', signal: AbortSignal.timeout(15000) });
   need('hosted isolation evidence answered', r.ok, `HTTP ${r.status}`);
   const h = await r.json();
   need('hosted service reports environment preview', h.environment === 'preview', h.environment);
@@ -71,7 +86,9 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
   need('hosted commit is the expected commit', h.commitSha === expected.commitSha, `running ${h.commitSha}`);
   const local = await dbIdentity(db);
   need('the database held here is the hosted service\'s database', local === h.databaseIdentitySha256, 'database identity differs');
-  return { checks, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256 } };
+  need('the hosted service reaches the same private database host', h.databaseHost === localHost, `hosted host ${h.databaseHost}`);
+  need('the hosted service observed the lock this process holds (one live database instance)', h.nonceHeld === true, 'nonce not observed');
+  return { checks, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256, databaseHost: h.databaseHost, nonceHeld: h.nonceHeld } };
 }
 
 /** Creates the synthetic identities. Every id carries the run label, so cleanup can only ever match what this run created. */
@@ -115,15 +132,17 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   return out;
 }
 
-const snapshot = async (db, P) => Object.fromEntries(await Promise.all([
+const assertLabel = (P) => { if (!/^synthetic-[0-9a-f]{10}$/.test(String(P))) throw new Error('refusing to use a label that is not a generated synthetic run label'); return P; };
+const snapshot = async (db, P) => { assertLabel(P); return Object.fromEntries(await Promise.all([
   ['participants', `SELECT count(*)::int n FROM application_participant WHERE participant_id NOT LIKE '${P}%'`], ['memberships', `SELECT count(*)::int n FROM application_membership WHERE membership_id NOT LIKE '${P}%'`],
-  ['grants', 'SELECT count(*)::int n FROM application_authority_grant'], ['members_sessions', `SELECT count(*)::int n FROM member_session WHERE session_id NOT LIKE 'member-session:%' OR membership_id NOT LIKE '${P}%'`],
+  ['grants', 'SELECT count(*)::int n FROM application_authority_grant'], ['member_sessions', `SELECT count(*)::int n FROM member_session WHERE membership_id NOT LIKE '${P}%'`],
   ['club_users', `SELECT count(*)::int n FROM club.users WHERE email NOT LIKE '${P}%'`], ['crosswalk', `SELECT count(*)::int n FROM club.identity_crosswalk x WHERE NOT EXISTS (SELECT 1 FROM club.users u WHERE u.id=x.account_id AND u.email LIKE '${P}%')`],
-].map(async ([k, q]) => [k, (await db.query(q)).rows[0].n])));
+  ['audit_log', `SELECT count(*)::int n FROM club.audit_log WHERE actor_email NOT LIKE 'employee:${P}-%'`], ['items', `SELECT count(*)::int n FROM club.items WHERE name NOT LIKE '${P}-%'`], ['employee_access', `SELECT count(*)::int n FROM club.employee_access WHERE subject NOT LIKE '${P}-%'`],
+].map(async ([k, q]) => [k, (await db.query(q)).rows[0].n]))); };
 
 export async function cleanupRun({ db, seed }) {
   // Everything is matched by the run label, so cleanup works on a partial seed and can never match a row this run did not create.
-  const P = seed.P;
+  const P = assertLabel(seed.P);
   const ids = (await db.query(`SELECT id FROM club.users WHERE email LIKE $1`, [`${P}-%@example.invalid`])).rows.map((r) => r.id);
   await db.query(`UPDATE member_session SET revoked_at = now(), state = 'REVOKED' WHERE membership_id LIKE $1 AND revoked_at IS NULL`, [`${P}-%`]);
   await db.query(`DELETE FROM club.sessions WHERE user_id = ANY($1::int[])`, [ids]);
@@ -131,13 +150,14 @@ export async function cleanupRun({ db, seed }) {
   await db.query(`DELETE FROM club.votes WHERE voter = ANY($1::text[])`, [ids.map((i) => 'u:' + i)]);
   await db.query(`DELETE FROM club.login_events WHERE user_id = ANY($1::int[])`, [ids]);
   await db.query(`DELETE FROM club.identity_crosswalk WHERE account_id = ANY($1::int[])`, [ids]);
+  await db.query(`DELETE FROM club.audit_log WHERE actor_email LIKE $1 OR target = ANY($2::text[])`, [`employee:${P}-%`, ids.map((i) => 'account ' + i)]);
   await db.query(`DELETE FROM club.items WHERE name LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM club.users WHERE id = ANY($1::int[])`, [ids]);
   await db.query(`DELETE FROM member_session WHERE membership_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM membership_application WHERE application_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM application_membership WHERE membership_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM application_participant WHERE participant_id LIKE $1`, [`${P}-%`]);
-  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
+  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:${P}-%'`, `SELECT count(*)::int n FROM club.items WHERE name LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.employee_access WHERE subject LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
   return { remaining: left.reduce((a, b) => a + b, 0) };
 }
 
@@ -147,25 +167,28 @@ export function runChild({ script, env, secrets, label }) {
     const scrub = (t) => secrets.filter((s) => s && s.length > 3).reduce((x, s) => x.split(s).join('[redacted]'), String(t));
     const p = spawn(process.execPath, [script], { env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_PATH: process.env.NODE_PATH || '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
-    p.on('close', (code) => resolve({ label, exitCode: code, output: scrub(out).split('\n').filter(Boolean).slice(-80) }));
+    p.on('close', (code) => resolve({ label, exitCode: code, output: scrub(out).split('\n').filter(Boolean).slice(-400) }));
     p.on('error', (e) => resolve({ label, exitCode: 127, output: [scrub(e.message)] }));
   });
 }
 
-export async function certify({ env = process.env, fetchImpl = fetch, run = runChild, log = () => {} } = {}) {
+export async function certify({ env = process.env, fetchImpl = fetch, run = runChild, log = () => {}, expected: expectedOverride = {} } = {}) {
   const need = (k) => { if (!env[k]) throw new Error(`${k} is required`); return env[k]; };
   const appUrl = need('APP_URL'), sha40 = need('EXPECTED_COMMIT_SHA'), password = need('SITE_PASSWORD'), secret = need('PREVIEW_API_AUTH_SECRET'), dbUrl = need('DATABASE_URL');
   const u = new URL(appUrl); if (u.protocol !== 'https:' || FORBIDDEN_HOSTS.has(u.hostname) || u.pathname !== '/' || u.search || u.username) throw new Error('APP_URL must be a bare https origin that is not a production domain');
   if (!/^[0-9a-f]{40}$/.test(sha40)) throw new Error('EXPECTED_COMMIT_SHA must be 40 hex');
   if (secret.length < 32) throw new Error('PREVIEW_API_AUTH_SECRET must be at least 32 characters');
-  const expected = { projectId: env.EXPECTED_RAILWAY_PROJECT_ID || TEST_PROJECT_ID, environmentId: env.EXPECTED_RAILWAY_ENVIRONMENT_ID || TEST_ENVIRONMENT_ID, commitSha: sha40 };
+  const expected = { projectId: TEST_PROJECT_ID, environmentId: TEST_ENVIRONMENT_ID, databaseHosts: TEST_DATABASE_HOSTS, requireRailwayContext: true, ...expectedOverride, commitSha: sha40 };
   const report = { startedAt: new Date().toISOString(), commit: sha40, appOrigin: u.origin, execution: describeExecution(env), isolation: null, seeded: null, children: [], database: null, cleanup: null, verdict: 'NOT RUN' };
   const db = new pg.Pool({ connectionString: dbUrl, max: 2, connectionTimeoutMillis: 10000 });
-  let seed = null; let before = null;   // `seed` is set before any row is written, so a failure half way through is still cleaned up
+  let seed = null; let before = null; let lock = null;   // `seed` is set before any row is written, so a failure half way through is still cleaned up
   try {
     await db.query('SELECT 1');   // network reachability of the database from this execution location
+    lock = await db.connect();   // one dedicated session holds the run lock and the liveness-nonce lock for the whole run
+    if (!(await lock.query('SELECT pg_try_advisory_lock($1) AS g', [RUN_LOCK_KEY])).rows[0].g) throw new Error('another certification run holds the run lock');
+    const nonce = randomBytes(16).toString('hex'); await lock.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', ['wfc-isolation:' + nonce]);
     const cookie = await openGate(appUrl, password, fetchImpl);
-    report.isolation = await proveIsolation({ db, appUrl, cookie, expected, fetchImpl, env });
+    report.isolation = await proveIsolation({ db, appUrl, cookie, expected, fetchImpl, env, nonce, localHost: dbHost(dbUrl) });
     const runId = randomBytes(5).toString('hex'); before = await snapshot(db, `synthetic-${runId}`);
     seed = { P: `synthetic-${runId}` }; await seedRun({ db, runId, secret, out: seed });
     report.seeded = { runId, label: seed.P, accounts: Object.keys(seed.accounts), employees: ['catalog', 'broadcast', 'support', 'owner', 'expired'] };
@@ -185,6 +208,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
       catch (e) { report.cleanup = { error: String(e.message).split('\n')[0] }; report.verdict = 'FAILED'; }
       if (report.cleanup.remaining !== 0 || report.cleanup.nonSyntheticRowsUnchanged === false) report.verdict = 'FAILED';
     }
+    if (lock) { await lock.query('SELECT pg_advisory_unlock_all()').catch(() => {}); lock.release(); }
     await db.end().catch(() => {}); report.finishedAt = new Date().toISOString();
   }
   return report;
