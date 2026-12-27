@@ -44,13 +44,14 @@ jobs:
       - run: pnpm test
       - run: pnpm test:kernel
       - name: Club site (ported Cloudflare Worker) - port is reproducible, tests and migration rehearsal run on PostgreSQL
-        env:
-          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
-          CANON_DATABASE_URL: ${{ env.DATABASE_URL }}
+        # Own scratch database: the later durability scripts apply raw SQL to foodclub_test and must find it untouched.
         run: |
           set -euo pipefail
           node worker-app/tools/port-worker.mjs --check
-          node scripts/migrate.mjs
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE club_rehearsal_test'
+          export TEST_DATABASE_URL="${DATABASE_URL%/*}/club_rehearsal_test"
+          export CANON_DATABASE_URL="$TEST_DATABASE_URL"
+          DATABASE_URL="$TEST_DATABASE_URL" node scripts/migrate.mjs
           pnpm --filter wfc-club-site test
       # The Postgres service container is version 16. The runner image's own pg_dump is newer and writes settings
       # (for example transaction_timeout) that a 16 server rejects on restore, and its package archive no longer
