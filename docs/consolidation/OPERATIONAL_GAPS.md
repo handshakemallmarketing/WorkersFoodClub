@@ -14,3 +14,5 @@
 ## Update 2026-12-27: Vercel is being retired (owner statement)
 
 Consequence: the daily renewal (06:00) and purge (04:00) crons defined in `vercel.json` stop when Vercel goes, and Railway has no scheduler for them. Gate: define Railway cron services (or an equivalent) for `membership-renewal-cron` and `offer-intent-purge`, with `CRON_SECRET`, and test them in the `test` environment before Vercel is removed. Until then nothing renews memberships or purges intents. Nothing was changed by me.
+
+Owner-reported 2026-12-27: the Vercel project `workers-food-club` was paused by the owner. Not independently confirmed by me (the project record shows an update at 23:36Z but no explicit paused field). While paused, the renewal and purge crons do not run anywhere. The Railway cron gate above stays OPEN.
