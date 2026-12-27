@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Forward-only, repeatable load of a Cloudflare D1 export into the Postgres `club` schema, plus the identity crosswalk.
 //
-//   node tools/migrate-d1.mjs --source export.json [--apply] [--canonical]       (default is a dry run: everything happens in a transaction that is rolled back)
+//   node tools/migrate-d1.mjs --source export.json [--apply] [--canonical] [--expect-sha256 <hex>]       (default is a dry run: everything happens in a transaction that is rolled back)
 //
 // Input is JSON {users:[...], items:[...], votes:[...], announcements:[...], events:[...], audit_log:[...], login_events:[...]} : one array of row objects per D1 table.
 // Policy (see docs/consolidation/MIGRATION.md):
@@ -90,9 +90,13 @@ export async function proposeCrosswalk(c, { canonical }) {
   return out;
 }
 
-export async function run({ pool, data, apply = false, canonical = false, sourceLabel = 'd1-export', failAfter = null }) {
+export const sha256Of = (text) => createHash('sha256').update(text).digest('hex');
+
+export async function run({ pool, data, apply = false, canonical = false, sourceLabel = 'd1-export', failAfter = null, sourceSha256 = null, expectSha256 = null }) {
+  // provenance: when the caller supplies the checksum recorded for this export, a different file is refused before anything is read into the database
+  if (expectSha256 && sourceSha256 !== expectSha256) throw new Error(`source checksum mismatch: expected ${expectSha256}, got ${sourceSha256 || 'none'}`);
   const c = await pool.connect();
-  const report = { mode: apply ? 'apply' : 'dry-run', source: sourceLabel, tables: {}, not_migrated: DROPPED.map((t) => ({ table: t, reason: 'sessions and one-time tokens are deliberately invalidated' })) };
+  const report = { mode: apply ? 'apply' : 'dry-run', source: sourceLabel, source_sha256: sourceSha256, tables: {}, not_migrated: DROPPED.map((t) => ({ table: t, reason: 'sessions and one-time tokens are deliberately invalidated' })) };
   try {
     await c.query('BEGIN');
     const run = (await c.query(`INSERT INTO club.migration_run(source_label,mode) VALUES($1,$2) RETURNING run_id`, [sourceLabel, report.mode])).rows[0].run_id;
@@ -137,10 +141,11 @@ export async function run({ pool, data, apply = false, canonical = false, source
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
   const source = arg('source');
-  if (!source || !process.env.DATABASE_URL) { console.error('usage: DATABASE_URL=... node tools/migrate-d1.mjs --source export.json [--apply] [--canonical]'); process.exit(2); }
+  if (!source || !process.env.DATABASE_URL) { console.error('usage: DATABASE_URL=... node tools/migrate-d1.mjs --source export.json [--apply] [--canonical] [--expect-sha256 <hex>]'); process.exit(2); }
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   try {
-    const report = await run({ pool, data: JSON.parse(readFileSync(source, 'utf8')), apply: process.argv.includes('--apply'), canonical: process.argv.includes('--canonical'), sourceLabel: source.split('/').pop() });
+    const text = readFileSync(source, 'utf8');
+    const report = await run({ pool, data: JSON.parse(text), apply: process.argv.includes('--apply'), canonical: process.argv.includes('--canonical'), sourceLabel: source.split('/').pop(), sourceSha256: sha256Of(text), expectSha256: arg('expect-sha256') });
     console.log(JSON.stringify(report, null, 2));
   } catch (e) { console.error(e.message); if (e.report) console.error(JSON.stringify(e.report, null, 2)); process.exitCode = 1; }
   finally { await pool.end(); }

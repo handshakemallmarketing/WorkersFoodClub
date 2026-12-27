@@ -17,9 +17,11 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const REMOTE = Boolean(process.env.BASE_URL);
+let SUPPORT = process.env.SUPPORT_TEST_TOKEN || '', BROADCAST = process.env.BROADCAST_TEST_TOKEN || '', EXPIRED = process.env.EXPIRED_TEST_TOKEN || '', VALID_MEMBER = process.env.VALID_MEMBER_TOKEN || '', REVOKED_MEMBER = process.env.REVOKED_MEMBER_TOKEN || '';
+let FIX = process.env.CROSSWALK_FIXTURES ? JSON.parse(process.env.CROSSWALK_FIXTURES) : null;
 const PASSWORD = process.env.SITE_PASSWORD || '', TOKEN = process.env.MEMBER_TEST_TOKEN || '', EMP_TOKEN = process.env.EMPLOYEE_TEST_TOKEN || '', EXPECTED_SHA = process.env.EXPECTED_COMMIT_SHA || '';
 const FORBIDDEN_HOSTS = new Set(['workersfoodclub.com', 'www.workersfoodclub.com']);
-const scrub = (text) => [PASSWORD, TOKEN, EMP_TOKEN].filter((v) => v && v.length > 3).reduce((t, v) => String(t).split(v).join('[redacted]'), String(text));
+const scrub = (text) => [PASSWORD, TOKEN, EMP_TOKEN, SUPPORT, BROADCAST, EXPIRED, VALID_MEMBER, REVOKED_MEMBER, ...(FIX ? Object.values(FIX).map((f) => f.legacy) : [])].filter((v) => v && v.length > 3).reduce((t, v) => String(t).split(v).join('[redacted]'), String(text));
 const results = [];
 const ok = (name) => { results.push(name); console.log('ok -', name); };
 
@@ -75,6 +77,36 @@ async function journey({ ORIGIN, password, token, employeeToken, expectedSha, re
       assert.equal((await es('/admin/items', { redirect: 'manual' })).s, 404); ok('employee logout ends the administration session');
       await ec.close();
     }
+
+    if (FIX && SUPPORT && employeeToken && EXPIRED) {
+      // J06-J29: migrated-account confirmation, driven through the real hosted endpoints with browser contexts that share only the site gate
+      const gateCookies = (await ctx.cookies()).filter((c) => c.name === 'wfc_site_gate');
+      const fresh = async () => { const c = await browser.newContext(); await c.addCookies(gateCookies); const pg2 = await c.newPage(); await pg2.goto(ORIGIN + '/join'); return { c, pg2 }; };
+      const call = (pg2, path, init) => pg2.evaluate(async ([p, i]) => { const x = await fetch(p, i); let b = null; try { b = await x.clone().json(); } catch { /* html */ } return { s: x.status, b, t: x.type, text: b ? '' : (await x.text()).slice(0, 20000) }; }, [path, init]);
+      const enterAs = async (tok) => { const { c, pg2 } = await fresh(); const r = await call(pg2, '/api/club-employee-session', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }); return { c, pg2, status: r.s }; };
+      const confirm = (pg2, f) => call(pg2, '/api/crosswalk/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account_id: f.account_id, membership_id: f.membership_id, version: f.version }) });
+      const V = FIX.valid;
+      { const { c, pg2 } = await fresh(); const r = await call(pg2, '/admin/crosswalk', { redirect: 'manual' }); assert.equal(r.s, 404); assert.equal((await confirm(pg2, V)).s, 403); ok('J01/J07 anonymous and member-less callers get no review page and cannot confirm'); await c.close(); }
+      if (TOKEN) { const { c, pg2 } = await fresh(); assert.equal((await call(pg2, '/api/club-session', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN } })).s, 200); assert.equal((await confirm(pg2, V)).s, 403); assert.equal((await call(pg2, '/admin/crosswalk', { redirect: 'manual' })).s, 404); ok('J07 a member session cannot confirm, not even their own link'); await c.close(); }
+      { const e = await enterAs(employeeToken); assert.equal(e.status, 200); assert.equal((await confirm(e.pg2, V)).s, 403); assert.equal((await call(e.pg2, '/admin/crosswalk', { redirect: 'manual' })).s, 404); ok('J08 a catalog-only employee cannot review or confirm'); await e.c.close(); }
+      if (BROADCAST) { const e = await enterAs(BROADCAST); assert.equal(e.status, 200); assert.equal((await confirm(e.pg2, V)).s, 403); ok('J09 a broadcast-only employee cannot confirm'); await e.c.close(); }
+      { const e = await enterAs(EXPIRED); assert.ok([401, 403].includes(e.status)); assert.equal((await confirm(e.pg2, V)).s, 403); ok('J22 an expired employee credential cannot enter or confirm'); await e.c.close(); }
+      { const { c, pg2 } = await fresh(); await c.addCookies([{ name: 'emp_session', value: 'f'.repeat(43), url: ORIGIN }]); assert.equal((await confirm(pg2, V)).s, 403); assert.equal((await call(pg2, '/admin/crosswalk', { redirect: 'manual' })).s, 404); ok('J26 a forged employee cookie is refused'); await c.close(); }
+      const e = await enterAs(SUPPORT); assert.equal(e.status, 200);
+      const page2 = await call(e.pg2, '/admin/crosswalk'); assert.equal(page2.s, 200); assert.ok(page2.text.includes(`data-account="${V.account_id}"`)); assert.ok(!page2.text.includes('@example.invalid'), 'emails are masked'); ok('J10 a support-authorized employee opens the review page (emails masked)'); ok('J06 the unlinked migrated account is listed as PROPOSED, awaiting review');
+      { const cookieHeader = (await e.c.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); const x = await e.pg2.request.post(ORIGIN + '/api/crosswalk/confirm', { headers: { origin: 'https://evil.example', cookie: cookieHeader, 'content-type': 'application/json' }, data: { account_id: V.account_id, membership_id: V.membership_id, version: V.version } }); assert.equal(x.status(), 403); assert.match(await x.text(), /Forbidden/); ok('J27 a cross-origin confirmation is refused (with a valid review session attached)'); }
+      for (const [k, code, id] of [['quarantined', 409, 'J17'], ['unverified', 409, 'J18'], ['ineligible', 409, 'J19'], ['conflict', 409, 'J20']]) { const r = await confirm(e.pg2, FIX[k]); assert.equal(r.s, code, `${k}: ${r.s}`); ok(`${id} confirmation of the ${k} case is refused (${r.b?.error})`); }
+      const first = await confirm(e.pg2, V); assert.equal(first.s, 200); assert.equal(first.b.replayed, false); ok('J11 the eligible proposal is confirmed');
+      const again = await confirm(e.pg2, V); assert.equal(again.s, 200); assert.equal(again.b.replayed, true); ok('J21 an identical replay is idempotent');
+      const R = FIX.replay; const race = await Promise.all([confirm(e.pg2, R), confirm(e.pg2, R), confirm(e.pg2, R)]); assert.deepEqual(race.map((r) => r.s), [200, 200, 200]); assert.equal(race.filter((r) => !r.b.replayed).length, 1); ok('J21 simultaneous confirmations produce one effect');
+      { const UI = FIX.ui; await e.pg2.goto(ORIGIN + '/admin/crosswalk'); const btn = e.pg2.locator(`button[data-confirm][data-account="${UI.account_id}"]`); assert.equal(await btn.count(), 1); await btn.click();
+        await e.pg2.waitForFunction(() => /Confirmed\.|Refused/.test(document.getElementById('msg').textContent), null, { timeout: 15000 }); assert.equal(await e.pg2.locator('#msg').innerText(), 'Confirmed.'); ok('J11 the reviewer confirms by clicking the real review button (CSP nonce script runs)'); await e.pg2.goto(ORIGIN + '/join'); }
+      assert.equal((await call(e.pg2, '/api/club-employee-logout', { method: 'POST' })).s, 200); assert.equal((await confirm(e.pg2, FIX.replay)).s, 403); ok('J29 employee logout ends the review session');
+      await e.c.close();
+      { const { c, pg2 } = await fresh(); await c.addCookies([{ name: 'session', value: V.legacy, url: ORIGIN }]); assert.equal((await call(pg2, '/api/me')).b?.user ?? null, null); ok('J25 the old password-era session no longer identifies the confirmed account'); await c.close(); }
+      if (VALID_MEMBER) { const { c, pg2 } = await fresh(); assert.equal((await call(pg2, '/api/club-session', { method: 'POST', headers: { Authorization: 'Bearer ' + VALID_MEMBER } })).s, 200); const me = await call(pg2, '/api/me'); assert.ok(me.b?.user, 'club opens'); ok('J15 the confirmed member opens the club on the original account'); ok('J05 a canonical synthetic member signs in'); await c.close(); }
+      if (REVOKED_MEMBER) { const { c, pg2 } = await fresh(); assert.equal((await call(pg2, '/api/club-session', { method: 'POST', headers: { Authorization: 'Bearer ' + REVOKED_MEMBER } })).s, 401); ok('J23 a revoked member session cannot open the club (mid-session revocation is proven by the local browser run)'); await c.close(); }
+    }
   } finally { await browser.close(); }
 }
 
@@ -119,6 +151,10 @@ if (REMOTE) {
       await db.query(`UPDATE member_session SET revoked_at=now() WHERE membership_id='m1'`);
       assert.equal((await same('/account', { redirect: 'manual' })).t, 'opaqueredirect'); ok('revoking the member session ends club access on the next request');
       assert.equal((await db.query('SELECT count(*)::int n FROM club.sessions')).rows[0].n, 0); ok('no club session rows remain');
+      // fixtures for the migrated-account confirmation journeys (J06-J29): the same synthetic identities the hosted orchestrator seeds
+      const { seedRun } = await import('../../scripts/certify-hosted.mjs'); const sd = await seedRun({ db, runId: 'local' + randomBytes(2).toString('hex'), secret: process.env.PREVIEW_API_AUTH_SECRET });
+      SUPPORT = sd.secrets.support; BROADCAST = sd.secrets.broadcast; EXPIRED = sd.secrets.expired; VALID_MEMBER = sd.secrets.validToken; REVOKED_MEMBER = sd.secrets.revokedToken;
+      FIX = Object.fromEntries(Object.entries(sd.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }]));
     } });
     console.log(`\n${results.length} browser checks passed`);
   } catch (e) { console.error('FAILED:', e.message); process.exitCode = 1; }

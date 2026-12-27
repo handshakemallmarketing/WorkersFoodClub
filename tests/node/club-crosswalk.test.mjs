@@ -46,6 +46,17 @@ test('only support or Owner authority sees the review page; everyone else gets t
   assert.equal((await h.send('/admin/crosswalk', { cookie: await enter(await h.employee(154, ['authority:owner'])) })).status, 200, 'Owner');
 });
 
+test('a forged internal employee header, from outside, buys nothing; the review page is sent with a strict CSP', async () => {
+  const a = await migrated();
+  const forged = { 'x-club-employee': Buffer.from(JSON.stringify({ actor: 'p1', scopes: ['authority:owner'], exp: Date.now() + 1e6 })).toString('base64url') + '.' + 'a'.repeat(43) };
+  assert.equal((await h.send('/admin/crosswalk', { headers: forged })).status, 404);
+  assert.equal((await post('', a.body)).status, 403); assert.equal((await h.send('/api/crosswalk/confirm', { method: 'POST', headers: forged, body: JSON.stringify(a.body) })).status, 403);
+  assert.equal((await state(a.id)).state, 'PROPOSED');
+  const r = await h.send('/admin/crosswalk', { cookie: await enter(await h.employee(155, ['operator:support.manage'])) });
+  const csp = r.headers.get('content-security-policy'); assert.match(csp, /script-src 'nonce-[A-Za-z0-9+/=]+'/); assert.doesNotMatch(csp, /unsafe-inline'[^;]*;?\s*style/ && /script-src[^;]*unsafe-inline/); assert.match(csp, /frame-ancestors 'none'/);
+  const html = await r.text(); assert.match(html, new RegExp('<script nonce="' + csp.match(/nonce-([^']+)'/)[1].replace(/[+/=]/g, '\\$&') + '">'));
+});
+
 test('confirmation is refused for anonymous, member, wrong-scope, target-scoped, forged and cross-origin callers, with no change', async () => {
   const a = await migrated(); const before = await state(a.id);
   assert.equal((await post('', a.body)).status, 403);

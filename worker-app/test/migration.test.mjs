@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { assertScratchDatabase } from './scratch-guard.mjs';
 import { synthetic } from '../tools/synthetic-d1.mjs';
-import { run, TABLES } from '../tools/migrate-d1.mjs';
+import { run, TABLES, sha256Of } from '../tools/migrate-d1.mjs';
 
 const URL_ = process.env.TEST_DATABASE_URL, CANON = process.env.CANON_DATABASE_URL;
 let pool, canon;
@@ -124,4 +124,14 @@ test('report never contains emails, password material or tokens', async () => {
 test('the stored flag is inert: former admins have nothing, and no function or table can turn it on', async () => {
   await assert.rejects(pool.query('UPDATE club.users SET is_admin=1 WHERE id=1'), /users_is_admin_inert/);
   assert.equal((await pool.query("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='club' AND p.proname LIKE 'is_canonical_admin%'")).rows[0].n, 0, 'the superseded membership-based admin functions are gone');
+});
+
+test('provenance: a different export than the recorded checksum is refused before anything is written; every source row is accounted for', async () => {
+  const text = JSON.stringify(synthetic()); const good = sha256Of(text);
+  const runs = await count('migration_run'), users = await count('users');
+  await assert.rejects(run({ pool, data: JSON.parse(text), apply: true, sourceSha256: good, expectSha256: sha256Of(text + ' ') }), /checksum mismatch/);
+  assert.equal(await count('migration_run'), runs); assert.equal(await count('users'), users, 'a refused run writes nothing');
+  const r = await run({ pool, data: JSON.parse(text), apply: false, sourceSha256: good, expectSha256: good });
+  assert.equal(r.source_sha256, good);
+  for (const [name, t] of Object.entries(r.tables)) assert.equal(t.source_rows, t.inserted + t.already_present + t.drift, `${name}: imported + already present + drift must equal the source rows`);
 });

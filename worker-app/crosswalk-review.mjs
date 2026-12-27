@@ -3,6 +3,7 @@
 //   GET  /admin/crosswalk[?state=PROPOSED|CONFIRMED|QUARANTINED|NO_MATCH]   review page
 //   POST /api/crosswalk/confirm  {account_id, membership_id, version}       one transaction; idempotent replay of an identical confirmation
 // Confirmation never creates a membership, never changes a member number, never grants authority.
+import { randomBytes } from 'node:crypto';
 const SCOPE = 'operator:support.manage';
 const STATES = ['PROPOSED', 'CONFIRMED', 'QUARANTINED', 'NO_MATCH'];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,7 +40,7 @@ export function createCrosswalkReview({ pool, employees, origin }) {
     });
   }
 
-  function page(list, state) {
+  function page(list, state, nonce) {
     const tabs = ['ALL', ...STATES].map((s) => `<a href="/admin/crosswalk${s === 'ALL' ? '' : '?state=' + s}"${(state || 'ALL') === s ? ' aria-current="page"' : ''}>${s}</a>`).join(' · ');
     const body = list.map((r) => `<tr data-account="${esc(r.account_id)}"><td>${esc(r.account_id)}</td><td>${esc(r.state)}</td><td>${esc(mask(r.club_email))}${r.email_verified ? '' : ' (club email unverified)'}</td>
       <td>${esc(r.canonical_membership_id || '—')}<br><small>${r.public_member_id ? 'Member No. ' + esc(r.public_member_id) : ''} ${r.m_state ? esc(r.m_state) + '/' + esc(r.m_standing) : ''}</small></td>
@@ -50,7 +51,7 @@ export function createCrosswalkReview({ pool, employees, origin }) {
 <h1>Migrated account review</h1><p>Confirming links an existing club account to an existing membership. It creates no membership, changes no member number and grants no authority. The account's history stays on the account; any old password-era sign-in is ended.</p>
 <p>${tabs}</p><p id="msg" role="status"></p>
 <table border="1" cellpadding="6"><thead><tr><th>Account</th><th>State</th><th>Club email</th><th>Proposed membership</th><th>Evidence</th><th>Review</th><th></th></tr></thead><tbody>${body || '<tr><td colspan="7">Nothing in this state.</td></tr>'}</tbody></table>
-<script>document.addEventListener('click',async e=>{const b=e.target.closest('[data-confirm]');if(!b)return;b.disabled=true;const r=await fetch('/api/crosswalk/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account_id:Number(b.dataset.account),membership_id:b.dataset.membership,version:b.dataset.version})});const j=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?(j.replayed?'Already confirmed.':'Confirmed.'):'Refused: '+(j.error||r.status)+(j.detail?' ('+j.detail+')':'');if(r.ok)setTimeout(()=>location.reload(),600);else b.disabled=false;});</script></body></html>`;
+<script nonce="${nonce}">document.addEventListener('click',async e=>{const b=e.target.closest('[data-confirm]');if(!b)return;b.disabled=true;const r=await fetch('/api/crosswalk/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account_id:Number(b.dataset.account),membership_id:b.dataset.membership,version:b.dataset.version})});const j=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?(j.replayed?'Already confirmed.':'Confirmed.'):'Refused: '+(j.error||r.status)+(j.detail?' ('+j.detail+')':'');if(r.ok)setTimeout(()=>location.reload(),600);else b.disabled=false;});</script></body></html>`;
   }
 
   async function confirm(req, actor, input) {
@@ -97,8 +98,9 @@ export function createCrosswalkReview({ pool, employees, origin }) {
       if (!(await actorOf(req))) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
       const state = new URL(req.url, 'http://x').searchParams.get('state');
       const s = STATES.includes(state) ? state : null;
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
-      return res.end(page(await rows(s), s));
+      const nonce = randomBytes(16).toString('base64');
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+      return res.end(page(await rows(s), s, nonce));
     }
     // POST /api/crosswalk/confirm
     if (req.method !== 'POST') { res.setHeader('allow', 'POST'); return json(res, 405, { error: 'METHOD_NOT_ALLOWED' }); }
