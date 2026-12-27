@@ -11,10 +11,10 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 import { readFileSync } from 'node:fs';
 const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
 
-test('route claims: club paths yes, main app paths no, "/" only when CLUB_HOME=club', () => {
+test('route claims: club paths yes, main app paths no, "/" never', () => {
   for (const p of ['/login', '/prices', '/account', '/api/signup', '/api/me', '/events/12.ics', '/img/3', '/admin/members/4/logins', '/admin/sessions']) assert.ok(clubMatches(p), p);
   for (const p of ['/join', '/activate', '/employee', '/settings', '/api/membership-apply', '/api/member-number-recovery-start', '/api/db-health', '/styles.css', '/events/x', '/img/', '/admin']) assert.ok(!clubMatches(p), p);
-  assert.ok(!clubMatches('/')); assert.ok(clubMatches('/', { clubHome: true }));
+  assert.ok(!clubMatches('/'), '/ always stays with the main app'); assert.ok(clubMatches('/api/club-session'));
 });
 
 test('every main-app API name and page is untouched by the club claims', async () => {

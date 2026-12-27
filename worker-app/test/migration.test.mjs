@@ -123,3 +123,17 @@ test('report never contains emails, password material or tokens', async () => {
   const r = JSON.stringify(await run({ pool, data: synthetic(), apply: false }));
   assert.ok(!/example\.test|xxxxxxxx|yyyyyyyy|unsub-key/.test(r));
 });
+
+test('club admin grant: needs an Owner approval record, only former admins, dry run by default, audited', async () => {
+  const { grant } = await import('../tools/club-admin-grant.mjs');
+  await assert.rejects(grant(pool, { account: 1, approvedBy: '', approvalRef: 'x' }), /required/);
+  await assert.rejects(grant(pool, { account: 2, approvedBy: 'Owner', approvalRef: 'ref-1' }), /not a Cloudflare admin/);
+  await pool.query('DELETE FROM club.identity_crosswalk WHERE account_id=1');
+  assert.deepEqual(await grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1' }), { account: 1, applied: false });
+  assert.equal((await pool.query('SELECT is_admin FROM club.users WHERE id=1')).rows[0].is_admin, 0, 'dry run');
+  await grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1', apply: true });
+  assert.equal((await pool.query('SELECT is_admin FROM club.users WHERE id=1')).rows[0].is_admin, 1);
+  assert.equal((await pool.query("SELECT detail FROM club.audit_log WHERE action='role.grant.owner_approved'")).rows[0].detail, 'ref: ref-1');
+  await assert.rejects(grant(pool, { account: 1, approvedBy: 'Owner', approvalRef: 'ref-1', apply: true }), /already GRANTED/);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM club.users WHERE is_admin=1')).rows[0].n, 1, 'no one else');
+});

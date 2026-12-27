@@ -1,19 +1,20 @@
 // Mounts the club site (the ported Cloudflare Worker) inside the main application's HTTP server, on the same origin.
 // OFF unless CLUB_SITE_ENABLED=true. It only claims the paths listed here; every other path still goes to the main app.
-// "/" is the one collision: CLUB_HOME=club gives it to the club home page (the live domain's current home page), anything else keeps the main app's.
+// "/" always stays with the main application. Membership enrollment is /join only: the club's own signup is retired (POST /api/signup answers 410).
+// Members enter the club pages through the main member session (POST /api/club-session), see bridge.mjs.
 import pg from 'pg';
 import { createHandler, migrate, makePool } from './server.mjs';
 import { makeDb } from './shim.mjs';
+import { clubSession, enforceMembership } from './bridge.mjs';
 
 const EXACT = new Set(['/account', '/account/logins', '/announcements', '/events', '/events.ics', '/forgot', '/login', '/prices', '/privacy', '/reset', '/unsubscribe', '/verify', '/confirm-email',
   '/admin/announcements', '/admin/audit', '/admin/events', '/admin/items', '/admin/items.csv', '/admin/members', '/admin/sessions',
   '/api/account/delete', '/api/account/email', '/api/account/notify', '/api/account/password', '/api/account/update', '/api/announcements/delete', '/api/announcements/save',
   '/api/events/delete', '/api/events/save', '/api/forgot', '/api/items/delete', '/api/items/image', '/api/items/import', '/api/items/save', '/api/items/vote', '/api/login', '/api/logout',
-  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup']);
+  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup', '/api/club-session']);
 const PATTERNS = [/^\/events\/\d+\.ics$/, /^\/img\/\d+$/, /^\/admin\/members\/\d+\/logins$/];
 
-export function clubMatches(pathname, { clubHome = false } = {}) {
-  if (pathname === '/') return clubHome;
+export function clubMatches(pathname) {
   return EXACT.has(pathname) || PATTERNS.some((r) => r.test(pathname));
 }
 
@@ -28,7 +29,14 @@ export async function mountClub(env, { worker } = {}) {
   const w = worker || (await import('./worker.mjs')).default;
   // the main app's own gate already ran; do not ask for the password twice
   const { SITE_PASSWORD, ...config } = env;
-  const handle = createHandler(config, makeDb(pool), w);
-  const clubHome = env.CLUB_HOME === 'club';
-  return { matches: (pathname) => clubMatches(pathname, { clubHome }), handle, close: () => pool.end() };
+  const inner = createHandler(config, makeDb(pool), w);
+  const origin = env.PUBLIC_ORIGIN;
+  const handle = async (req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname === '/api/club-session') return clubSession(pool, req, res, { origin });
+    if (pathname === '/api/signup') { res.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ error: 'Membership enrollment is at /join.', redirect: '/join' })); }
+    try { await enforceMembership(pool, req); } catch (e) { console.error('membership check failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'text/plain' }); return res.end('Please try again shortly.'); }
+    return inner(req, res);
+  };
+  return { matches: clubMatches, handle, close: () => pool.end() };
 }

@@ -1,0 +1,87 @@
+// One identity: the main application's member session is the only way a member gets into the club pages.
+//   POST /api/club-session   Authorization: Bearer wfc_<member session token>   ->  Set-Cookie: session=...
+// The canonical `member_session` row decides who the person is (membership_id) and whether they may enter (membership ACTIVE, standing ACTIVE or GRACE).
+// The club account is created or found through `identity_crosswalk` by membership id, never by name or by an unverified email.
+import { createHash, randomBytes } from 'node:crypto';
+
+const SHA_HEX = (v) => createHash('sha256').update(String(v)).digest('hex');
+const SHA_B64 = (v) => createHash('sha256').update(String(v)).digest('base64'); // the Worker's own sha(): standard base64 of SHA-256
+const SYSTEM_REVIEWER = 'system:member-session';
+const rnd = (n = 32) => randomBytes(n).toString('base64url');
+
+export async function canonicalMember(pool, token) {
+  if (typeof token !== 'string' || !token.startsWith('wfc_')) return { ok: false, status: 401, error: 'MEMBER_SESSION_INVALID' };
+  const rows = (await pool.query(
+    `SELECT s.membership_id, s.expires_at, s.state, m.state AS membership_state, m.standing
+       FROM public.member_session s JOIN public.application_membership m ON m.membership_id = s.membership_id
+      WHERE s.session_id = $1`, [`member-session:${SHA_HEX(token)}`])).rows;
+  if (rows.length !== 1) return { ok: false, status: 401, error: 'MEMBER_SESSION_INVALID' };
+  const r = rows[0];
+  if (r.state !== 'ACTIVE' || new Date(r.expires_at).getTime() <= Date.now()) return { ok: false, status: 401, error: 'MEMBER_SESSION_EXPIRED' };
+  if (r.membership_state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(r.standing))) return { ok: false, status: 403, error: 'MEMBERSHIP_NOT_ACTIVE' };
+  return { ok: true, membershipId: r.membership_id, expiresAt: new Date(r.expires_at).getTime() };
+}
+
+async function accountFor(c, membershipId) {
+  const linked = (await c.query(
+    `SELECT u.id, u.disabled FROM club.identity_crosswalk x JOIN club.users u ON u.id = x.account_id
+      WHERE x.canonical_membership_id = $1 AND x.state = 'CONFIRMED'`, [membershipId])).rows;
+  if (linked.length > 1) return { error: 'CLUB_ACCOUNT_AMBIGUOUS', status: 409 };
+  if (linked.length === 1) return { id: linked[0].id, disabled: linked[0].disabled };
+  const app = (await c.query(
+    `SELECT full_name, lower(email) AS email, verified_at FROM public.membership_application
+      WHERE resulting_membership_id = $1 ORDER BY submitted_at DESC LIMIT 1`, [membershipId])).rows[0] || {};
+  const email = app.email && app.verified_at ? app.email : null;
+  // an existing club account with the same email is a PROPOSED match at best: a person must confirm it, so do not take it over and do not shadow it
+  if (email && (await c.query('SELECT 1 FROM club.users WHERE lower(email) = $1', [email])).rowCount) return { error: 'CLUB_ACCOUNT_REVIEW_REQUIRED', status: 409 };
+  const login = email || `member-${SHA_HEX(membershipId).slice(0, 20)}@members.invalid`;
+  // no usable password: this account can only be entered through the member session
+  const id = (await c.query(
+    `INSERT INTO club.users (name,email,party_size,pw_hash,pw_salt,email_verified,unsub_key)
+     VALUES ($1,$2,1,$3,$4,$5,$6) RETURNING id`,
+    [(app.full_name || 'Member').slice(0, 100), login, '!' + rnd(), randomBytes(16).toString('base64'), email ? 1 : 0, rnd(16)])).rows[0].id;
+  await c.query(
+    `INSERT INTO club.identity_crosswalk (account_id,state,canonical_membership_id,reason,reviewed_by,reviewed_at)
+     VALUES ($1,'CONFIRMED',$2,'created from an authenticated canonical member session',$3,now())`, [id, membershipId, SYSTEM_REVIEWER]);
+  return { id, disabled: 0 };
+}
+
+/** Handles POST /api/club-session. Never returns the membership id or any canonical detail to the browser. */
+export async function clubSession(pool, req, res, { origin }) {
+  const send = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
+  if (req.method !== 'POST') return send(405, { error: 'METHOD_NOT_ALLOWED' }, { allow: 'POST' });
+  if (req.headers.origin !== origin) return send(403, { error: 'Forbidden' });
+  const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
+  const member = await canonicalMember(pool, m && m[1].trim());
+  if (!member.ok) return send(member.status, { error: member.error });
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [member.membershipId]);
+    const acct = await accountFor(c, member.membershipId);
+    if (acct.error) { await c.query('ROLLBACK'); return send(acct.status, { error: acct.error }); }
+    if (acct.disabled) { await c.query('ROLLBACK'); return send(403, { error: 'CLUB_ACCOUNT_DISABLED' }); }
+    const token = rnd();
+    // the club session never outlives the member session that opened it
+    await c.query('INSERT INTO club.sessions (token_hash,user_id,expires_at) VALUES ($1,$2,$3)', [SHA_B64(token).trim(), acct.id, member.expiresAt]);
+    await c.query('COMMIT');
+    const maxAge = Math.max(1, Math.floor((member.expiresAt - Date.now()) / 1000));
+    return send(200, { ok: true }, { 'set-cookie': `session=${token.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}` });
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    console.error('club session bridge failed', { code: e?.code, message: e?.message });
+    return send(503, { error: 'CLUB_SESSION_FAILED' });
+  } finally { c.release(); }
+}
+
+/** Run before every club request: a bridged account loses its club sessions the moment the membership is no longer ACTIVE (standing ACTIVE/GRACE). */
+export async function enforceMembership(pool, req) {
+  const m = /(?:^|;\s*)session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
+  if (!m) return;
+  const row = (await pool.query(
+    `SELECT x.account_id, mm.state, mm.standing FROM club.sessions s
+       JOIN club.identity_crosswalk x ON x.account_id = s.user_id AND x.state = 'CONFIRMED' AND x.reviewed_by = $2
+       JOIN public.application_membership mm ON mm.membership_id = x.canonical_membership_id
+      WHERE s.token_hash = $1`, [SHA_B64(m[1]), SYSTEM_REVIEWER])).rows[0];
+  if (row && (row.state !== 'ACTIVE' || !['ACTIVE', 'GRACE'].includes(String(row.standing)))) await pool.query('DELETE FROM club.sessions WHERE user_id = $1', [row.account_id]);
+}
