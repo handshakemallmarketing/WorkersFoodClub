@@ -1,0 +1,14 @@
+-- Snapshot of the live D1 schema of "workersfoodclub-signups" taken 2026-12-27 (read from sqlite_master, no data).
+-- Worker version 42 (7535c8dd-051e-4ac6-a5c1-c0facc63c36d). Reference only: the Postgres schema is ../../schema.sql.
+CREATE TABLE announcements (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL, published INTEGER NOT NULL DEFAULT 1, pinned INTEGER NOT NULL DEFAULT 0, author_email TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT, emailed_at TEXT);
+CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (datetime('now')), actor_id INTEGER, actor_email TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
+CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, starts_at TEXT NOT NULL, location TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', published INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '', benchmark_pesewas INTEGER, member_pesewas INTEGER, available INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), image_v INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE login_events (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), result TEXT NOT NULL, device TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '', net TEXT NOT NULL DEFAULT '');
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+CREATE TABLE tokens (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, purpose TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, party_size INTEGER NOT NULL DEFAULT 1, notes TEXT, pw_hash TEXT NOT NULL, pw_salt TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP, email_verified INTEGER NOT NULL DEFAULT 0, is_admin INTEGER NOT NULL DEFAULT 0, pending_email TEXT, disabled INTEGER NOT NULL DEFAULT 0, notify_announcements INTEGER NOT NULL DEFAULT 1, unsub_key TEXT);
+CREATE TABLE votes (item_id INTEGER NOT NULL, voter TEXT NOT NULL, ip_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (item_id, voter));
+CREATE INDEX events_start ON events (published, starts_at);
+CREATE INDEX login_events_user ON login_events (user_id, id);
+CREATE INDEX votes_ip ON votes (ip_hash, created_at);

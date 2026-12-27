@@ -43,6 +43,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:kernel
+      - name: Club site (ported Cloudflare Worker) - port is reproducible, tests and migration rehearsal run on PostgreSQL
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          CANON_DATABASE_URL: ${{ env.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          node worker-app/tools/port-worker.mjs --check
+          node scripts/migrate.mjs
+          pnpm --filter wfc-club-site test
       # The Postgres service container is version 16. The runner image's own pg_dump is newer and writes settings
       # (for example transaction_timeout) that a 16 server rejects on restore, and its package archive no longer
       # carries a 16 client. Run pg_dump and pg_restore from the postgres:16 image (already pulled for the

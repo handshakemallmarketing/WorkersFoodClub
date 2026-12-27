@@ -4,13 +4,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
+import { assertScratchDatabase } from './scratch-guard.mjs';
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const ORIGIN = 'https://club.test';
 let server, base, pool, logLines = [], realLog = console.log;
 
 before(async () => {
-  assert.ok(DB_URL, 'set TEST_DATABASE_URL');
+  assert.ok(DB_URL, 'set TEST_DATABASE_URL'); assertScratchDatabase(DB_URL);
   const ts = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
       res.setHeader('content-type', 'application/json');

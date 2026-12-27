@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// Reproducible port of the frozen Cloudflare Worker snapshot (source/cloudflare/worker.js) to the Node host in this folder.
+// Usage: node tools/port-worker.mjs [--check]   (--check fails if worker.mjs is not exactly what this script would write)
+// Every edit must match exactly once, and the snapshot hash must match PROVENANCE.md, so a stale or edited snapshot cannot be ported silently.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const SNAPSHOT_SHA256 = 'f67683ae2136f47c2791cff5e20f37d3745558dd8e5c0f66d11c68a7c053ee96';
+const SOURCE_VERSION = '42 (7535c8dd-051e-4ac6-a5c1-c0facc63c36d)';
+
+const PRIVACY_OLD = "<h3>Services we use</h3><p>The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.</p>";
+// REVIEW REQUIRED before real use: this wording describes the Railway deployment and has not had operator or legal review.
+const PRIVACY_NEW = "<h3>Services we use</h3><p>The site and its database run on Railway, which hosts the code and stores our data and item photos. Cloudflare provides our domain name service and traffic protection, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Railway and Cloudflare may process data outside Ghana.</p>";
+
+export const EDITS = [
+  ["const ORIGIN = 'https://workersfoodclub.com';", "const ORIGIN = process.env.PUBLIC_ORIGIN || 'https://workersfoodclub.com';"],
+  ["const TS_SITEKEY = '0x4AAAAAAG_ssqhS9WNPkPKe';", "const TS_SITEKEY = process.env.TURNSTILE_SITEKEY || '0x4AAAAAAG_ssqhS9WNPkPKe';\nconst TS_VERIFY_URL = process.env.TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify';"],
+  ["await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {method:'POST', body:fd})", "await fetch(TS_VERIFY_URL, {method:'POST', body:fd})"],
+  ["String((request.cf && request.cf.country) || '')", "String((request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '')"],
+  [PRIVACY_OLD, PRIVACY_NEW],
+];
+
+export function port(source) {
+  let out = source;
+  for (const [a, b] of EDITS) {
+    const n = out.split(a).length - 1;
+    if (n !== 1) throw new Error(`port edit matched ${n} times (expected 1): ${a.slice(0, 60)}`);
+    out = out.replace(a, () => b);
+  }
+  const header = `// Ported from the Cloudflare Worker "workersfoodclub", version ${SOURCE_VERSION}, by tools/port-worker.mjs. DO NOT EDIT BY HAND:\n// change source/cloudflare/worker.js (or tools/port-worker.mjs) and run \`node tools/port-worker.mjs\`.\n// Differences from the Worker: ORIGIN, the Turnstile site key and verify URL come from environment variables; login history falls back to the\n// cf-ipcountry header; the privacy text names Railway. Bindings env.DB / EMAIL / IMAGES / RL_* are provided by shim.mjs.\n`;
+  return header + out;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const src = readFileSync(here('../source/cloudflare/worker.js'), 'utf8');
+  const hash = createHash('sha256').update(src.trim()).digest('hex');
+  if (hash !== SNAPSHOT_SHA256) { console.error(`snapshot hash ${hash} does not match PROVENANCE.md; refusing to port`); process.exit(1); }
+  const out = port(src);
+  const target = here('../worker.mjs');
+  if (process.argv.includes('--check')) {
+    if (readFileSync(target, 'utf8') !== out) { console.error('worker.mjs is not the output of tools/port-worker.mjs'); process.exit(1); }
+    console.log('worker.mjs matches the port of the snapshot');
+  } else { writeFileSync(target, out); console.log(`wrote worker.mjs (${out.length} characters)`); }
+}

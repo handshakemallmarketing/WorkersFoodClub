@@ -33,7 +33,7 @@ function parseBody(text, type = '') {
   return text;
 }
 
-export function createApp({ env, apiDir, publicDir, rewrites }) {
+export function createApp({ env, apiDir, publicDir, rewrites, extension = null }) {
   const apiNames = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)));
 
   async function handle(req, res) {
@@ -52,6 +52,9 @@ export function createApp({ env, apiDir, publicDir, rewrites }) {
     const isApi = pathname.startsWith('/api/');
     if (isApi && !appEnvironment(env)) return refuse(res, 503, 'APP_ENV_INVALID');
     if (!(await siteGate(req, res, env))) return;
+
+    // Optional mounted app (the club site). It claims only the exact paths it lists, so nothing else changes.
+    if (extension?.matches(pathname)) { req.url = pathname + url.search; return extension.handle(req, res); }
 
     if (isApi) {
       const name = pathname.slice(5);

@@ -1,0 +1,24 @@
+# Production cutover checklist and rollback (prepared, **not authorized**)
+
+Nothing below is done. Each numbered gate needs its own approval. Not authorized by this work: merging, production deploy or migration, DNS cutover, enabling new production authentication, real announcement emails, live Paystack/funds/CAGD/credit expansion, weakening approvals or exact-release controls, deleting/archiving/disconnecting anything, disabling the Cloudflare Worker.
+
+## Before the window
+1. **Re-check sources.** Re-fetch GitHub `main` and this branch; re-read Cloudflare's active version and script hash. If it is not version 42 / hash `f67683ae...ee96`, re-snapshot, re-run `port-worker.mjs`, re-reconcile. Do not cut over a stale port.
+2. Resolve the open decisions in README (signup journey, admin grants, images, email, privacy text).
+3. Give the cutover its own exact-release approval for the commit being deployed; schedulers: canonical renewal/purge jobs scheduled on Railway exactly once; Live backups moved off the 29 February schedules and a missing-backup alert confirmed.
+4. Rehearse on `test`: migration dry run and apply on a real export, full journey tests, backup restore.
+
+## Writes during migration
+Put the Cloudflare Worker in read-only for the window (maintenance page for `/api/` writes) **or** accept a short freeze: members cannot sign up, vote, or change settings while the final export is taken. Planned length: minutes (current data is tiny). No other write path exists.
+
+## Window
+1. Freeze writes. 2. Final D1 export (one owner, off GitHub). 3. `migrate-d1 --apply` on Live. 4. Read the report: zero drift, zero relationship problems, digests match. 5. Review crosswalk: `QUARANTINED`/`PROPOSED` rows go to a named reviewer; nobody is auto-linked. 6. Grant former admins deliberately via the governed path. 7. Deploy the approved commit with `CLUB_SITE_ENABLED=true`, `CLUB_HOME` as decided. 8. Smoke on the Railway domain. 9. DNS: change `workersfoodclub.com` and `www` from the Worker route to Railway (Cloudflare stays DNS and traffic protection; keep TTL short beforehand). 10. Watch logs, login history, backups.
+
+## Sessions and identity conflicts
+All club sessions and pending links are invalid after cutover (by design): members sign in again with the same password; unverified accounts request a new verification mail. Identity conflicts never merge; they sit `QUARANTINED` until reviewed.
+
+## Rollback
+Until step 9: nothing public changed; discard the Live import (club schema only) and redeploy the previous commit. After step 9: point DNS back to the Worker route (still deployed and untouched). Data created on Railway after the cutover would need exporting back; therefore keep the freeze/read-only rule for the first hours and do not retire the Worker until a separately approved verification. The Worker's D1 database is not modified by any step here.
+
+## Post-cutover reconciliation
+Counts and digests again against the final export; spot-check one member sign-in; confirm next daily backup ran and the watcher is green; confirm no duplicate scheduler or double email; record SHAs (GitHub, Cloudflare version) in the release record.
