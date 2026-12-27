@@ -4,7 +4,7 @@
 
 | # | Feature (v42) | In earlier port | Destination | Decision | Evidence |
 |---|---|---|---|---|---|
-| 1 | Signup, Turnstile, rate limits, verification mail, resend | yes | `club` schema, mounted routes | keep; session-before-verification stays an explicit state (`email_verified=0`), grants club pages only | `app.test.mjs` |
+| 1 | Signup, Turnstile, rate limits, verification mail, resend | yes | **retired as a public journey**: `POST /api/signup` answers 410 to `/join`; account login, verification-mail resend and the Turnstile/rate-limit code stay for migrated accounts | `/join` is the one enrollment. Club entry is by member session (`/api/club-session`); migrated accounts keep password sign-in with `email_verified` as an explicit state, grants club pages only | `club-bridge.test.mjs`, `tests/e2e/club-browser.mjs`, `app.test.mjs` |
 | 2 | Login, lockout 10/15 min, logout, forgot/reset | yes | same | keep; PBKDF2-SHA256 hashes carried unchanged | `app.test.mjs`, `migration.test.mjs` |
 | 3 | Price list, votes, item admin, photos, CSV export/import | yes | same | keep; photos stay on R2 via S3 API (decision open) | `app.test.mjs` |
 | 4 | Roles page `/admin/members`, `/api/members/role` | yes | same, but only inside the club site | keep for club pages; **not** employee/operator authority | `app.test.mjs` |

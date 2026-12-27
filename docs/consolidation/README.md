@@ -6,7 +6,7 @@ Status: **review branch, not merged, nothing in production changed.** Source inv
 
 1. Brings the deployed Cloudflare Worker (version 42) into this repository as a frozen, hash-checked snapshot with provenance: `worker-app/source/cloudflare/`.
 2. Re-ports that exact snapshot to Node + PostgreSQL with a reproducible script (`worker-app/tools/port-worker.mjs`; CI fails if `worker.mjs` drifts from it). The earlier `worker-app/worker.mjs` was a port of an older, mixed snapshot and lacked announcements, events, calendar export, sessions, disable, login history, the audit log and the account self-service routes. All of them are now present and tested.
-3. Lets the main server mount the club site on the same origin (`CLUB_SITE_ENABLED=true`, default off). One process, one Railway service, one origin. Main-app routes are untouched; the one collision is `/` (see "Open decisions").
+3. Lets the main server mount the club site on the same origin (`CLUB_SITE_ENABLED=true`, default off). One process, one Railway service, one origin. Main-app routes are untouched; `/` always stays with the main app.
 4. Adds forward-only migration tooling from a D1 export to PostgreSQL, with reconciliation and an identity crosswalk that **proposes** links to canonical memberships and never writes to canonical tables.
 
 ## Identity model (what is and is not unified)
@@ -20,17 +20,23 @@ Status: **review branch, not merged, nothing in production changed.** Source inv
 
 Consequence: possessing a club account, or being linked, grants no membership, no number and no purchasing authority. Settlement cannot issue a replacement number because the club schema has no number to issue.
 
-## Open decisions (these block cutover; none is guessed here)
+## Decisions made (by the owner's mandate) and how they are implemented
 
-1. **One signup journey.** The club signup (`/api/signup`, logs the person in immediately) and the main app's verify-before-provision enrollment (`/join`) are still two journeys. This branch keeps both, side by side, and keeps `/` on the main page. A product decision is needed on which one the public form on `/` uses and what the club signup becomes (for example: collect the contact, verify, then hand over to `/join`). `CLUB_HOME=club` hands `/` to the club home page, which reproduces today's live home page.
-2. **Admin grants.** How former club admins are granted employee/operator authority (which scopes) is a governance decision under the executive-approval rules.
-3. **Images.** Recommended: keep R2 and use its S3-compatible endpoint (`S3_ENDPOINT`, `S3_BUCKET`), because keys `items/<id>` and `image_v` stay valid and no copy is needed. Alternative: copy to the Railway bucket. Needs an owner decision and an R2 access key (not requested here).
-4. **Email.** The club site sends through the Cloudflare Email API (`CF_API_TOKEN`). Whether production mail stays there or moves to the main app's delivery path is open.
-5. **Privacy text** now names Railway; it needs owner/legal review before real use.
+1. **One signup journey: `/join`.** The club `POST /api/signup` answers `410` with `{"redirect":"/join"}`; `/` always stays with the main app (`CLUB_HOME` is gone). Club profile fields (party size, notes) are not collected at signup any more; they stay editable on the club account page after entry.
+2. **One account-to-membership link.** `POST /api/club-session` (worker-app/bridge.mjs) accepts only a canonical member session token (`member_session`, membership ACTIVE, standing ACTIVE or GRACE). It finds or creates the club account **by membership id** through `club.identity_crosswalk` (state CONFIRMED, `reviewed_by = system:member-session`), never by name or an unverified contact. A bridged account has no usable password. The club session ends when the member session ends, and is deleted on the next request once the membership stops being ACTIVE/GRACE. The sign-in page (`public/member-auth.js`) opens the club session right after the member signs in. Possessing an account or number grants nothing; member numbers are never written by the club schema.
+3. **Ambiguity is quarantined.** If a club account with the same email already exists (migrated Cloudflare account), the bridge answers `409 CLUB_ACCOUNT_REVIEW_REQUIRED` and creates nothing; the existing crosswalk review decides. An unverified application email is never used.
+4. **Former club admins get no authority.** `is_admin` is forced to 0 on import and each former admin is listed in `club.legacy_admin_review`. `worker-app/tools/club-admin-grant.mjs` records an Owner-approved grant of **club content administration only** (requires `--approved-by` and `--approval-ref`, dry run by default, audited). It grants nothing in the governed authorization model.
+5. **Images:** R2 retained initially (S3-compatible endpoint, keys unchanged). **Email:** the Cloudflare Email API stays behind the host's mail adapter; `MAIL_MODE=log` is the simulated delivery used in tests and on Railway test.
+6. **Privacy text** names Railway; **owner/legal review is still required before real use** (does not block isolated testing).
+
+## Still open
+
+- **Which club-content permissions each former admin should receive**, and who the approver is. The tool is ready; no grants were made.
+- **Migrated Cloudflare accounts**: how an existing account holder moves to a member session (the supported path is: complete `/join`, then the review of the proposed crosswalk row by a person). Until then migrated accounts keep their password sign-in and have no membership link.
 
 ## Not done, and why
 
-- **No Railway deployment of this branch.** The test web service tracks the default branch and sits behind the test-site password, which I did not read. Repointing it and setting `CLUB_SITE_ENABLED`, `PUBLIC_ORIGIN`, `MAIL_MODE=log`, Turnstile test keys is a one-line list in RAILWAY_READINESS.md, ready for approval.
+- **Deployed to Railway `test` only** (see RAILWAY_READINESS.md for the prior configuration and rollback). Production (`Live`) is untouched. The test site password is unreadable through the Railway connector (values are redacted), so the browser journeys were run against the same commit locally; running them against the deployed URL needs the password.
 - **Vercel-specific authorization workflows** (`VERCEL_GIT_COMMIT_SHA` in `production-application-access-activation.yml` and `production-access-v2-recovery.yml`, the Vercel wait step in `conformance.yml`) are **not** rewritten here: they are exact-release controls and changing them needs the executive-approval path. Inventory and proposed change in RAILWAY_READINESS.md.
 - **No production data was read.** The D1 database holds 1 account, 15 sample items and 1 vote; the rehearsal uses synthetic data only.
-- Browser-driven (Playwright) runs against the mounted app: not done in this branch; HTTP-level end-to-end tests against real PostgreSQL are.
+- Browser journeys (`tests/e2e/club-browser.mjs`, Chromium, 10 checks) pass against the mounted app on a throwaway PostgreSQL. They have not been run against the Railway test URL because the gate password cannot be read from here.

@@ -20,6 +20,26 @@
 
 `production-application-access-activation.yml` and `production-access-v2-recovery.yml` compare `VERCEL_GIT_COMMIT_SHA` with the governed SHA; `conformance.yml` waits for an exact-head Vercel deployment on four named PR branches; `vercel.json` carries rewrites (read by `server/index.mjs`) and crons. These are exact-release controls. They should be re-pointed at `RAILWAY_GIT_COMMIT_SHA` and Railway deployment status through the executive-approval path, with CI never authorizing its own production release. This branch adds a CI step but **no** deploy step and no automatic production authorization.
 
-## One-line list to deploy this branch to `test` (needs approval)
+## Deployed to `test` (2026-12-27), and how to undo it
 
-1. Point the `test` web service at the integration branch. 2. Set the four variables above. 3. Deploy. 4. Pass the gate, sign up with a synthetic address, read the verification link from the log, exercise announcements/events/calendar. 5. Point it back.
+Only the `test` environment (`ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a`), service `web` (`bfbb43cb-c634-4145-b1a6-22a12e9af2c8`). `Live` was not touched.
+
+| | Before | After |
+|---|---|---|
+| Source | `handshakemallmarketing/WorkersFoodClub`, default branch (`main`, last deploy `b1b252af`) | same repo, branch `integration/workersfoodclub-consolidation` |
+| Variables | `ANNUAL_MEMBERSHIP_FEE_MINOR, APP_ENV, CRON_SECRET, DATABASE_URL, EMPLOYEE_SESSION_SECRET, MEMBER_AUTH_PREVIEW_EXPOSE_CODE, MEMBER_AUTH_PREVIEW_FIXED_OTP, OFFER_INTENT_WRITES_ENABLED, OIDC_AUDIENCE, OIDC_BROWSER_PROVIDER, OIDC_ISSUER, OIDC_JWKS_URI, PREVIEW_API_AUTH_SECRET, PRODUCTION_APPLICATION_ACCESS_ENABLED, RATE_LIMIT_DEBUG, SITE_PASSWORD` (unchanged) | plus `CLUB_SITE_ENABLED=true`, `PUBLIC_ORIGIN=https://web-test-85b0bc18.up.railway.app`, `MAIL_MODE=log`, `TURNSTILE_SITEKEY` and `TURNSTILE_SECRET` set to Cloudflare's published always-pass **test** keys |
+| Build / start / pre-deploy | `pnpm install --frozen-lockfile && pnpm build` / `pnpm start` / `node scripts/migrate.mjs` | unchanged |
+
+Isolation checked before deploying: `APP_ENV` is non-production, the site-password gate answers 401 on every path, `DATABASE_URL` points at the test Postgres service, and no Live variable or service was read or written.
+
+Rollback: set the service source branch back to the default branch (`connect-service-source`, same repo, no branch) or redeploy deployment `c89bfd3f-de77-4f37-971f-3e6a82f5c0dc` (last known good, `main` at `b1b252af`); delete the five added variables. The club schema (`club.*`) that the new build creates in the test database is additive and can stay.
+
+Result: deployment `9aedcbec-3cb0-4070-9e73-4a20a9a9a221` built and started on commit `c39a39ac` (pre-deploy migration: "database is up to date"; `listening on 8080`). Every path answers 401 without the site password, as intended. **Not verified on the deployed URL:** anything behind the gate, because the Railway connector redacts variable values and the password is not available here.
+
+## Scheduling (renewals, retention purge)
+
+Nothing is scheduled by this branch, and no production job is enabled. The scripts exist and are guarded: `scripts/run-renewal-cron.mjs` does nothing unless `RENEWAL_CRON_ENABLED=true` (and then needs an https `APP_URL` and `CRON_SECRET`); `scripts/run-offer-intent-purge.mjs` likewise answers "switched off" (both checked 2026-12-27, exit 0). When approved, each runs as its own Railway cron service in one environment only: renewal `0 6 * * *`, purge `0 4 * * *` (the old `vercel.json` times, UTC), start command `node scripts/run-renewal-cron.mjs` / `node scripts/run-offer-intent-purge.mjs`, same repo and branch as `web`. At cutover remove the `vercel.json` crons in the same change so two schedulers never run, and enable the Live job only through the production-enable approval.
+
+## Release verification
+
+`scripts/verify-railway-release.mjs` (read-only; tests in `tests/node/verify-railway-release.test.mjs`) compares the commit the running service reports at `/api/build-info` (`RAILWAY_GIT_COMMIT_SHA`) with an expected 40-character id and, optionally, the environment name. It authorizes nothing and deploys nothing. The existing exact-release controls and the production approval boundary are unchanged.
