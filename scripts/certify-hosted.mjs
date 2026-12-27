@@ -38,6 +38,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { mintPreviewApiToken } from '../lib/preview-api-auth.js';
+import { OPERATOR_ADMIN_ACTOR_ID } from '../lib/operator-tiers.js';
 
 export const TEST_PROJECT_ID = '985c07e4-05ae-4f4d-80cb-3f5d58f2ff97';
 export const TEST_ENVIRONMENT_ID = 'ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a';
@@ -128,7 +129,9 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   const a = out.accounts.valid; const vp = (await db.query('SELECT participant_id FROM application_membership WHERE membership_id=$1', [a.membershipId])).rows[0].participant_id;
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')`, ['member-session:' + sha(validToken), a.membershipId, vp]);
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at,revoked_at,state) VALUES($1,$2,$3,now()+interval '1 hour',now(),'REVOKED')`, ['member-session:' + sha(revokedToken), canon.membershipId, canon.participantId]);
-  out.secrets = { validToken, revokedToken, memberToken, catalog: tok(['operator:catalog.manage']), broadcast: tok(['operator:broadcast.manage']), support: tok(['operator:support.manage']), owner: tok(['authority:owner']), expired: tok(['operator:support.manage'], -7200, 60) };
+  // the backoffice, like catalog administration, admits only the preview admin operator actor: synthetic scope-limited credentials for it
+  const tokAdmin = (scopes) => mintPreviewApiToken({ secret, subject: `${P}-bo`, actorId: OPERATOR_ADMIN_ACTOR_ID, scopes, issuedAt: sec, expiresAt: sec + 900 });
+  out.secrets = { boCatalog: tokAdmin(['operator:catalog.manage']), boSupport: tokAdmin(['operator:support.manage']), validToken, revokedToken, memberToken, catalog: tok(['operator:catalog.manage']), broadcast: tok(['operator:broadcast.manage']), support: tok(['operator:support.manage']), owner: tok(['authority:owner']), expired: tok(['operator:support.manage'], -7200, 60) };
   return out;
 }
 
@@ -196,7 +199,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     const common = { APP_URL: appUrl, BASE_URL: appUrl, EXPECTED_COMMIT_SHA: sha40, SITE_PASSWORD: password };
     report.children.push(await run({ script: fileURLToPath(new URL('./verify-railway-release.mjs', import.meta.url)), env: { ...common, EXPECTED_APP_ENV: 'preview' }, secrets, label: 'release-verifier' }));
     const fixtures = JSON.stringify(Object.fromEntries(Object.entries(seed.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }])));
-    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
     report.database = await databaseEffects({ db, seed });
     const childrenOk = report.children.every((c) => c.exitCode === 0), dbOk = report.database.every((c) => c.pass);
     report.verdict = childrenOk && dbOk ? 'HOSTED VERIFIED (preview authentication; not a production identity provider)' : 'FAILED';
