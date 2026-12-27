@@ -34,7 +34,22 @@ Isolation checked before deploying: `APP_ENV` is non-production, the site-passwo
 
 Rollback: set the service source branch back to the default branch (`connect-service-source`, same repo, no branch) or redeploy deployment `c89bfd3f-de77-4f37-971f-3e6a82f5c0dc` (last known good, `main` at `b1b252af`); delete the five added variables. The club schema (`club.*`) that the new build creates in the test database is additive and can stay.
 
-Result: deployment `9aedcbec-3cb0-4070-9e73-4a20a9a9a221` built and started on commit `c39a39ac` (pre-deploy migration: "database is up to date"; `listening on 8080`). Every path answers 401 without the site password, as intended. **Not verified on the deployed URL:** anything behind the gate, because the Railway connector redacts variable values and the password is not available here.
+Deployment history on `test` (source always pinned to one commit, so pushes never deploy by themselves):
+
+| Deployment | Commit | Status | Note |
+|---|---|---|---|
+| `c89bfd3f-de77-4f37-971f-3e6a82f5c0dc` | `b1b252af` (`main`) | REMOVED | previous configuration, **rollback target** |
+| `9aedcbec-3cb0-4070-9e73-4a20a9a9a221` | `c39a39ac` | REMOVED | |
+| `5d8f4cd8-a1e1-4106-9372-a6d8a8468e99` | `c09bbe00` | REMOVED | |
+| `f8bedbfb-36c8-487b-9c8e-d4fecabb8507` | `9884130c9847270d9faef5179cf9ec4ec76b50de` | SUCCESS (built, migrated, started) | employee-path candidate; service source previously pinned to `c09bbe00` |
+
+Deployed SHA = PR head at deployment time (`9884130c`). Later commits on the branch change documentation only; the PR description states the final head and the exact file list of that difference.
+
+**Hosted-runtime status: NOT verified.** Every path of the deployed site answers 401 (checked: `/api/build-info`, `/admin/items`, `/api/club-employee-session`, `/join`), which is the intended site-password gate, so `scripts/verify-railway-release.mjs` cannot read the running commit (`build-info answered HTTP 401`), and the remote browser journeys cannot start. Missing access, exactly: (1) the test-site password (`SITE_PASSWORD` on service `web`; the Railway connector redacts variable values), (2) a synthetic member session token for a member prepared in the test database, (3) a synthetic employee token for `EMPLOYEE_TEST_TOKEN` (a preview API token minted with the environment's `PREVIEW_API_AUTH_SECRET`, scope `operator:catalog.manage` only, 10-minute lifetime). None was obtained or guessed; the gate and credentials were not changed. Run, once supplied (secrets stay in the shell environment):
+
+`APP_URL=https://web-test-85b0bc18.up.railway.app EXPECTED_COMMIT_SHA=9884130c9847270d9faef5179cf9ec4ec76b50de SITE_PASSWORD=... node scripts/verify-railway-release.mjs` and `BASE_URL=https://web-test-85b0bc18.up.railway.app SITE_PASSWORD=... EXPECTED_COMMIT_SHA=9884130c9847270d9faef5179cf9ec4ec76b50de MEMBER_TEST_TOKEN=... EMPLOYEE_TEST_TOKEN=... NODE_PATH=$(npm root -g) node tests/e2e/club-browser.mjs`.
+
+The same journey ran against a local throwaway PostgreSQL database and passed (26 checks, including employee entry without membership, scope denials and logout).
 
 ## Scheduling (renewals, retention purge)
 
@@ -46,4 +61,4 @@ Nothing is scheduled by this branch, and no production job is enabled. The scrip
 
 ## Browser suite against the isolated Railway URL
 
-`tests/e2e/club-browser.mjs` has a remote mode: `BASE_URL=https://<test domain> SITE_PASSWORD=... [EXPECTED_COMMIT_SHA=<40 hex>] [MEMBER_TEST_TOKEN=<token of a synthetic test member>] NODE_PATH=$(npm root -g) node tests/e2e/club-browser.mjs`. Credentials come from the environment only; they are never printed (error text is scrubbed), never placed in a URL, and sent only to `BASE_URL`. The run refuses a non-https or non-bare URL, the production domains, and any site whose `/api/build-info` reports `production` or no environment. It uses the real password form and also proves that no password and a wrong password stay blocked, so it cannot weaken or bypass the gate. Without `MEMBER_TEST_TOKEN` it runs the unauthenticated and adverse checks only and says what it skipped. The token must be the session token of a synthetic member prepared in the test database by an operator; no real member is used. Run it from a workstation or CI secret store, not from a shared log.
+`tests/e2e/club-browser.mjs` has a remote mode: `BASE_URL=https://<test domain> SITE_PASSWORD=... [EXPECTED_COMMIT_SHA=<40 hex>] [MEMBER_TEST_TOKEN=<token of a synthetic test member>] [EMPLOYEE_TEST_TOKEN=<synthetic preview API token, catalog scope only>] NODE_PATH=$(npm root -g) node tests/e2e/club-browser.mjs`. Credentials come from the environment only; they are never printed (error text is scrubbed), never placed in a URL, and sent only to `BASE_URL`. The run refuses a non-https or non-bare URL, the production domains, and any site whose `/api/build-info` reports `production` or no environment. It uses the real password form and also proves that no password and a wrong password stay blocked, so it cannot weaken or bypass the gate. Without `MEMBER_TEST_TOKEN` it runs the unauthenticated and adverse checks only and says what it skipped. The token must be the session token of a synthetic member prepared in the test database by an operator; no real member is used. Run it from a workstation or CI secret store, not from a shared log.
