@@ -136,11 +136,17 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
 }
 
 const assertLabel = (P) => { if (!/^synthetic-[0-9a-f]{10}$/.test(String(P))) throw new Error('refusing to use a label that is not a generated synthetic run label'); return P; };
-const snapshot = async (db, P) => { assertLabel(P); return Object.fromEntries(await Promise.all([
+export const snapshot = async (db, P) => { assertLabel(P); return Object.fromEntries(await Promise.all([
   ['participants', `SELECT count(*)::int n FROM application_participant WHERE participant_id NOT LIKE '${P}%'`], ['memberships', `SELECT count(*)::int n FROM application_membership WHERE membership_id NOT LIKE '${P}%'`],
   ['grants', 'SELECT count(*)::int n FROM application_authority_grant'], ['member_sessions', `SELECT count(*)::int n FROM member_session WHERE membership_id NOT LIKE '${P}%'`],
   ['club_users', `SELECT count(*)::int n FROM club.users WHERE email NOT LIKE '${P}%'`], ['crosswalk', `SELECT count(*)::int n FROM club.identity_crosswalk x WHERE NOT EXISTS (SELECT 1 FROM club.users u WHERE u.id=x.account_id AND u.email LIKE '${P}%')`],
   ['audit_log', `SELECT count(*)::int n FROM club.audit_log WHERE actor_email NOT LIKE 'employee:${P}-%'`], ['items', `SELECT count(*)::int n FROM club.items WHERE name NOT LIKE '${P}-%'`], ['employee_access', `SELECT count(*)::int n FROM club.employee_access WHERE subject NOT LIKE '${P}-%'`],
+  // Content digests, not only counts: a read-only journey (the backoffice views especially) must leave canonical rows byte-for-byte unchanged,
+  // including immutable member numbers, grant validity/revocation, identity bindings and employee sessions.
+  ['membership_digest', `SELECT coalesce(md5(string_agg(membership_id||':'||coalesce(public_member_id,'')||':'||state||':'||standing, '|' ORDER BY membership_id)), '') n FROM application_membership WHERE membership_id NOT LIKE '${P}%'`],
+  ['grant_digest', `SELECT coalesce(md5(string_agg(grant_id||':'||actor_id||':'||array_to_string(actions, ',')||':'||valid_from::text||':'||coalesce(valid_until::text,'')||':'||coalesce(revoked_at::text,'')||':'||coalesce(target_prefix,''), '|' ORDER BY grant_id)), '') n FROM application_authority_grant`],
+  ['binding_digest', `SELECT coalesce(md5(string_agg(binding_id||':'||participant_id||':'||state, '|' ORDER BY binding_id)), '') n FROM application_identity_binding`],
+  ['employee_sessions', `SELECT count(*)::int n FROM employee_session WHERE participant_id NOT LIKE '${P}%'`],
 ].map(async ([k, q]) => [k, (await db.query(q)).rows[0].n]))); };
 
 export async function cleanupRun({ db, seed }) {
