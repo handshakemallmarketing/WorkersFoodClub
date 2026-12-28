@@ -22,6 +22,31 @@ async function open(token, { fail = false } = {}) {
   await page.route('**/api/backoffice*', (route) => (fail ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false,"error":"BACKOFFICE_READ_FAILED"}' }) : route.continue({ headers: { ...route.request().headers(), ...(token ? { authorization: 'Bearer ' + token } : {}) } })));
   await page.goto(h.base + '/backoffice'); return { ctx, page };
 }
+// A grant limited to one target prefix, so the person view has a scoped and a global grant to tell apart.
+await h.db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from,target_prefix) VALUES('gs1','p1','p2',ARRAY['operator:support.manage'],now()-interval '1 day','catalog/')`);
+await h.db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from) VALUES('gg1','p1','p2',ARRAY['operator:catalog.manage'],now()-interval '1 day')`);
+// No request is rewritten here: whatever credentials the page holds are the ones that reach the server.
+async function openPlain() {
+  const ctx = await browser.newContext(); const page = await ctx.newPage();
+  await ctx.request.post(h.base + '/_site-gate', { form: { password: 'rehearsal-pw' }, maxRedirects: 0 }).catch(() => {});
+  await page.goto(h.base + '/backoffice'); return { ctx, page };
+}
+try {
+  // Codex finding 1 (sign-in wiring): the page must carry its own sign-in controls and load again when sign-in changes.
+  {
+    const { ctx, page } = await openPlain();
+    await page.getByText(/Sign in with your employee credential/).waitFor();
+    assert.equal(await page.locator('#auth-chip').count(), 1, 'the page offers a sign-in control');
+    assert.equal(await page.locator('#bo-nav').isHidden(), true);
+    await page.click('#auth-chip'); await page.getByRole('button', { name: /Sign in as SuperUser/ }).click();
+    await page.locator('#bo-nav').waitFor({ state: 'visible' }); await page.getByText(/Signed in\. Sections shown/).waitFor();
+    ok('no injected headers: sign-in on the page itself loads the sections');
+    await page.click('#auth-chip'); await page.getByRole('button', { name: 'Continue as Guest' }).click();
+    await page.locator('#bo-nav').waitFor({ state: 'hidden' }); assert.equal(await page.locator('#bo-view').innerText().then((t) => t.includes('Search') && t.includes('RICE')), false);
+    await page.getByText(/Sign in with your employee credential/).waitFor(); ok('sign-out: sections hidden, no stale data, sign-in prompt again');
+    await ctx.close();
+  }
+} finally { /* continues below */ }
 try {
   let { ctx, page } = await open(null);
   await page.getByText(/Sign in with your employee credential/).waitFor(); assert.equal(await page.locator('#bo-nav').isHidden(), true); ok('no credential: access message, no navigation, no data'); await ctx.close();
@@ -38,6 +63,16 @@ try {
   await page.locator('button[data-view=people]').waitFor(); assert.equal(await page.locator('button[data-view=things]').isHidden(), true);
   await page.click('button[data-view=people]'); await page.getByRole('button', { name: 'p1' }).waitFor(); ok('support user: people list with member number column');
   await page.getByRole('button', { name: 'p2' }).click(); await page.getByText(/roles:/).waitFor(); ok('person detail opens for a participant without membership');
+  // Codex finding 3 (grant scope): the scope the server supplies is shown beside each grant.
+  await page.getByRole('heading', { name: 'Relationships' }).waitFor();
+  const grants = await page.locator('#bo-view table').filter({ hasText: 'AUTHORITY_GRANT' }).innerText();
+  assert.match(grants, /TARGET:catalog\//); assert.match(grants, /GLOBAL/); ok('authority grants show GLOBAL or TARGET:<prefix>');
+  // Codex finding 2 (audit failure): a failed history read is an error state, never "no events".
+  await page.route('**/api/backoffice?view=audit*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false,"error":"BACKOFFICE_READ_FAILED"}' }));
+  await page.click('button[data-view=people]'); await page.getByRole('button', { name: 'p2' }).click(); await page.getByText(/roles:/).waitFor();
+  await page.getByText(/audit timeline could not be loaded/i).waitFor();
+  assert.equal(await page.getByText('No administrative events recorded').count(), 0); ok('person: failed audit read says the history could not be loaded');
+  await page.unroute('**/api/backoffice?view=audit*');
   await page.fill('#bo-q', 'x'); await page.click('#bo-search-form button'); await page.getByText('Enter at least two characters').waitFor(); ok('short query: clear message, no request');
   // a bounded answer says so
   await page.route('**/api/backoffice?view=search*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, available: ['people'], people: [], peopleTruncated: true }) }));
