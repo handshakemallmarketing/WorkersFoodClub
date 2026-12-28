@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pinTarget, client, verifyBinding, setDurable, deployExact, verifyServed, runningCommit, probe, contain, requireNames, dryRun } from '../../scripts/railway-release-control.mjs';
+import { pinTarget, client, verifyBinding, setDurable, deployExact, verifyServed, runningCommit, probe, contain, requireNames, dryRun, parseRequiredNames, BASELINE_IDENTITY_NAMES } from '../../scripts/railway-release-control.mjs';
 import { assertSafeWorkflow } from '../../scripts/check-production-authorization-workflows.mjs';
 
 const SHA = 'a'.repeat(40), OLD = 'c'.repeat(40), BRANCH_TIP = 'b'.repeat(40);
@@ -159,9 +159,11 @@ test('probe retries through errors and gives up', async () => {
 });
 
 test('name preflight and dry run verify the binding first; dry run performs no write and prints only names', async () => {
-  const f = fake(); assert.deepEqual(await requireNames(f.gql, T(), ['EXISTING']), { present: 1 });
-  await assert.rejects(requireNames(f.gql, T(), ['EXISTING', 'ABSENT']), /ABSENT/);
+  const g = fake(); for (const n of BASELINE_IDENTITY_NAMES) g.vars[n] = 'set';
+  assert.deepEqual(await requireNames(g.gql, T(), ['EXISTING']), { present: 4, names: ['EXISTING', ...BASELINE_IDENTITY_NAMES].sort() });
+  await assert.rejects(requireNames(g.gql, T(), ['EXISTING', 'ABSENT']), /ABSENT/);
   await assert.rejects(requireNames(fake({ domains: [] }).gql, T(), ['EXISTING']), /BINDING/);
+  const f = fake();
   const d = await dryRun({ gql: f.gql, target: T(), sha: SHA }); assert.equal(d.writes, 0); assert.deepEqual(d.variableNames, ['EXISTING']); assert.equal(d.binding.verified, true); assert.ok(!JSON.stringify(d).includes('"x"'));
   assert.ok(!f.calls.some((c) => /variableUpsert|serviceInstanceDeployV2/.test(c)));
 });
@@ -179,4 +181,57 @@ test('safeguards: only the literal false is ever written, nothing writes the aut
     for (const r of runs) assert.doesNotMatch(r, /\$\{\{/, 'no expression is interpolated into a shell command: ' + r.trim());
     assert.doesNotMatch(y, /RAILWAY_(PROJECT|SERVICE|ENVIRONMENT)_ID|PRODUCTION_BASE_URL/, 'the target is not taken from workflow variables');
   }
+});
+
+test('the preflight fails closed: an absent, empty or whitespace-only list cannot report success, and nothing is called or written', async () => {
+  for (const raw of [undefined, null, '', '   ', ' \n ', ',', ' , ,', []]) {
+    const f = fake(); for (const n of BASELINE_IDENTITY_NAMES) f.vars[n] = 'set';
+    await assert.rejects(requireNames(f.gql, T(), raw), /REQUIRED_NAMES_(NOT_CONFIGURED|EMPTY)/, JSON.stringify(raw));
+    assert.deepEqual(f.calls, [], 'a refused configuration never reaches the Railway API');
+  }
+});
+
+test('the preflight refuses malformed names without echoing them, and never writes', async () => {
+  for (const raw of ['lower_case', 'A B', 'OIDC_ISSUER,', 'OIDC_ISSUER,,X', '1ABC', 'KEY=value-that-must-not-be-logged', 'A-B', ['OK', 42]]) {
+    const f = fake();
+    const err = await requireNames(f.gql, T(), raw).then(() => null, (e) => e);
+    assert.equal(err?.code, 'REQUIRED_NAMES_MALFORMED', JSON.stringify(raw)); assert.doesNotMatch(err.message, /value-that-must-not-be-logged|lower_case/);
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test('the identity baseline is part of the code: a configured list cannot omit it', async () => {
+  const f = fake(); f.vars.EXTRA = 'x';   // the baseline names are not set on the service
+  await assert.rejects(requireNames(f.gql, T(), ['EXTRA']), /REQUIRED_NAMES_MISSING: OIDC_AUDIENCE,OIDC_ISSUER,OIDC_JWKS_URI/);
+  assert.deepEqual(parseRequiredNames('extra_is_lowercase_not_a_name'.toUpperCase()), [...BASELINE_IDENTITY_NAMES, 'EXTRA_IS_LOWERCASE_NOT_A_NAME'].sort());
+  assert.deepEqual(parseRequiredNames(' DATABASE_URL ,APP_ENV\nDATABASE_URL'), ['APP_ENV', 'DATABASE_URL', ...BASELINE_IDENTITY_NAMES].sort(), 'trimmed, de-duplicated, sorted');
+});
+
+test('a complete configuration passes, reports names only and performs no mutation', async () => {
+  const f = fake(); for (const n of [...BASELINE_IDENTITY_NAMES, 'DATABASE_URL', 'APP_ENV']) f.vars[n] = 'secret-value-never-reported';
+  const r = await requireNames(f.gql, T(), 'DATABASE_URL, APP_ENV'); assert.equal(r.present, 5); assert.doesNotMatch(JSON.stringify(r), /secret-value-never-reported/);
+  assert.ok(!f.calls.some((c) => /variableUpsert|serviceInstanceDeployV2/.test(c)), 'read-only: ' + f.calls.join(','));
+  const empty = fake(); for (const n of BASELINE_IDENTITY_NAMES) empty.vars[n] = ''; await assert.rejects(requireNames(empty.gql, T(), 'APP_ENV'), /REQUIRED_NAMES_MISSING/, 'a name set to an empty value is missing');
+});
+
+test('the command line refuses a missing or empty configuration (exit non-zero, a named code, no value in the output)', async () => {
+  const { spawnSync } = await import('node:child_process');
+  for (const env of [{}, { REQUIRED_NAMES: '' }, { REQUIRED_NAMES: '  ' }]) {
+    const r = spawnSync(process.execPath, ['scripts/railway-release-control.mjs', 'require-names'], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
+    assert.notEqual(r.status, 0); assert.match(r.stderr, /FAILED (REQUIRED_NAMES_(NOT_CONFIGURED|EMPTY)|TARGET_)/);
+  }
+});
+
+test('the containment workflow and the operator documentation disclose that a run always redeploys, including with no candidate SHA', async () => {
+  const y = readFileSync(new URL('../../.github/workflows/railway-production-access-containment.yml', import.meta.url), 'utf8');
+  const doc = readFileSync(new URL('../../docs/consolidation/RELEASE_CONTROL_RAILWAY.md', import.meta.url), 'utf8');
+  const input = /candidate_sha:\n\s+description: (.+)\n/.exec(y)?.[1] || '';
+  assert.match(input, /left empty/i); assert.match(input, /REDEPLOYS/); assert.match(input, /running now/); assert.doesNotMatch(input, /only write/i, 'the old wording said an empty input only writes the variable');
+  assert.match(y, /still causes a production deployment/); assert.doesNotMatch(y + doc, /leave empty to only write OFF/i);
+  assert.match(doc, /always redeploys/); assert.match(doc, /candidate_sha[^.]*left empty[^.]*commit that is running/);
+  // the documentation is true of the code: with no SHA, contain() selects the running commit and redeploys exactly it, then reads back and probes
+  const f = fake(); const r = await contain({ gql: f.gql, target: T(), sha: undefined, log: () => {}, sleep: noSleep, fetchImpl: closedBoundary(OLD), attempts: 3, probeAttempts: 2 }).catch((e) => e);
+  assert.ok(f.calls.some((c) => /serviceInstanceDeployV2/.test(c)), 'no SHA still redeploys'); assert.ok(f.calls.some((c) => /variableUpsert/.test(c)));
+  assert.equal(f.ledger[0].meta.commitHash, OLD, 'the redeployed commit is the one that was running');
+  assert.ok(r.effective === true || r.code, 'and the outcome is reported either way');
 });

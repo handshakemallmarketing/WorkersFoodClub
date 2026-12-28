@@ -7,7 +7,7 @@
   let status = null;
   // The club (account pages) session is a second representation of the same member session. This module owns both:
   //   club: none | pending | ok | review | restricted | denied | unavailable | unmounted
-  let club = 'none', clubHint = false, notice = null, generation = 0, inflight = null, retries = 0, retryTimer = null;
+  let club = 'none', clubHint = false, notice = null, generation = 0, inflight = null, retries = 0, retryTimer = null, bridgeCtl = null, queue = Promise.resolve(), lastReconcile = 0;
   const el = id => document.getElementById(id);
   function pathOf(input) { try { const u = typeof input === 'string' ? new URL(input, location.origin) : input instanceof Request ? new URL(input.url) : null; return u?.origin === location.origin ? u.pathname : ''; } catch { return ''; } }
   window.fetch = (input, init = {}) => {
@@ -25,9 +25,17 @@
     if (SESSION_CODES.has(body?.error)) return true;
     try { const r = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${sent}` }, cache: 'no-store' }); const b = r.status === 401 ? await r.json().catch(() => null) : null; return r.status === 401 && SESSION_CODES.has(b?.error); } catch { return false; }
   }
+  // The browser applies Set-Cookie when a response's headers arrive, whether or not this script still wants the result, and aborting a request does not prove the server or the
+  // cookie jar stopped. So no response can be trusted to be harmless, and the cookie jar is treated as shared state that only ONE request at a time may change:
+  // every request that can set or clear the club cookie (open, end, drop) runs through this queue, a request that is superseded is aborted, and whatever cleanup it needs is
+  // queued BEHIND it. Cleanup names the member session it is for (Bearer), so it can never end another account's session even if the cookie jar holds one.
+  function exclusive(task) { const run = queue.then(task, task); queue = run.then(() => {}, () => {}); return run; }
+  function abortBridge() { try { bridgeCtl?.abort(); } catch { /* already settled */ } bridgeCtl = null; }
+  // Ends the club sessions opened by one specific member session, and that member session. The server clears the cookie only when the cookie was that session's.
+  function endClubFor(bearer) { return exclusive(async () => { try { await upstream('/api/club-session-end', { method: 'POST', headers: { Authorization: `Bearer ${bearer}` }, credentials: 'same-origin', cache: 'no-store' }); } catch { /* best effort: the member session also ends on its own, and a club session of a revoked member session is refused on its next use */ } }); }
   // The server no longer accepts this member session (expired, revoked, signed out elsewhere): the page must not keep showing a signed-in state.
-  function sessionEnded() { generation += 1; inflight = null; token = null; memberAccess = false; status = null; club = 'none'; notice = 'Your session has ended. Sign in again to continue.'; dropClubCookie(); emit(); render(); }
-  async function dropClubCookie() { try { await upstream('/api/club-session-end', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }); } catch { /* nothing to clear or not reachable */ } }
+  function sessionEnded() { const ended = token; generation += 1; abortBridge(); inflight = null; token = null; memberAccess = false; status = null; club = 'none'; notice = 'Your session has ended. Sign in again to continue.'; if (ended) endClubFor(ended); else dropClubCookie(); emit(); render(); }
+  function dropClubCookie() { return exclusive(async () => { try { await upstream('/api/club-session-end', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }); } catch { /* nothing to clear or not reachable */ } }); }
   function emit() {
     const authenticated = Boolean(token);
     document.body.dataset.authState = authenticated ? 'verified' : 'anonymous';
@@ -40,11 +48,12 @@
   function close() { const modal = el('auth-modal'); if (modal) modal.hidden = true; document.querySelectorAll('.app-shell').forEach(node => { node.inert = false; }); }
   function open() { const modal = el('auth-modal'); if (!modal) return; modal.hidden = false; document.querySelectorAll('.app-shell').forEach(node => { node.inert = true; }); render(); }
   async function signOut() {
-    const ended = token; generation += 1; inflight = null; clearTimeout(retryTimer); retries = 0;
+    const ended = token; generation += 1; abortBridge(); inflight = null; clearTimeout(retryTimer); retries = 0;
     token = null; memberAccess = false; status = null; club = 'none'; clubHint = false; notice = null; emit(); render();
     // one sign-out, both representations: the club cookie and the canonical member session. Each call is idempotent and tolerates the other already being gone.
     const headers = ended ? { Authorization: `Bearer ${ended}` } : {}; let failed = false;
-    try { const r = await upstream('/api/club-session-end', { method: 'POST', headers, credentials: 'same-origin', cache: 'no-store' }); if (!r.ok && r.status !== 404) failed = true; } catch { failed = true; }
+    // queued behind any open request, so a Set-Cookie that request already caused is cleared by this one rather than left behind
+    await exclusive(async () => { try { const r = await upstream('/api/club-session-end', { method: 'POST', headers, credentials: 'same-origin', cache: 'no-store' }); if (!r.ok && r.status !== 404) failed = true; } catch { failed = true; } });
     if (ended) { try { const r = await upstream('/api/member-session-end', { method: 'POST', headers, cache: 'no-store' }); if (!r.ok && r.status !== 401) failed = true; } catch { failed = true; } }
     if (failed) { notice = 'You are signed out on this device, but the server could not confirm it. Your session ends on its own at its expiry time.'; render(); }
   }
@@ -54,23 +63,60 @@
     if (status === 403) return error === 'MEMBERSHIP_NOT_ACTIVE' ? 'restricted' : error === 'CLUB_ACCOUNT_DISABLED' ? 'denied' : 'unavailable';
     if (status === 404 || status === 405) return 'unmounted'; return 'unavailable';
   }
+  // Opens the club session and proves it. Runs inside the queue. Success is reported only when the server says the cookie this browser now holds belongs to THIS member session
+  // (/api/club-session-check); a cookie that does not (another response won the race, another tab) is repaired once by opening again, then reported as unavailable.
+  async function openClub(sent, signal) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (signal.aborted) return 'unavailable';
+      const r = await upstream('/api/club-session', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal });
+      const b = await r.json().catch(() => null); const outcome = classify(r.status, b?.error); if (outcome !== 'ok') return outcome;
+      if (signal.aborted) return 'unavailable';
+      const c = await upstream('/api/club-session-check', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal });
+      const verdict = c.ok ? await c.json().catch(() => null) : null;
+      if (c.status === 401) return 'expired';
+      if (verdict?.ok === true && verdict.bound === true) return 'ok';
+    }
+    return 'unavailable';
+  }
   // The single, awaited, idempotent owner of POST /api/club-session. check() calls it once member access is confirmed; concurrent callers share one request.
   function bridge() {
     if (!token || !memberAccess) return Promise.resolve(club);
     if (club === 'ok') return Promise.resolve(club);
     if (inflight) return inflight;
-    const gen = generation, sent = token; club = 'pending'; emit();
-    inflight = (async () => {
+    const gen = generation, sent = token, ctl = new AbortController(); bridgeCtl = ctl; club = 'pending'; lastReconcile = Date.now(); emit();
+    const run = exclusive(async () => {
       let outcome = 'unavailable';
-      try { const r = await upstream('/api/club-session', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' }); const b = await r.json().catch(() => null); outcome = classify(r.status, b?.error); } catch { outcome = 'unavailable'; }
-      if (gen !== generation) { if (outcome === 'ok') dropClubCookie(); return club; }   // signed out or switched account meanwhile: this result belongs to nobody
+      try { outcome = await openClub(sent, ctl.signal); } catch { outcome = 'unavailable'; }
+      // Signed out or switched account meanwhile: this result belongs to nobody, and whoever superseded it queued the cleanup for it.
+      if (gen !== generation) return club;
       if (outcome === 'expired') { sessionEnded(); return club; }
       club = outcome; if (outcome !== 'ok') dropClubCookie();   // never leave a previous account's club cookie beside a failed bridge
       if (outcome === 'unavailable' && retries < 1) { retries += 1; retryTimer = setTimeout(() => { if (club === 'unavailable') retryClub(); }, 1500); }
       emit(); render(); return club;
-    })().finally(() => { inflight = null; });
-    return inflight;
+    });
+    inflight = run; run.finally(() => { if (inflight === run) inflight = null; });
+    return run;
   }
+  // A browser profile has one club cookie, and a response from any earlier request (or another tab) can replace it. When this window comes back into view, ask the server whose
+  // cookie it holds; if it is not this member session's, open the club session again (and prove it) instead of showing account pages that belong to someone else or nobody.
+  function reconcile() {
+    if (!token || !memberAccess || club !== 'ok' || document.visibilityState === 'hidden' || Date.now() - lastReconcile < 2000) return Promise.resolve(club);
+    lastReconcile = Date.now(); const gen = generation, sent = token, ctl = new AbortController(); bridgeCtl = ctl;
+    return exclusive(async () => {
+      if (gen !== generation || ctl.signal.aborted) return club;
+      let outcome = 'ok';
+      try {
+        const c = await upstream('/api/club-session-check', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: ctl.signal });
+        const v = c.ok ? await c.json().catch(() => null) : null;
+        if (c.status === 401) outcome = 'expired'; else if (c.ok && !(v?.ok === true && v.bound === true)) outcome = await openClub(sent, ctl.signal);
+      } catch { outcome = 'ok'; /* unreachable is not evidence of a mismatch: keep what was verified */ }
+      if (gen !== generation) return club;
+      if (outcome === 'expired') { sessionEnded(); return club; }
+      if (outcome !== 'ok') { club = outcome; emit(); render(); }
+      return club;
+    });
+  }
+  window.addEventListener('focus', reconcile); document.addEventListener('visibilitychange', reconcile);
   function retryClub() { if (!token || !memberAccess || inflight || club === 'ok' || club === 'pending') return Promise.resolve(club); club = 'none'; return bridge(); }
   async function check() {
     const response = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, cache: 'no-store' });
@@ -83,7 +129,7 @@
   }
   async function verify(challengeId, code) {
     const response = await upstream('/api/member-auth-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId, code }) });
-    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); generation += 1; inflight = null; club = 'none'; clubHint = false; retries = 0; notice = null; token = body.sessionToken; await check();
+    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); const previous = token; generation += 1; abortBridge(); inflight = null; clearTimeout(retryTimer); club = 'none'; clubHint = false; retries = 0; if (previous && previous !== body.sessionToken) endClubFor(previous); notice = null; token = body.sessionToken; await check();
   }
   function renderCode(challenge, body) {
     body.innerHTML = ''; const message = document.createElement('p'); message.textContent = 'Enter the 6-digit code sent to your registered phone.';

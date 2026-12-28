@@ -58,6 +58,11 @@ export async function clubSession(pool, req, res, { origin }) {
   try {
     await c.query('BEGIN');
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [member.membershipId]);
+    // Re-read the member session inside this transaction and hold it: a revocation (UPDATE) of the same row waits for this commit and its follow-up DELETE then removes
+    // what we insert; a revocation that already committed is seen here. Either way a revoked member session never ends up with a live club session.
+    const live = (await c.query(
+      `SELECT 1 FROM public.member_session WHERE session_id = $1 AND state = 'ACTIVE' AND revoked_at IS NULL AND expires_at > now() FOR SHARE`, [member.sessionId])).rowCount;
+    if (!live) { await c.query('ROLLBACK'); return send(401, { error: 'MEMBER_SESSION_EXPIRED' }); }
     const acct = await accountFor(c, member.membershipId);
     if (acct.error) { await c.query('ROLLBACK'); return send(acct.status, { error: acct.error }); }
     if (acct.disabled) { await c.query('ROLLBACK'); return send(403, { error: 'CLUB_ACCOUNT_DISABLED' }); }
@@ -112,19 +117,22 @@ const cookieToken = (req) => { const m = /(?:^|;\s*)session=([A-Za-z0-9_-]+)/.ex
  * Idempotent and answers the same whatever existed, so it reveals nothing. Employee sessions are a different cookie and table and are never touched.
  */
 export async function endMemberSessions(pool, req) {
-  const ids = new Set(); let hash = null;
-  const cookie = cookieToken(req);
-  if (cookie) {
-    hash = SHA_B64(cookie);
-    const row = (await pool.query('SELECT member_session_id FROM club.sessions WHERE token_hash = $1', [hash])).rows[0];
-    if (row?.member_session_id) ids.add(row.member_session_id);
-  }
+  const cookie = cookieToken(req); const hash = cookie ? SHA_B64(cookie) : null;
+  const row = hash ? (await pool.query('SELECT member_session_id FROM club.sessions WHERE token_hash = $1', [hash])).rows[0] : null;
   const m = /^Bearer (wfc_.+)$/.exec(String(req.headers.authorization || ''));
-  if (m) ids.add(`member-session:${SHA_HEX(m[1].trim())}`);
+  const ids = new Set(); let removeCookieRow = false;
+  if (m) {
+    // A bearer names the member session being ended, and that is all it may end. The browser sends whatever cookie it holds at that moment, which after an
+    // account switch can belong to a different member session: that one is left alone (its member session, its club session and its cookie).
+    const sid = `member-session:${SHA_HEX(m[1].trim())}`; ids.add(sid);
+    removeCookieRow = !!row && (row.member_session_id === sid || row.member_session_id == null);
+  } else if (row) { if (row.member_session_id) ids.add(row.member_session_id); removeCookieRow = true; }
   const list = [...ids];
   if (list.length) await pool.query(`UPDATE public.member_session SET state = 'REVOKED', revoked_at = now() WHERE session_id = ANY($1) AND state = 'ACTIVE'`, [list]);
-  if (hash) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [hash]);
+  if (removeCookieRow) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [hash]);
   if (list.length) await pool.query('DELETE FROM club.sessions WHERE member_session_id = ANY($1)', [list]);
+  // the browser's cookie is cleared when there was none, when it names no live club session, or when that session was just ended; never when it belongs to someone else
+  return { clearCookie: !cookie || !row || removeCookieRow };
 }
 
 /** Handles POST /api/club-session-end. */
@@ -132,6 +140,23 @@ export async function clubSessionEnd(pool, req, res, { origin }) {
   const send = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
   if (req.method !== 'POST') return send(405, { error: 'METHOD_NOT_ALLOWED' }, { allow: 'POST' });
   if (req.headers.origin !== origin) return send(403, { error: 'Forbidden' });
-  try { await endMemberSessions(pool, req); } catch (e) { console.error('club session end failed', { code: e?.code, message: e?.message }); return send(503, { error: 'CLUB_SESSION_END_FAILED' }); }
-  return send(200, { ok: true }, { 'set-cookie': CLEAR_COOKIE });
+  let ended; try { ended = await endMemberSessions(pool, req); } catch (e) { console.error('club session end failed', { code: e?.code, message: e?.message }); return send(503, { error: 'CLUB_SESSION_END_FAILED' }); }
+  return send(200, { ok: true }, ended.clearCookie ? { 'set-cookie': CLEAR_COOKIE } : {});
+}
+
+/**
+ * Handles POST /api/club-session-check: does the club cookie this browser holds belong to the member session in the bearer? Answers only {ok, bound}: it sets no cookie and
+ * returns no id. The client asks it after opening a club session and before it reports account pages as available, so the displayed state follows the server's view of the
+ * cookie-backed identity, not the order in which responses happened to arrive.
+ */
+export async function clubSessionCheck(pool, req, res, { origin }) {
+  const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...(status === 405 ? { allow: 'POST' } : {}) }); res.end(JSON.stringify(body)); };
+  if (req.method !== 'POST') return send(405, { error: 'METHOD_NOT_ALLOWED' });
+  if (req.headers.origin !== origin) return send(403, { error: 'Forbidden' });
+  const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
+  let member; try { member = await canonicalMember(pool, m && m[1].trim()); } catch (e) { console.error('club session check failed', { code: e?.code }); return send(503, { error: 'CLUB_SESSION_FAILED' }); }
+  if (!member.ok) return send(member.status, { error: member.error });
+  const cookie = cookieToken(req);
+  let row; try { row = cookie ? (await pool.query('SELECT member_session_id FROM club.sessions WHERE token_hash = $1 AND expires_at > $2', [SHA_B64(cookie), Date.now()])).rows[0] : null; } catch (e) { console.error('club session check failed', { code: e?.code }); return send(503, { error: 'CLUB_SESSION_FAILED' }); }
+  return send(200, { ok: true, bound: !!row && row.member_session_id === member.sessionId });
 }

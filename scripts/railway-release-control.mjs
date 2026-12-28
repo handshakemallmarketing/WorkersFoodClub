@@ -149,13 +149,29 @@ export async function contain({ gql, target, sha, fetchImpl, sleep, log = () => 
   }
 }
 
-/** Configuration preflight: required variable NAMES exist on the verified target. Values are never read into output. */
-export async function requireNames(gql, target, names) {
+// The identity variables production sign-in cannot work without (the OIDC verifier reads exactly these). They are part of the code, so a caller (a workflow variable, a command
+// line) can add requirements but can never omit these, and an empty or missing list cannot turn the preflight into a vacuous success.
+export const BASELINE_IDENTITY_NAMES = Object.freeze(['OIDC_AUDIENCE', 'OIDC_ISSUER', 'OIDC_JWKS_URI']);
+const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{0,127}$/;   // the convention of every variable this repository reads
+/** Parses the configured list (a comma/newline separated string or an array) into the sorted, de-duplicated set to require: the baseline plus the configured names. Fails closed. */
+export function parseRequiredNames(raw) {
+  if (raw === undefined || raw === null) throw fail('REQUIRED_NAMES_NOT_CONFIGURED');
+  const entries = (Array.isArray(raw) ? raw : String(raw).split(/[,\n]/)).map((x) => (typeof x === 'string' ? x.trim() : x));
+  if (entries.every((x) => x === '')) throw fail('REQUIRED_NAMES_EMPTY');
+  // an offending entry is never echoed: a value pasted into the wrong field must not reach a log
+  const bad = entries.filter((x) => typeof x !== 'string' || !VARIABLE_NAME.test(x)).length;
+  if (bad) throw fail('REQUIRED_NAMES_MALFORMED', `${bad} of ${entries.length} entries are not variable names (upper-case letters, digits, underscore; no empty entries)`);
+  return [...new Set([...BASELINE_IDENTITY_NAMES, ...entries])].sort();
+}
+
+/** Configuration preflight (read-only): the baseline plus the configured variable NAMES exist, non-empty, on the verified target. Only names are reported; values are never output. */
+export async function requireNames(gql, target, configured) {
+  const names = parseRequiredNames(configured);   // before any API call: a bad configuration is refused without touching Railway
   await verifyBinding(gql, target);
   const data = await gql('query($p:String!,$e:String!,$s:String){ variables(projectId:$p, environmentId:$e, serviceId:$s) }', { p: target.projectId, e: target.environmentId, s: target.serviceId });
   const have = data?.variables || {}; const missing = names.filter((n) => !have[n]);
   if (missing.length) throw fail('REQUIRED_NAMES_MISSING', missing.join(','));
-  return { present: names.length };
+  return { present: names.length, names };
 }
 
 /** No write. Proves the binding and reports what a real run would touch. */
@@ -172,7 +188,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (sha && !HEX40.test(sha)) throw fail('CANDIDATE_SHA_NOT_EXACT');
     const target = pinTarget(process.env, { name: arg('target') || 'production' }); const gql = client({ token: process.env.RAILWAY_TOKEN }); const log = (m) => console.log(m);
     if (cmd === 'contain') { const r = await contain({ gql, target, sha, log }); console.log(JSON.stringify(r, null, 1)); }
-    else if (cmd === 'require-names') console.log(JSON.stringify(await requireNames(gql, target, (arg('names') || process.env.REQUIRED_NAMES || '').split(',').filter(Boolean))));
+    else if (cmd === 'require-names') console.log(JSON.stringify(await requireNames(gql, target, arg('names') ?? process.env.REQUIRED_NAMES)));
     else if (cmd === 'dry-run') console.log(JSON.stringify(await dryRun({ gql, target, sha }), null, 2));
     else throw fail('UNKNOWN_COMMAND', cmd);
   } catch (e) {

@@ -20,11 +20,25 @@ const PRIVACY_OLD = "<h3>Services we use</h3><p>The site runs on Cloudflare, whi
 const PRIVACY_EXPR = [
   '(function () {',
   '  var e = process.env, cut = e.PRIVACY_STATE === "cutover", rw = !!e.RAILWAY_ENVIRONMENT_ID, ts = !!e.TURNSTILE_SITEKEY || cut;',
-  '  var t = rw ? "The site and its database run on Railway, which hosts the code and stores our data and item photos." : "The site and its database run on the server that operates this deployment.";',
+  '  var host = ""; try { host = new URL(e.S3_ENDPOINT || "").hostname; } catch (x) {}',
+  '  var photos = !!e.S3_BUCKET, r2 = /(^|\\.)r2\\.cloudflarestorage\\.com$/.test(host), rwb = /(^|\\.)railway\\.app$/.test(host);',
+  '  var t = rw ? "The site and its database run on Railway, which hosts the code and stores our data." : "The site and its database run on the server that operates this deployment.";',
+  // photos: said from the deployment's own storage configuration, never assumed from the host
+  '  t += photos ? " Item photos are stored in " + (r2 ? "Cloudflare R2 object storage" : rwb ? "a Railway storage bucket" : "an S3-compatible object storage bucket") + "." : " This deployment stores no item photos (no image storage is configured).";',
   '  if (cut) t += " Cloudflare provides our domain name service and traffic protection and sends our emails.";',
   '  if (ts) t += " Cloudflare Turnstile runs the spam check on the sign-up and forgot-password forms; it checks the browser and may process your network address.";',
-  '  if (rw || ts) t += " " + (rw && ts ? "Railway and Cloudflare" : rw ? "Railway" : "Cloudflare") + " may process data outside Ghana.";',
+  '  var who = []; if (rw) who.push("Railway"); if (ts || r2) who.push("Cloudflare");',
+  '  if (who.length) t += " " + who.join(" and ") + " may process data outside Ghana.";',
   '  return t;',
+  '})()',
+].join(" ");
+// The cookie list is the deployment's actual cookies: the club session, the visitor vote cookie, the separate staff cookie, and the shared-password cookie of a test copy.
+const COOKIES_EXPR = [
+  '(function () {',
+  '  var t = "We use these cookies: <code>session</code> keeps you logged in (it is set when you sign in as a member), and <code>vid</code> remembers a visitor\\u2019s votes for one year.";',
+  '  t += " Staff who enter the administration area also receive <code>emp_session</code>, a separate cookie that members and visitors never receive.";',
+  '  if (process.env.SITE_PASSWORD) t += " This test copy also sets <code>wfc_site_gate</code>, which remembers the shared password for the test site.";',
+  '  return t + " We do not use advertising or analytics cookies.";',
   '})()',
 ].join(" ");
 const PRIVACY_NEW = `<h3>Services we use</h3><p>' + ${PRIVACY_EXPR} + '</p>`;
@@ -35,6 +49,12 @@ export const EDITS = [
   ["await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {method:'POST', body:fd})", "await fetch(TS_VERIFY_URL, {method:'POST', body:fd})"],
   ["String((request.cf && request.cf.country) || '')", "String((request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '')"],
   [PRIVACY_OLD, PRIVACY_NEW],
+  // Reconciled with the implementation (review of PR 186): the audit actor, the cookie list, the sign-in and audit retention as the code actually performs it, and the date.
+  ["Administrator actions, such as changing prices or roles, are recorded in an audit log with the administrator\\u2019s email address, and those entries are deleted after one year.",
+   "Administrator actions, such as changing prices or roles, are recorded in an audit log with the administrator\\u2019s employee identifier, not their email address. Entries older than one year are deleted when the next administrator action is recorded."],
+  ["<h3>Cookies</h3><p>We use only two cookies: <code>session</code> keeps you logged in, and <code>vid</code> remembers a visitor\\u2019s votes. We do not use advertising or analytics cookies.</p>", `<h3>Cookies</h3><p>' + ${COOKIES_EXPR} + '</p>`],
+  ["Sign-in records are deleted after 90 days, or with your account.", "Sign-in records older than 90 days are deleted the next time anyone signs in successfully, or with your account."],
+  ["Last updated 26 December 2026", "Last updated 28 December 2026"],
   // Club administration is employee authority passed in by the host per request (worker-app/employee-access.mjs); members are never administrators.
   ["u.email_verified,u.is_admin,u.pending_email", "u.email_verified,0 AS is_admin,u.pending_email"],
   ["email_verified,is_admin,disabled,created_at FROM users ORDER BY is_admin DESC", "email_verified,0 AS is_admin,disabled,created_at FROM users ORDER BY is_admin DESC"],

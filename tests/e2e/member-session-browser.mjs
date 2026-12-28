@@ -37,6 +37,7 @@ const open = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.request.post(h.base + '/_site-gate', { form: { password: GATE }, maxRedirects: 0 }).catch(() => {});
   const page = await ctx.newPage(); const calls = []; const statuses = [];
+  if (process.env.DEBUG_AUTH) page.on('response', async (r) => { const u = new URL(r.url()); if (/member-auth|club-session/.test(u.pathname)) console.log('  [net]', r.request().method(), u.pathname, r.status(), (await r.text().catch(() => '')).slice(0, 120)); });
   page.on('response', (r) => { const u = new URL(r.url()); if (/^\/api\/(member-orders|member-notifications|membership-status)$/.test(u.pathname)) statuses.push([u.pathname, r.status()]); });
   page.on('request', (r) => { const u = new URL(r.url()); if (r.method() === 'POST' && /^\/api\/(club-session|club-session-end|member-session-end)$/.test(u.pathname)) calls.push(u.pathname); });
   return { ctx, page, calls, statuses };
@@ -183,6 +184,89 @@ try {
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.employee_access`)).rows[0].n, 1, 'member sign-out leaves the employee access alone');
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM employee_session WHERE session_id=$1`, [emp.sid])).rows[0].n, 1);
   ok('member sign-out does not touch employee authority'); await ctx.close();
+  }
+
+  // ---- 11. the account-switch cookie race (review of PR 186). The browser applies Set-Cookie when a response arrives, whether or not the page still wants it, so a stale response
+  // for account A can change the cookie jar after account B is established. Response ordering is controlled here: the held response is the real server response (cookie included).
+  // Every step asserts the cookie-backed identity (what /api/me and /account say for the cookie the browser actually holds) and the displayed state, never one alone.
+  {
+    const meOf = (pg) => pg.evaluate(async () => { const j = await (await fetch('/api/me', { cache: 'no-store' })).json(); return j.user ? JSON.stringify(j.user) : null; });
+    const gate = () => { let release; const wait = new Promise((r) => { release = r; }); return { wait, release }; };
+    // each POST /api/club-session takes the next scripted behaviour: 'pass', or { hold, outcome: 'real' | 503 } (the response is made, then held until the gate opens)
+    const script = async (pg, steps) => { const held = []; await pg.route('**/api/club-session', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue(); const step = steps.shift() || 'pass'; if (step === 'pass') return route.continue();
+      // a scripted failure never reaches the server; a held success is the real server response, whose cookie the browser jar already holds (route.fetch shares the context's cookies)
+      const real = step.outcome === 503 ? { headers: () => ({}) } : await route.fetch().catch(() => null); if (!real) return; held.push({ setCookie: real.headers()['set-cookie'] || '' }); await step.hold.wait;
+      if (step.outcome === 503) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"CLUB_SESSION_FAILED"}' }).catch(() => {});
+      return route.fulfill({ response: real }).catch(() => {}); }); return held; };
+    const waitHeld = async (held, n) => { for (let i = 0; i < 100 && held.length < n; i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(held.length >= n, 'the held bridge request reached the server'); };
+    const inPageSignIn = async (pg, n) => { await pg.locator('#auth-modal').waitFor({ state: 'visible' }); await pg.getByPlaceholder('Member Number').fill(numberOf(n)); await pg.getByRole('button', { name: 'Send phone verification code' }).click();
+      await pg.getByPlaceholder('6-digit code').fill(await previewCode(pg)); await pg.getByRole('button', { name: 'Verify and sign in' }).click(); };
+    const inPageSignOut = async (pg) => { await pg.locator('#auth-chip').click(); await pg.getByRole('button', { name: 'Sign out' }).click(); await pg.waitForFunction(() => document.body.dataset.clubSession === 'none'); };
+    const cookieOf = (setCookie) => { const m = /(?:^|\n|,\s*)session=([A-Za-z0-9_-]+)/.exec(setCookie); return m && m[1]; };
+    // a member has at most 5 sign-in challenges per 15 minutes, so the scenarios spread over members 1, 2, 5 and 6
+    const assertIdentity = async (pg, n, why, other = n === 1 ? 2 : 1) => {
+      const me = await meOf(pg); assert.ok(me, why + ': the cookie signs someone in'); assert.match(me, nameOf(n), why + ': the cookie-backed identity is member ' + n);
+      assert.doesNotMatch(me, nameOf(other), why + ': and not the other member');
+      assert.equal(await clubState(pg), 'ok', why + ': the displayed state'); assert.equal(await pg.locator('#authlink').innerText(), 'My account');
+      // protected account access, from a second tab of the same browser so the page under test keeps its in-memory state
+      const tab = await pg.context().newPage(); try { const r = await tab.goto(h.base + '/account'); assert.equal(r.status(), 200, why + ': /account opens'); const html = await tab.content(); assert.match(html, nameOf(n)); assert.doesNotMatch(html, nameOf(other)); } finally { await tab.close(); }
+    };
+    // earlier sections leave their own sessions behind, so ask about the NEWEST member session of a member (the one this scenario created)
+    const newest = async (n) => (await h.db.query(`SELECT session_id, state FROM member_session WHERE membership_id=$1 ORDER BY created_at DESC NULLS LAST LIMIT 1`, [mid(n)])).rows[0];
+    const clubRows = async (n) => { const r = await newest(n); return (await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id=$1`, [r.session_id])).rows[0].n; };
+    const reload = async (pg, n, why) => { await pg.reload(); await pg.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(pg), nameOf(n), why + ': after reload'); };
+
+    // 11a. the reviewer's ordering: A is bridging, the person signs out of A and in as B on the same page, B is established, THEN A's response arrives and applies its Set-Cookie
+    ({ ctx, page } = await open()); const gA = gate(); const heldA = await script(page, [{ hold: gA }, 'pass']);
+    await signIn(page, 1); await waitHeld(heldA, 1); assert.equal(await clubState(page), 'pending', 'A is still bridging');
+    await inPageSignOut(page); await inPageSignIn(page, 2); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    await assertIdentity(page, 2, '11a before the stale response');
+    gA.release(); await page.waitForTimeout(800);   // the stale response for A is delivered (or, aborted, dropped) now
+    await assertIdentity(page, 2, '11a after the stale response');
+    // abort is not proof that the cookie jar was spared: put A's cookie in the jar the way a late Set-Cookie would, then bring the window back into view
+    const aCookie = cookieOf(heldA[0].setCookie); assert.ok(aCookie, 'the held response carried A\'s cookie');
+    await ctx.addCookies([{ name: 'session', value: aCookie, url: h.base, httpOnly: true, secure: h.base.startsWith('https') }]);
+    assert.equal(await meOf(page), null, 'A\'s ended club session signs nobody in: a late cookie for it is inert');
+    await page.waitForTimeout(2100);   // the page re-checks at most every 2 seconds
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    for (let i = 0; i < 50 && !(await meOf(page)); i++) await page.waitForTimeout(100);   // the reconciliation runs asynchronously: wait for the cookie to be B's again
+    await assertIdentity(page, 2, '11a after reconciliation');
+    await reload(page, 2, '11a'); await assertIdentity(page, 2, '11a after reload');
+    assert.equal((await newest(1)).state, 'REVOKED', 'A\'s member session ended with the sign-out'); assert.equal((await newest(2)).state, 'ACTIVE', 'B\'s member session is untouched');
+    ok('stale response for the account the person left cannot remove or replace the current account\'s session; a late cookie is inert and reconciled'); await ctx.close();
+
+    // 11b. a stale FAILURE for A arrives after B is established: B is untouched
+    ({ ctx, page } = await open()); const gF = gate(); const heldF = await script(page, [{ hold: gF, outcome: 503 }, 'pass']);
+    await signIn(page, 5); await waitHeld(heldF, 1); await inPageSignOut(page); await inPageSignIn(page, 6); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    gF.release(); await page.waitForTimeout(800); await assertIdentity(page, 6, '11b after the stale failure', 5); await reload(page, 6, '11b'); assert.equal((await newest(6)).state, 'ACTIVE');
+    ok('a stale bridge failure leaves the current account untouched'); await ctx.close();
+
+    // 11c. repeated switching A, B, A with the earlier responses released out of order: the last account wins everywhere
+    ({ ctx, page } = await open()); const g1 = gate(), g2 = gate(); const held = await script(page, [{ hold: g1 }, { hold: g2 }, 'pass']);
+    await signIn(page, 5); await waitHeld(held, 1); await inPageSignOut(page); await inPageSignIn(page, 6); await waitHeld(held, 2); await inPageSignOut(page); await inPageSignIn(page, 5);
+    await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, 5, '11c before the stale responses', 6);
+    g2.release(); await page.waitForTimeout(400); g1.release(); await page.waitForTimeout(800);
+    await assertIdentity(page, 5, '11c after the stale responses', 6); await reload(page, 5, '11c'); assert.equal((await newest(6)).state, 'REVOKED', 'the abandoned member session ended'); assert.equal((await newest(5)).state, 'ACTIVE', 'the current account\'s member session is live');
+    ok('repeated switching with out-of-order stale responses ends on the last account'); await ctx.close();
+
+    // 11d. sign out while bridging: nothing signed in afterwards, whatever the held response does
+    ({ ctx, page } = await open()); const gL = gate(); const heldL = await script(page, [{ hold: gL }]);
+    await signIn(page, 6); await waitHeld(heldL, 1); await inPageSignOut(page); gL.release(); await page.waitForTimeout(800);
+    assert.equal(await meOf(page), null, 'no cookie signs anyone in'); assert.equal(await clubState(page), 'none'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
+    assert.equal((await newest(6)).state, 'REVOKED', 'the member session is revoked'); assert.equal(await clubRows(6), 0, 'no club session remains');
+    assert.notEqual((await page.request.get(h.base + '/account', { maxRedirects: 0 })).status(), 200); await page.reload(); assert.equal(await meOf(page), null, 'still signed out after reload');
+    ok('sign-out during bridging leaves nothing signed in'); await ctx.close();
+
+    // 11e. a delayed failed bridge, then the automatic retry fails too, then the person's retry succeeds: nothing looks signed in until the server-backed identity is real
+    ({ ctx, page } = await open()); const gD = gate(), gOpen = gate(); gOpen.release(); const heldD = await script(page, [{ hold: gD, outcome: 503 }, { hold: gOpen, outcome: 503 }, 'pass']);
+    await signIn(page, 2); await waitHeld(heldD, 1); assert.equal(await clubState(page), 'pending'); assert.equal(await meOf(page), null, 'pending is not signed in'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
+    gD.release(); await page.waitForFunction(() => document.body.dataset.clubSession === 'unavailable', null, { timeout: 8000 });
+    assert.equal(await meOf(page), null, 'a failed bridge leaves no cookie behind'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
+    await page.waitForTimeout(2200);   // the one automatic retry also fails (held response 503)
+    assert.equal(await clubState(page), 'unavailable'); assert.equal((await newest(2)).state, 'ACTIVE', 'the member session itself is fine');
+    await page.locator('#club-bridge-retry').click(); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, 2, '11e after the retry', 1);
+    await reload(page, 2, '11e'); ok('a delayed failed bridge and its retry end on the server-backed identity'); await ctx.close();
   }
 } finally { await browser.close(); await h.close(); }
 console.log('member-session-browser: all checks passed');
