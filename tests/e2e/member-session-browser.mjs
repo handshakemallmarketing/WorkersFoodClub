@@ -20,6 +20,8 @@ if (HOSTED) {
 } else {
   // loaded only locally: the hosted runner image carries neither the harness nor the server code
   const { startHarness } = await import('../node/club-harness.mjs');
+  // the preview API secret is configured on purpose: its absence in this harness is what concealed the defect hosted request 5 found
+  process.env.PREVIEW_API_AUTH_SECRET = 'p'.repeat(48);
   process.env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE = 'true'; process.env.MEMBER_AUTH_PREVIEW_FIXED_OTP = '123456';
   h = await startHarness({ employeeMode: 'canonical', appEnv: 'preview', selfOrigin: true }); mid = (n) => 'm' + n; numberOf = (n) => '30000000000' + n;
   for (const n of [1, 2, 5, 6]) fixtureToken[n] = await h.membership(n);
@@ -34,9 +36,10 @@ const browser = await chromium.launch();
 const open = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.request.post(h.base + '/_site-gate', { form: { password: GATE }, maxRedirects: 0 }).catch(() => {});
-  const page = await ctx.newPage(); const calls = [];
+  const page = await ctx.newPage(); const calls = []; const statuses = [];
+  page.on('response', (r) => { const u = new URL(r.url()); if (/^\/api\/(member-orders|member-notifications|membership-status)$/.test(u.pathname)) statuses.push([u.pathname, r.status()]); });
   page.on('request', (r) => { const u = new URL(r.url()); if (r.method() === 'POST' && /^\/api\/(club-session|club-session-end|member-session-end)$/.test(u.pathname)) calls.push(u.pathname); });
-  return { ctx, page, calls };
+  return { ctx, page, calls, statuses };
 };
 const clubState = (page) => page.evaluate(() => document.body.dataset.clubSession);
 // the preview provider shows the code in the dialog (MEMBER_AUTH_PREVIEW_EXPOSE_CODE); it is a test provider, not a real identity provider
@@ -51,11 +54,29 @@ async function signIn(page, n) {
 const signedInAs = async (page) => { const r = await page.request.get(h.base + '/account', { maxRedirects: 0 }); return r.status() === 200 ? r.text() : ''; };
 try {
   // ---- 1. the full journey, by the page's own JavaScript
-  let { ctx, page, calls } = await open();
+  let { ctx, page, calls, statuses } = await open();
   await signIn(page, 1);
   await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.equal(await clubState(page), 'ok');
   assert.equal(calls.filter((c) => c === '/api/club-session').length, 1, 'one bridge request for one sign-in');
   ok('member sign-in through /signin: the page opened the club session itself');
+  // the defect of hosted request 5: the page's own calls to the member endpoints must be accepted, and nothing may sign the member out behind the page's back
+  await page.waitForFunction(() => document.body.dataset.authState === 'verified'); await page.waitForTimeout(1500);
+  const seen = (path) => statuses.filter(([p]) => p === path).map(([, st]) => st);
+  assert.ok(seen('/api/member-orders').length > 0 && seen('/api/member-notifications').length > 0, 'the page called orders and notifications');
+  assert.deepEqual([...new Set([...seen('/api/member-orders'), ...seen('/api/member-notifications')])], [200], 'orders and notifications answer 200 for the member session');
+  assert.equal(calls.filter((c) => c === '/api/club-session-end' || c === '/api/member-session-end').length, 0, 'nothing ended the session');
+  assert.equal(await clubState(page), 'ok'); assert.equal(await page.evaluate(() => document.body.dataset.authState), 'verified');
+  ok('orders and notifications are accepted for the signed-in member and the session stays open');
+  // an endpoint refusing this credential (401 that is not about the session) neither ends the session nor lets the request through
+  await page.route('**/api/member-orders', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"TOKEN_INVALID"}' }));
+  const refused = await page.evaluate(async () => (await fetch('/api/member-orders')).status); assert.equal(refused, 401, 'the refused request still fails closed');
+  await page.waitForTimeout(800); assert.equal(await page.evaluate(() => document.body.dataset.authState), 'verified', 'an endpoint-level 401 does not sign the member out'); assert.equal(await clubState(page), 'ok');
+  assert.ok(seen('/api/membership-status').length >= 1, 'the session was checked against the authoritative status before deciding');
+  await page.unroute('**/api/member-orders');
+  ok('an endpoint authorization failure is told apart from a confirmed session failure');
+  // member to employee: the member's browser gets no administration, whatever it sends
+  for (const p of ['/api/backoffice', '/api/catalog-admin']) assert.ok([401, 403, 404, 405].includes(await page.evaluate(async (u) => (await fetch(u)).status, p)), p + ' is closed to a member');
+  ok('a signed-in member has no employee authority');
   await page.goto(h.base + '/account'); await page.getByRole('heading', { name: /Welcome/ }).waitFor(); assert.match(await page.content(), nameOf(1));
   for (const p of ['/announcements', '/events']) { const r = await page.goto(h.base + p); assert.equal(r.status(), 200, p + ' opens for a signed-in member'); }
   ok('account, announcements and events open');
@@ -118,10 +139,10 @@ try {
 
   // ---- 5. revocation while signed in: the next protected call returns the page to a clean signed-out state
   await h.db.query(`UPDATE member_session SET state='REVOKED', revoked_at=now() WHERE membership_id='${mid(5)}' AND state='ACTIVE'`);
-  await page.evaluate(() => fetch('/api/membership-status'));
+  await page.evaluate(() => fetch('/api/member-orders'));
   await page.waitForFunction(() => document.body.dataset.authState === 'anonymous'); assert.equal(await clubState(page), 'none');
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null);
-  ok('a revoked member session signs the page out and drops the club cookie'); await ctx.close();
+  ok('a revoked member session (seen by a member endpoint) signs the page out and drops the club cookie'); await ctx.close();
 
   // ---- 6. expiry
   ({ ctx, page } = await open()); await signIn(page, 6); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
@@ -141,6 +162,7 @@ try {
   // ---- 8. restricted membership: no club request at all
   ({ ctx, page, calls } = await open()); let restrictedBridge = 0; page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/club-session') restrictedBridge++; });
   await signIn(page, 3); await page.locator('#auth-modal-body', { hasText: 'Annual membership invoice' }).waitFor(); assert.equal(restrictedBridge, 0); assert.equal(await clubState(page), 'none');
+  assert.equal(await page.evaluate(async () => (await fetch('/api/member-orders')).status), 403, 'a restricted membership is refused by the member endpoints'); assert.equal(await page.evaluate(() => document.body.dataset.authState), 'verified', 'a membership restriction is not a session ending');
   ok('a restricted membership gets no club session'); await ctx.close();
 
   // ---- 9. failed bridge: explained, retry works, nothing looks signed in meanwhile

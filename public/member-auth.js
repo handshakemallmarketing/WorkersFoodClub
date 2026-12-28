@@ -14,8 +14,17 @@
     const path = pathOf(input);
     if (!(token && ((memberAccess && protectedPaths.has(path)) || remediationPaths.has(path)))) return upstream(input, init);
     const sent = token, headers = new Headers(init.headers || {}); headers.set('Authorization', `Bearer ${sent}`);
-    return upstream(input, { ...init, headers }).then(response => { if (response.status === 401 && token === sent && path !== '/api/club-session') sessionEnded(); return response; });
+    return upstream(input, { ...init, headers }).then(async response => { if (response.status === 401 && token === sent && path !== '/api/club-session' && await sessionInvalid(response, sent)) sessionEnded(); return response; });
   };
+  // A 401 from an endpoint is not by itself the end of the member session: an endpoint can refuse this credential type, or a gateway can answer 401. The session ends only when the
+  // server says so about the session (MEMBER_SESSION_INVALID / MEMBER_SESSION_EXPIRED), or, for any other 401, when the authoritative session check (/api/membership-status) says so.
+  // Anything else leaves the session as it is; the refused request itself still fails closed for its caller.
+  const SESSION_CODES = new Set(['MEMBER_SESSION_INVALID', 'MEMBER_SESSION_EXPIRED']);
+  async function sessionInvalid(response, sent) {
+    const body = await response.clone().json().catch(() => null);
+    if (SESSION_CODES.has(body?.error)) return true;
+    try { const r = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${sent}` }, cache: 'no-store' }); const b = r.status === 401 ? await r.json().catch(() => null) : null; return r.status === 401 && SESSION_CODES.has(b?.error); } catch { return false; }
+  }
   // The server no longer accepts this member session (expired, revoked, signed out elsewhere): the page must not keep showing a signed-in state.
   function sessionEnded() { generation += 1; inflight = null; token = null; memberAccess = false; status = null; club = 'none'; notice = 'Your session has ended. Sign in again to continue.'; dropClubCookie(); emit(); render(); }
   async function dropClubCookie() { try { await upstream('/api/club-session-end', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }); } catch { /* nothing to clear or not reachable */ } }
@@ -41,7 +50,7 @@
   }
   const CLUB_NOTES = { review: 'A club account with your details needs a staff check before it can be linked. Your membership is not affected.', restricted: 'Your account pages open once your membership is active.', denied: 'Your club account is disabled. Contact support.', unavailable: 'We could not open your account pages. Your member session is fine; try again.', unmounted: 'Account pages are not available yet.' };
   function classify(status, error) {
-    if (status === 200) return 'ok'; if (status === 401) return 'expired'; if (status === 409) return 'review';
+    if (status === 200) return 'ok'; if (status === 401) return SESSION_CODES.has(error) ? 'expired' : 'unavailable'; if (status === 409) return 'review';
     if (status === 403) return error === 'MEMBERSHIP_NOT_ACTIVE' ? 'restricted' : error === 'CLUB_ACCOUNT_DISABLED' ? 'denied' : 'unavailable';
     if (status === 404 || status === 405) return 'unmounted'; return 'unavailable';
   }
