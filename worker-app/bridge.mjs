@@ -101,3 +101,37 @@ export async function enforceMembership(pool, req) {
   else if (legacyOnConfirmed) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [SHA_B64(m[1])]);
   else if (memberSessionDead) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [SHA_B64(m[1])]);
 }
+
+const CLEAR_COOKIE = 'session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0';
+const cookieToken = (req) => { const m = /(?:^|;\s*)session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie || ''); return m ? m[1] : null; };
+
+/**
+ * Ends the member session and the club session as one operation, from whichever side the person still holds:
+ *  - the club cookie (survives page loads): its club session is removed and the member session that opened it is revoked;
+ *  - the member bearer (page memory): that member session is revoked and every club session it opened is removed.
+ * Idempotent and answers the same whatever existed, so it reveals nothing. Employee sessions are a different cookie and table and are never touched.
+ */
+export async function endMemberSessions(pool, req) {
+  const ids = new Set(); let hash = null;
+  const cookie = cookieToken(req);
+  if (cookie) {
+    hash = SHA_B64(cookie);
+    const row = (await pool.query('SELECT member_session_id FROM club.sessions WHERE token_hash = $1', [hash])).rows[0];
+    if (row?.member_session_id) ids.add(row.member_session_id);
+  }
+  const m = /^Bearer (wfc_.+)$/.exec(String(req.headers.authorization || ''));
+  if (m) ids.add(`member-session:${SHA_HEX(m[1].trim())}`);
+  const list = [...ids];
+  if (list.length) await pool.query(`UPDATE public.member_session SET state = 'REVOKED', revoked_at = now() WHERE session_id = ANY($1) AND state = 'ACTIVE'`, [list]);
+  if (hash) await pool.query('DELETE FROM club.sessions WHERE token_hash = $1', [hash]);
+  if (list.length) await pool.query('DELETE FROM club.sessions WHERE member_session_id = ANY($1)', [list]);
+}
+
+/** Handles POST /api/club-session-end. */
+export async function clubSessionEnd(pool, req, res, { origin }) {
+  const send = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
+  if (req.method !== 'POST') return send(405, { error: 'METHOD_NOT_ALLOWED' }, { allow: 'POST' });
+  if (req.headers.origin !== origin) return send(403, { error: 'Forbidden' });
+  try { await endMemberSessions(pool, req); } catch (e) { console.error('club session end failed', { code: e?.code, message: e?.message }); return send(503, { error: 'CLUB_SESSION_END_FAILED' }); }
+  return send(200, { ok: true }, { 'set-cookie': CLEAR_COOKIE });
+}

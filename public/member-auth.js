@@ -5,29 +5,68 @@
   let token = null;
   let memberAccess = false;
   let status = null;
+  // The club (account pages) session is a second representation of the same member session. This module owns both:
+  //   club: none | pending | ok | review | restricted | denied | unavailable | unmounted
+  let club = 'none', clubHint = false, notice = null, generation = 0, inflight = null, retries = 0, retryTimer = null;
   const el = id => document.getElementById(id);
   function pathOf(input) { try { const u = typeof input === 'string' ? new URL(input, location.origin) : input instanceof Request ? new URL(input.url) : null; return u?.origin === location.origin ? u.pathname : ''; } catch { return ''; } }
   window.fetch = (input, init = {}) => {
     const path = pathOf(input);
     if (!(token && ((memberAccess && protectedPaths.has(path)) || remediationPaths.has(path)))) return upstream(input, init);
-    const headers = new Headers(init.headers || {}); headers.set('Authorization', `Bearer ${token}`); return upstream(input, { ...init, headers });
+    const sent = token, headers = new Headers(init.headers || {}); headers.set('Authorization', `Bearer ${sent}`);
+    return upstream(input, { ...init, headers }).then(response => { if (response.status === 401 && token === sent && path !== '/api/club-session') sessionEnded(); return response; });
   };
+  // The server no longer accepts this member session (expired, revoked, signed out elsewhere): the page must not keep showing a signed-in state.
+  function sessionEnded() { generation += 1; inflight = null; token = null; memberAccess = false; status = null; club = 'none'; notice = 'Your session has ended. Sign in again to continue.'; dropClubCookie(); emit(); render(); }
+  async function dropClubCookie() { try { await upstream('/api/club-session-end', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }); } catch { /* nothing to clear or not reachable */ } }
   function emit() {
     const authenticated = Boolean(token);
     document.body.dataset.authState = authenticated ? 'verified' : 'anonymous';
-    document.body.dataset.memberAccess = memberAccess ? 'enabled' : 'disabled';
-    window.dispatchEvent(new CustomEvent('foodclub:auth-state', { detail: { identityVerified: authenticated, memberAccessAvailable: memberAccess, operatorAccessAvailable: false, superUserAccessAvailable: false, accessState: status?.accessState || null, route: status?.route || null, invoice: status?.invoice || null, authenticationMethod: authenticated ? 'WFC_MEMBER_SESSION' : null } }));
+    document.body.dataset.memberAccess = memberAccess ? 'enabled' : 'disabled'; document.body.dataset.clubSession = club;
+    window.dispatchEvent(new CustomEvent('foodclub:auth-state', { detail: { identityVerified: authenticated, memberAccessAvailable: memberAccess, clubSession: club, clubSignedIn: club === 'ok' || (clubHint && !authenticated), operatorAccessAvailable: false, superUserAccessAvailable: false, accessState: status?.accessState || null, route: status?.route || null, invoice: status?.invoice || null, authenticationMethod: authenticated ? 'WFC_MEMBER_SESSION' : null } }));
     const label = el('auth-chip-label'), chip = el('auth-chip');
-    if (label) label.textContent = memberAccess ? 'Member' : authenticated ? 'Membership payment required' : 'Member sign in';
-    if (chip) chip.className = authenticated ? 'auth-chip signed-in' : 'auth-chip';
+    if (label) label.textContent = memberAccess ? 'Member' : authenticated ? 'Membership payment required' : clubHint ? 'Account signed in' : 'Member sign in';
+    if (chip) chip.className = authenticated || clubHint ? 'auth-chip signed-in' : 'auth-chip';
   }
   function close() { const modal = el('auth-modal'); if (modal) modal.hidden = true; document.querySelectorAll('.app-shell').forEach(node => { node.inert = false; }); }
   function open() { const modal = el('auth-modal'); if (!modal) return; modal.hidden = false; document.querySelectorAll('.app-shell').forEach(node => { node.inert = true; }); render(); }
-  function signOut() { token = null; memberAccess = false; status = null; emit(); render(); }
+  async function signOut() {
+    const ended = token; generation += 1; inflight = null; clearTimeout(retryTimer); retries = 0;
+    token = null; memberAccess = false; status = null; club = 'none'; clubHint = false; notice = null; emit(); render();
+    // one sign-out, both representations: the club cookie and the canonical member session. Each call is idempotent and tolerates the other already being gone.
+    const headers = ended ? { Authorization: `Bearer ${ended}` } : {}; let failed = false;
+    try { const r = await upstream('/api/club-session-end', { method: 'POST', headers, credentials: 'same-origin', cache: 'no-store' }); if (!r.ok && r.status !== 404) failed = true; } catch { failed = true; }
+    if (ended) { try { const r = await upstream('/api/member-session-end', { method: 'POST', headers, cache: 'no-store' }); if (!r.ok && r.status !== 401) failed = true; } catch { failed = true; } }
+    if (failed) { notice = 'You are signed out on this device, but the server could not confirm it. Your session ends on its own at its expiry time.'; render(); }
+  }
+  const CLUB_NOTES = { review: 'A club account with your details needs a staff check before it can be linked. Your membership is not affected.', restricted: 'Your account pages open once your membership is active.', denied: 'Your club account is disabled. Contact support.', unavailable: 'We could not open your account pages. Your member session is fine; try again.', unmounted: 'Account pages are not available yet.' };
+  function classify(status, error) {
+    if (status === 200) return 'ok'; if (status === 401) return 'expired'; if (status === 409) return 'review';
+    if (status === 403) return error === 'MEMBERSHIP_NOT_ACTIVE' ? 'restricted' : error === 'CLUB_ACCOUNT_DISABLED' ? 'denied' : 'unavailable';
+    if (status === 404 || status === 405) return 'unmounted'; return 'unavailable';
+  }
+  // The single, awaited, idempotent owner of POST /api/club-session. check() calls it once member access is confirmed; concurrent callers share one request.
+  function bridge() {
+    if (!token || !memberAccess) return Promise.resolve(club);
+    if (club === 'ok') return Promise.resolve(club);
+    if (inflight) return inflight;
+    const gen = generation, sent = token; club = 'pending'; emit();
+    inflight = (async () => {
+      let outcome = 'unavailable';
+      try { const r = await upstream('/api/club-session', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' }); const b = await r.json().catch(() => null); outcome = classify(r.status, b?.error); } catch { outcome = 'unavailable'; }
+      if (gen !== generation) { if (outcome === 'ok') dropClubCookie(); return club; }   // signed out or switched account meanwhile: this result belongs to nobody
+      if (outcome === 'expired') { sessionEnded(); return club; }
+      club = outcome; if (outcome !== 'ok') dropClubCookie();   // never leave a previous account's club cookie beside a failed bridge
+      if (outcome === 'unavailable' && retries < 1) { retries += 1; retryTimer = setTimeout(() => { if (club === 'unavailable') retryClub(); }, 1500); }
+      emit(); render(); return club;
+    })().finally(() => { inflight = null; });
+    return inflight;
+  }
+  function retryClub() { if (!token || !memberAccess || inflight || club === 'ok' || club === 'pending') return Promise.resolve(club); club = 'none'; return bridge(); }
   async function check() {
     const response = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, cache: 'no-store' });
     const body = await response.json().catch(() => null); if (!response.ok || body?.ok !== true) throw new Error(body?.error || 'MEMBERSHIP_STATUS_FAILED');
-    status = body; memberAccess = body.memberAccessAvailable === true; emit(); if (memberAccess) close(); else render();
+    status = body; memberAccess = body.memberAccessAvailable === true; emit(); if (memberAccess) { close(); await bridge(); } else render();
   }
   async function begin(memberId, body) {
     const response = await upstream('/api/member-auth-challenge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId, channel: 'PHONE' }) });
@@ -35,7 +74,7 @@
   }
   async function verify(challengeId, code) {
     const response = await upstream('/api/member-auth-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId, code }) });
-    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); token = body.sessionToken; try { upstream('/api/club-session', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {}); } catch { /* club pages not mounted */ } await check();
+    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); generation += 1; inflight = null; club = 'none'; clubHint = false; retries = 0; notice = null; token = body.sessionToken; await check();
   }
   function renderCode(challenge, body) {
     body.innerHTML = ''; const message = document.createElement('p'); message.textContent = 'Enter the 6-digit code sent to your registered phone.';
@@ -95,6 +134,8 @@
     const body = el('auth-modal-body'), title = el('auth-modal-title'), subtitle = el('auth-modal-subtitle'); if (!body || !title || !subtitle) return; body.innerHTML = '';
     if (token && !memberAccess) return renderRestricted(body, title, subtitle);
     title.textContent = 'Member sign in';
+    if (notice) { const n = document.createElement('p'); n.setAttribute('role', 'status'); n.textContent = notice; body.appendChild(n); }
+    if (!token && clubHint) { subtitle.textContent = 'Your account pages are signed in. To place orders, verify your Member Number and phone again.'; const out = document.createElement('button'); out.className = 'secondary'; out.textContent = 'Sign out'; out.onclick = signOut; const again = document.createElement('button'); again.className = 'primary'; again.textContent = 'Verify to place orders'; again.onclick = () => { clubHint = false; render(); }; body.append(again, out); return; }
     if (memberAccess) { subtitle.textContent = 'You are signed in with your WorkersFoodClub member session.'; const out = document.createElement('button'); out.className = 'secondary'; out.textContent = 'Sign out'; out.onclick = signOut; body.appendChild(out); return; }
     subtitle.textContent = 'Use your WorkersFoodClub Member Number and registered phone. Google is not required.';
     const member = document.createElement('input'); member.placeholder = 'Member Number'; member.autocomplete = 'username'; const requested = new URLSearchParams(location.search).get('memberId'); if (requested) member.value = requested;
@@ -102,7 +143,11 @@
     const forgot = document.createElement('button'); forgot.className = 'secondary'; forgot.textContent = 'Forgot your Member Number?'; forgot.onclick = () => recovery(body, subtitle); body.append(member, go, forgot);
     const join = document.createElement('a'); join.href = '/join'; join.textContent = 'Not a member? Join Food Club'; body.appendChild(join);
   }
-  function init() { el('auth-chip')?.addEventListener('click', open); el('auth-modal-close')?.addEventListener('click', close); el('auth-modal')?.addEventListener('click', event => { if (event.target === el('auth-modal')) close(); }); emit(); const query = new URLSearchParams(location.search); if (query.get('auth') === 'member') { open(); if (history.replaceState) { const clean = new URL(location.href); clean.searchParams.delete('auth'); history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } } }
-  window.FoodClubAuth = Object.freeze({ get hasToken() { return Boolean(token); }, get mode() { return 'WFC_MEMBER_SESSION'; }, get memberAccessAvailable() { return memberAccess; }, get operatorAccessAvailable() { return false; }, get superUserAccessAvailable() { return false; }, signOut });
+  async function restoreClubState() {
+    // A reload drops the in-memory member token but not the club cookie. Ask the server which is true, so /app, /account and the homepage agree.
+    try { const r = await upstream('/api/me', { credentials: 'same-origin', cache: 'no-store' }); const j = r.ok ? await r.json().catch(() => null) : null; if (j?.user && !token) { club = 'ok'; clubHint = true; emit(); } } catch { /* unmounted or offline: stay anonymous */ }
+  }
+  function init() { restoreClubState(); el('auth-chip')?.addEventListener('click', open); el('auth-modal-close')?.addEventListener('click', close); el('auth-modal')?.addEventListener('click', event => { if (event.target === el('auth-modal')) close(); }); emit(); const query = new URLSearchParams(location.search); if (query.get('auth') === 'member') { open(); if (history.replaceState) { const clean = new URL(location.href); clean.searchParams.delete('auth'); history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } } }
+  window.FoodClubAuth = Object.freeze({ retryClub, get clubSession() { return club; }, get hasToken() { return Boolean(token); }, get mode() { return 'WFC_MEMBER_SESSION'; }, get memberAccessAvailable() { return memberAccess; }, get operatorAccessAvailable() { return false; }, get superUserAccessAvailable() { return false; }, signOut });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
 })();

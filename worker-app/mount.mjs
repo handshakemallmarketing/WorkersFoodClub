@@ -5,7 +5,7 @@
 import pg from 'pg';
 import { createHandler, migrate, makePool } from './server.mjs';
 import { makeDb } from './shim.mjs';
-import { clubSession, enforceMembership } from './bridge.mjs';
+import { clubSession, clubSessionEnd, endMemberSessions, enforceMembership } from './bridge.mjs';
 import { createEmployeeAccess } from './employee-access.mjs';
 import { createCrosswalkReview } from './crosswalk-review.mjs';
 
@@ -13,7 +13,7 @@ const EXACT = new Set(['/account', '/account/logins', '/announcements', '/events
   '/admin/announcements', '/admin/audit', '/admin/events', '/admin/items', '/admin/items.csv', '/admin/members', '/admin/sessions',
   '/api/account/delete', '/api/account/email', '/api/account/notify', '/api/account/password', '/api/account/update', '/api/announcements/delete', '/api/announcements/save',
   '/api/events/delete', '/api/events/save', '/api/forgot', '/api/items/delete', '/api/items/image', '/api/items/import', '/api/items/save', '/api/items/vote', '/api/login', '/api/logout',
-  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup', '/api/club-session', '/api/club-employee-session', '/api/club-employee-logout', '/admin/crosswalk', '/api/crosswalk/confirm']);
+  '/api/me', '/api/members/disable', '/api/members/role', '/api/resend-verification', '/api/reset', '/api/sessions/revoke', '/api/signup', '/api/club-session', '/api/club-session-end', '/api/club-employee-session', '/api/club-employee-logout', '/admin/crosswalk', '/api/crosswalk/confirm']);
 const PATTERNS = [/^\/events\/\d+\.ics$/, /^\/img\/\d+$/, /^\/admin\/members\/\d+\/logins$/];
 
 export function clubMatches(pathname) {
@@ -39,6 +39,9 @@ export async function mountClub(env, { worker, employeeMode, verifyOidc } = {}) 
   const handle = async (req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
     if (pathname === '/api/club-session') return clubSession(pool, req, res, { origin });
+    if (pathname === '/api/club-session-end') return clubSessionEnd(pool, req, res, { origin });
+    // the account page's own logout also ends the member session behind a bridged club session, so the two never disagree
+    if (pathname === '/api/logout' && req.method === 'POST' && req.headers.origin === origin) { try { await endMemberSessions(pool, req); } catch (e) { console.error('logout could not end the member session', { code: e?.code }); } }
     if (pathname === '/api/club-employee-session') { try { return await employees.enter(req, res, { origin }); } catch (e) { console.error('employee entry failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'application/json' }); return res.end('{"error":"EMPLOYEE_ENTRY_FAILED"}'); } }
     if (pathname === '/api/club-employee-logout') return employees.leave(req, res, { origin });
     if (pathname === '/api/signup') { res.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ error: 'Membership enrollment is at /join.', redirect: '/join' })); }

@@ -91,10 +91,14 @@ test('every application page has the shared header or loads it', () => {
   for (const p of pages) { const t = readFileSync(at(`../../public/${p}.html`), 'utf8'); assert.ok(/site-nav\.js/.test(t) || /id="wfc-site-header"/.test(t), `${p}.html lacks the shared header`); }
 });
 
-test('the member page opens the club session: bridge listens for sign-in, member token reaches /api/club-session, app loads the bridge', () => {
-  const bridge = readFileSync(at('../../public/member-bridge.js'), 'utf8');
-  assert.match(bridge, /foodclub:auth-state/); assert.match(bridge, /memberAccessAvailable/); assert.match(bridge, /\/api\/club-session/);
-  assert.match(bridge, /409/, 'a review-required answer is shown honestly, never merged');
-  assert.match(readFileSync(at('../../public/member-auth.js'), 'utf8'), /protectedPaths[^;]*\/api\/club-session/);
+test('one owner opens the club session: member-auth.js bridges once, member-bridge.js only displays the outcome', () => {
+  const bridge = readFileSync(at('../../public/member-bridge.js'), 'utf8'), auth = readFileSync(at('../../public/member-auth.js'), 'utf8');
+  assert.doesNotMatch(bridge, /fetch\(/, 'the display script must not call the server (no duplicate bridge request)');
+  assert.match(bridge, /foodclub:auth-state/); assert.match(bridge, /clubSession/); assert.match(bridge, /staff check/, 'a review-required answer is shown honestly, never merged');
+  assert.equal((auth.match(/\/api\/club-session['"`]/g) || []).length >= 1, true);
+  assert.equal((auth.match(/upstream\('\/api\/club-session',/g) || []).length, 1, 'exactly one call site for the bridge request');
+  assert.match(auth, /protectedPaths[^;]*\/api\/club-session/);
+  assert.match(auth, /\/api\/club-session-end/); assert.match(auth, /\/api\/member-session-end/, 'sign-out ends both representations');
+  assert.doesNotMatch(auth, /localStorage\.setItem\([^)]*(token|session)/i, 'no bearer token in storage');
   assert.match(readFileSync(at('../../public/app.html'), 'utf8'), /member-bridge\.js/);
 });

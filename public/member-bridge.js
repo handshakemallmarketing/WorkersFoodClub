@@ -1,17 +1,34 @@
-// Signs a verified canonical member into the club pages (announcements, events, account, preferences) with the one member session.
-// Runs once per sign-in. It never creates an account from a name or unverified email: a conflicting club account answers 409 and waits for staff review.
+// Shows the state of the member's account pages (announcements, events, account) on the offers page.
+// It does not open the club session: member-auth.js owns that single, awaited request (POST /api/club-session) and reports the outcome in the
+// foodclub:auth-state event as detail.clubSession (none | pending | ok | review | restricted | denied | unavailable | unmounted).
+// "My account" is shown only when that outcome is "ok"; every other outcome says what happened instead of looking signed in.
 (() => {
-  let attempted = false;
-  const status = (text) => { let n = document.getElementById('club-bridge-note'); if (!n) { n = document.createElement('p'); n.id = 'club-bridge-note'; n.setAttribute('role', 'status'); n.className = 'bootstrap-status'; (document.querySelector('main') || document.body).prepend(n); } n.textContent = text; };
-  window.addEventListener('foodclub:auth-state', async (e) => {
-    if (e.detail?.memberAccessAvailable !== true || attempted) return; attempted = true;
-    try {
-      const r = await fetch('/api/club-session', { method: 'POST', headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-      if (r.ok) {
-        const nav = document.querySelector('.sidebar nav'); if (nav && !document.getElementById('club-link')) { const a = document.createElement('a'); a.id = 'club-link'; a.className = 'nav-item'; a.href = '/account'; a.style.textDecoration = 'none'; a.textContent = 'My account & announcements'; nav.appendChild(a); }
-        const link = document.getElementById('authlink'); if (link) { link.textContent = 'My account'; link.href = '/account'; }
-      } else if (r.status === 409) status('A club account with your details needs a staff check before it can be linked. Your membership is not affected.');
-      else if (r.status === 404) status('The club pages are not available yet.');
-    } catch { /* the member area keeps working without the club pages */ }
+  const NOTES = {
+    review: 'A club account with your details needs a staff check before it can be linked. Your membership is not affected.',
+    restricted: 'Your account pages open once your membership is active.',
+    denied: 'Your club account is disabled. Contact support.',
+    unavailable: 'We could not open your account pages. Your member session is fine.',
+    unmounted: 'The account pages are not available yet.',
+  };
+  const note = (text) => {
+    let n = document.getElementById('club-bridge-note');
+    if (!text) { n?.remove(); return; }
+    if (!n) { n = document.createElement('p'); n.id = 'club-bridge-note'; n.setAttribute('role', 'status'); n.className = 'bootstrap-status'; (document.querySelector('main') || document.body).prepend(n); }
+    n.textContent = text;
+    if (document.body.dataset.clubSession === 'unavailable') {
+      let b = document.getElementById('club-bridge-retry');
+      if (!b) { b = document.createElement('button'); b.id = 'club-bridge-retry'; b.type = 'button'; b.className = 'secondary'; b.textContent = 'Try again'; b.onclick = () => window.FoodClubAuth?.retryClub?.(); n.after(b); }
+    } else document.getElementById('club-bridge-retry')?.remove();
+  };
+  const setLink = (signedIn) => {
+    const link = document.getElementById('authlink');
+    if (link) { link.textContent = signedIn ? 'My account' : 'Member sign in'; link.href = signedIn ? '/account' : '/signin'; }
+    const nav = document.querySelector('.sidebar nav'), existing = document.getElementById('club-link');
+    if (signedIn && nav && !existing) { const a = document.createElement('a'); a.id = 'club-link'; a.className = 'nav-item'; a.href = '/account'; a.style.textDecoration = 'none'; a.textContent = 'My account & announcements'; nav.appendChild(a); }
+    if (!signedIn && existing) existing.remove();
+  };
+  window.addEventListener('foodclub:auth-state', (e) => {
+    const state = e.detail?.clubSession || 'none';
+    setLink(state === 'ok'); note(NOTES[state] || '');
   });
 })();
