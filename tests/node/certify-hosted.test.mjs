@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test, { before, after } from 'node:test';
 import pg from 'pg';
 import { startHarness, ORIGIN } from './club-harness.mjs';
-import { certify, runChild, TEST_PROJECT_ID, TEST_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID } from '../../scripts/certify-hosted.mjs';
+import { certify, runChild, REQUIRED_SUITES, completeness, TEST_PROJECT_ID, TEST_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID } from '../../scripts/certify-hosted.mjs';
 
 const SECRET = 'p'.repeat(40), SHA = 'a'.repeat(40), APP = 'https://rehearsal.test';
 let h; let dbUrl; let rootDb; let LOCAL;   // LOCAL: the only programmatic override the rehearsal needs, the scratch database's host in place of the private Railway host
@@ -19,13 +19,20 @@ const baseEnv = (extra = {}) => ({ APP_URL: APP, EXPECTED_COMMIT_SHA: SHA, SITE_
 const count = async (sql) => (await h.db.query(sql)).rows[0].n;
 
 /** Stand-in for the browser suite: drives the real endpoints of the local server the way the hosted journeys do. */
+// the closing line each real suite prints only after its last check; the certifier refuses a suite that exits 0 without it
+const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 browser checks passed', 'member-session-browser': 'member-session-browser: all 21 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
 const fakeRun = (calls) => async ({ script, env, label }) => {
   calls.push({ label, script, envKeys: Object.keys(env) });
-  if (label === 'release-verifier') return { label, exitCode: 0, output: ['rehearsal'] };
+  if (label === 'release-verifier') return { label, exitCode: 0, output: [DONE[label]] };
+  if (label === 'backoffice-browser') {   // the real suite drives Chromium; here the fixtures it is handed are checked: the labelled grantee with exactly one global and one scoped grant
+    assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); assert.equal(env.BACKOFFICE_GRANTEE, env.SESSION_JOURNEY_LABEL + '-bo-grantee'); assert.ok(!('DATABASE_URL' in env), 'the page journey needs no database access');
+    const g = (await h.db.query(`SELECT target_prefix FROM application_authority_grant WHERE actor_id=$1 ORDER BY grant_id`, [env.BACKOFFICE_GRANTEE])).rows.map((r) => r.target_prefix); assert.deepEqual(g, [null, 'catalog/']);
+    return { label, exitCode: 0, output: [DONE[label]] };
+  }
   if (label === 'member-session-browser') {   // the real suite drives Chromium; here only its inputs are checked: six labelled, phone-verifiable synthetic members and the run label
     assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); const fx = JSON.parse(env.SESSION_JOURNEY_FIXTURES); assert.deepEqual(Object.keys(fx).sort(), ['sj1', 'sj2', 'sj3', 'sj4', 'sj5', 'sj6']);
     const rows = (await h.db.query(`SELECT count(*)::int n FROM membership_application WHERE application_id LIKE $1 AND phone IS NOT NULL`, [env.SESSION_JOURNEY_LABEL + '-sj%'])).rows[0].n; assert.equal(rows, 6);
-    return { label, exitCode: 0, output: ['rehearsal'] };
+    return { label, exitCode: 0, output: [DONE[label]] };
   }
   const fx = JSON.parse(env.CROSSWALK_FIXTURES); const V = fx.valid;
   const ent = await h.send('/api/club-employee-session', { method: 'POST', headers: { authorization: 'Bearer ' + env.SUPPORT_TEST_TOKEN } }); assert.equal(ent.status, 200);
@@ -34,7 +41,7 @@ const fakeRun = (calls) => async ({ script, env, label }) => {
   // the real suite also signs in the synthetic members: the bridge opens a member-session-bound club session (not legacy) and creates the canonical member's one account
   for (const t of [env.MEMBER_TEST_TOKEN, env.VALID_MEMBER_TOKEN]) assert.equal((await h.send('/api/club-session', { method: 'POST', headers: { authorization: 'Bearer ' + t } })).status, 200);
   for (const k of ['quarantined', 'unverified', 'ineligible', 'conflict']) assert.equal((await post(fx[k])).status, 409, k);
-  return { label, exitCode: 0, output: ['rehearsal'] };
+  return { label, exitCode: 0, output: [DONE[label]] };
 };
 
 test('a full run seeds only labelled synthetic rows, the effects verify, cleanup leaves nothing and touches nothing else', async () => {
@@ -48,7 +55,9 @@ test('a full run seeds only labelled synthetic rows, the effects verify, cleanup
   assert.deepEqual([await count('SELECT count(*)::int n FROM application_membership'), await count('SELECT count(*)::int n FROM club.users')], before, 'nothing but the synthetic rows was touched, and those are gone');
   assert.equal(await count(`SELECT count(*)::int n FROM member_session WHERE session_id LIKE 'member-session:%' AND membership_id LIKE 'synthetic-%'`), 0);
   const json = JSON.stringify(report); assert.ok(!json.includes('rehearsal-pw') && !json.includes(SECRET) && !json.includes(dbUrl) && !/wfc_[A-Za-z0-9_-]{20,}/.test(json), 'the report carries no secret');
-  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser', 'member-session-browser']);
+  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser', 'member-session-browser', 'backoffice-browser']);
+  assert.ok(report.completeness.length === 4 && report.completeness.every((c) => c.ok && c.ran), JSON.stringify(report.completeness));
+  assert.equal(report.cleanup.remaining, 0, 'the labelled backoffice participants and grants are removed too'); assert.equal(await count(`SELECT count(*)::int n FROM application_authority_grant WHERE grant_id LIKE 'synthetic-%'`), 0);
 });
 
 test('isolation fails closed: wrong project, Live environment, wrong commit, a different database, wrong password, production host', async () => {
@@ -95,6 +104,18 @@ test('cleanup also runs, and verifies, when a child fails or throws', async () =
   assert.match(r2.verdict, /^FAILED/); assert.equal(r2.cleanup.remaining, 0); assert.equal(await count(`SELECT count(*)::int n FROM club.users WHERE email LIKE 'synthetic-%'`), 0);
 });
 
+test('an incomplete run is rejected: a suite that exits 0 without its closing line, a missing suite and an unknown suite all fail the verdict', async () => {
+  const silent = await certify({ expected: LOCAL, env: baseEnv(), fetchImpl: toLocal, run: async (a) => { const r = await fakeRun([])(a); return a.label === 'backoffice-browser' ? { ...r, output: ['ok - 1 of 8'] } : r; } });
+  assert.equal(silent.verdict, 'FAILED'); assert.deepEqual(silent.completeness.filter((c) => !c.ok).map((c) => c.label), ['backoffice-browser']); assert.equal(silent.cleanup.remaining, 0);
+  const short = await certify({ expected: LOCAL, env: baseEnv(), fetchImpl: toLocal, run: async (a) => { const r = await fakeRun([])(a); return a.label === 'member-session-browser' ? { ...r, output: ['member-session-browser: all 20 checks passed'] } : r; } });
+  assert.equal(short.verdict, 'FAILED', 'a different completed count is not the expected count');
+  const ok = REQUIRED_SUITES.map((r) => ({ label: r.label, exitCode: 0, output: [DONE[r.label]] }));
+  assert.ok(completeness(ok).every((c) => c.ok));
+  assert.equal(completeness(ok.slice(0, 3)).find((c) => c.label === 'backoffice-browser').ok, false, 'a required suite that never ran fails');
+  assert.equal(completeness([...ok, { label: 'extra', exitCode: 0, output: [] }]).some((c) => c.unexpected && !c.ok), true, 'a suite nobody required is not silently accepted');
+  assert.equal(completeness(ok.map((c) => (c.label === 'remote-browser' ? { ...c, exitCode: 1 } : c))).find((c) => c.label === 'remote-browser').ok, false);
+});
+
 test('child processes get secrets only through their environment and their output is scrubbed', async () => {
   const { writeFileSync, mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'cert-')); const script = join(dir, 'echo.mjs');
@@ -125,6 +146,7 @@ test('the runner image tree can load every script a hosted run starts', () => {
     ['scripts/certify-hosted.mjs', {}, null],
     ['scripts/verify-railway-release.mjs', {}, null],
     ['scripts/failure-injection.mjs', {}, null],
+    ['tests/e2e/backoffice-browser.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // the hosted backoffice journey needs nothing the image lacks (no harness, no server code)
     ['tests/e2e/member-session-browser.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // loads its imports, then stops at its own first check, before any network use
   ]) {
     const r = sp(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(join(img, file))})`], { cwd: img, env: { ...env, ...extra }, encoding: 'utf8', timeout: 30000 });

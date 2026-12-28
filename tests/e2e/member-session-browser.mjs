@@ -30,7 +30,9 @@ if (HOSTED) {
   for (const n of [1, 2, 3, 4, 5, 6]) await h.db.query(`UPDATE membership_application SET phone=$2 WHERE resulting_membership_id=$1`, ['m' + n, '+23355500000' + n]);
 }
 const nameOf = (n) => new RegExp(HOSTED ? `Synthetic sj${n}\\b` : `Person ${n}\\b`);
-const ok = (m) => console.log('ok - ' + m);
+let completed = 0; const ok = (m) => { completed += 1; console.log('ok - ' + m); };
+// Expected versus completed: section 10 (employee entry) runs locally only. The certifier requires the closing line below, which names this number.
+const EXPECTED_CHECKS = HOSTED ? 21 : 22;
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const browser = await chromium.launch();
 const open = async () => {
@@ -293,4 +295,5 @@ try {
     await page.locator('#auth-chip').click(); await page.getByText(/Another account is now signed in in this browser/).waitFor(); ok('plain two-tab switch: later sign-in wins, the earlier tab stops at once and says why'); await ctx.close();
   }
 } finally { await browser.close(); await h.close(); }
-console.log('member-session-browser: all checks passed');
+assert.equal(completed, EXPECTED_CHECKS, `expected ${EXPECTED_CHECKS} checks, ${completed} completed`);
+console.log(`member-session-browser: all ${completed} checks passed`);

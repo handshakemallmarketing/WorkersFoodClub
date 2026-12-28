@@ -128,6 +128,12 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   const canon = await mem('member', { email: `${P}-member@example.invalid` }); out.member = canon;
   const memberToken = 'wfc_' + randomBytes(24).toString('base64url'); out.memberSessionId = 'member-session:' + sha(memberToken);
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')`, [out.memberSessionId, canon.membershipId, canon.participantId]);
+  // backoffice page journey (tests/e2e/backoffice-browser.mjs, hosted mode): two run-labelled participants and two run-labelled grants, one global and one limited to a target prefix.
+  // They are read only by the page; cleanup removes them by label, and the grant digest of every other row must be unchanged.
+  out.backoffice = { grantor: `${P}-bo-grantor`, grantee: `${P}-bo-grantee`, grants: [`${P}-bo-global`, `${P}-bo-scoped`] };
+  for (const id of [out.backoffice.grantor, out.backoffice.grantee]) await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES($1,'PERSON')`, [id]);
+  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from) VALUES($1,$2,$3,ARRAY['operator:catalog.manage'],now()-interval '1 day')`, [out.backoffice.grants[0], out.backoffice.grantor, out.backoffice.grantee]);
+  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from,target_prefix) VALUES($1,$2,$3,ARRAY['operator:support.manage'],now()-interval '1 day','catalog/')`, [out.backoffice.grants[1], out.backoffice.grantor, out.backoffice.grantee]);
   const tok = (scopes, offset = 0, ttl = 900) => mintPreviewApiToken({ secret, subject: `${P}-emp`, actorId: `${P}-emp`, scopes, issuedAt: sec + offset, expiresAt: sec + offset + ttl });
   const validToken = 'wfc_' + randomBytes(24).toString('base64url'), revokedToken = 'wfc_' + randomBytes(24).toString('base64url');
   const a = out.accounts.valid; const vp = (await db.query('SELECT participant_id FROM application_membership WHERE membership_id=$1', [a.membershipId])).rows[0].participant_id;
@@ -171,10 +177,23 @@ export async function cleanupRun({ db, seed }) {
   await db.query(`DELETE FROM member_session WHERE membership_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM membership_application WHERE application_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM application_membership WHERE membership_id LIKE $1`, [`${P}-%`]);
+  await db.query(`DELETE FROM application_authority_grant WHERE grant_id LIKE $1`, [`${P}-bo-%`]);
   await db.query(`DELETE FROM application_participant WHERE participant_id LIKE $1`, [`${P}-%`]);
-  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:${P}-%'`, `SELECT count(*)::int n FROM club.items WHERE name LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.employee_access WHERE subject LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
+  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_authority_grant WHERE grant_id LIKE '${P}-bo-%'`, `SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:${P}-%'`, `SELECT count(*)::int n FROM club.items WHERE name LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.employee_access WHERE subject LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
   return { remaining: left.reduce((a, b) => a + b, 0) };
 }
+
+/** Every suite a hosted verdict depends on, with the line it prints only after its last check. A suite that exits 0 without printing it did not finish, and a run that lacks a suite is incomplete. */
+export const REQUIRED_SUITES = [
+  { label: 'release-verifier', marker: /"ok":\s*true/, expected: null },
+  { label: 'remote-browser', marker: /\b\d+ browser checks passed/, expected: null },
+  { label: 'member-session-browser', marker: /member-session-browser: all 21 checks passed/, expected: 21 },
+  { label: 'backoffice-browser', marker: /backoffice-browser \(hosted\): all 8 checks passed/, expected: 8 },
+];
+export const completeness = (children) => REQUIRED_SUITES.map((r) => {
+  const c = (children || []).find((x) => x.label === r.label); const done = Boolean(c) && c.exitCode === 0 && (c.output || []).some((l) => r.marker.test(l));
+  return { label: r.label, expectedChecks: r.expected, ran: Boolean(c), exitCode: c ? c.exitCode : null, completed: done, ok: done };
+}).concat((children || []).filter((x) => !REQUIRED_SUITES.some((r) => r.label === x.label)).map((x) => ({ label: x.label, ran: true, exitCode: x.exitCode, completed: false, ok: false, unexpected: true })));
 
 /** Child process whose output is scrubbed of every secret before it is kept. Secrets are only in `env`, never in argv. */
 export function runChild({ script, env, secrets, label }) {
@@ -213,8 +232,10 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     const fixtures = JSON.stringify(Object.fromEntries(Object.entries(seed.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }])));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/member-session-browser.mjs', import.meta.url)), env: { ...common, DATABASE_URL: dbUrl, SESSION_JOURNEY_LABEL: seed.P, SESSION_JOURNEY_FIXTURES: JSON.stringify(seed.sessionJourney) }, secrets, label: 'member-session-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/backoffice-browser.mjs', import.meta.url)), env: { ...common, SESSION_JOURNEY_LABEL: seed.P, BACKOFFICE_GRANTEE: seed.backoffice.grantee }, secrets, label: 'backoffice-browser' }));
     report.database = await databaseEffects({ db, seed });
-    const childrenOk = report.children.every((c) => c.exitCode === 0), dbOk = report.database.every((c) => c.pass);
+    report.completeness = completeness(report.children);
+    const childrenOk = report.children.every((c) => c.exitCode === 0) && report.completeness.every((c) => c.ok), dbOk = report.database.every((c) => c.pass);
     report.verdict = childrenOk && dbOk ? 'HOSTED VERIFIED (preview authentication; not a production identity provider)' : 'FAILED';
   } catch (e) {
     report.error = String(e.message).split('\n')[0]; report.verdict = report.isolation ? 'FAILED' : 'BLOCKED (isolation or access not established; nothing was written)';
@@ -250,7 +271,9 @@ export async function databaseEffects({ db, seed }) {
   add('J28', 'the audit event is attributed to the reviewing employee', au?.actor_email === `employee:${seed.P}-emp` && cw?.reviewed_by === `employee:${seed.P}-emp`, au?.actor_email);
   for (const k of ['quarantined', 'unverified', 'ineligible', 'conflict']) add(k === 'quarantined' ? 'J17' : k === 'unverified' ? 'J18' : k === 'ineligible' ? 'J19' : 'J20', `${k} proposal stayed unconfirmed`, (await q('SELECT state FROM club.identity_crosswalk WHERE account_id=$1', [seed.accounts[k].id]))[0].state === (k === 'quarantined' ? 'QUARANTINED' : 'PROPOSED'));
   add('J25', 'the legacy password-era session of the confirmed account is gone (sessions opened from a member session are not legacy)', (await q('SELECT count(*)::int n FROM club.sessions WHERE user_id=$1 AND member_session_id IS NULL', [v.id]))[0].n === 0);
-  add('J24', 'employee authority created no grant or membership', (await q(`SELECT count(*)::int n FROM application_authority_grant WHERE actor_id LIKE $1 OR grantor_id LIKE $1`, [`${seed.P}%`]))[0].n === 0);
+  add('J24', 'employee authority created no grant or membership (only the two labelled backoffice fixture grants exist)', (await q(`SELECT count(*)::int n FROM application_authority_grant WHERE (actor_id LIKE $1 OR grantor_id LIKE $1) AND grant_id NOT LIKE $2`, [`${seed.P}%`, `${seed.P}-bo-%`]))[0].n === 0);
+  const bog = await q(`SELECT grant_id, target_prefix, revoked_at FROM application_authority_grant WHERE grant_id LIKE $1 ORDER BY grant_id`, [`${seed.P}-bo-%`]);
+  add('J29', 'the read-only backoffice journey left its two fixture grants exactly as seeded (one global, one scoped, none revoked)', bog.length === 2 && bog[0].target_prefix === null && bog[1].target_prefix === 'catalog/' && bog.every((g) => g.revoked_at === null), JSON.stringify(bog));
   return checks;
 }
 
