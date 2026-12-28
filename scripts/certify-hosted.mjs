@@ -37,7 +37,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
-import { dropInjections } from './failure-injection.mjs';
+import { dropInjections, listInjections, RUN_LOCK_KEY } from './failure-injection.mjs';
 import { mintPreviewApiToken } from '../lib/preview-api-auth.js';
 import { OPERATOR_ADMIN_ACTOR_ID } from '../lib/operator-tiers.js';
 
@@ -45,7 +45,6 @@ export const TEST_PROJECT_ID = '985c07e4-05ae-4f4d-80cb-3f5d58f2ff97';
 export const TEST_ENVIRONMENT_ID = 'ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a';
 export const LIVE_ENVIRONMENT_ID = 'ab38df72-6ef2-49ae-b06c-014efe02eabd';
 export const TEST_DATABASE_HOSTS = ['postgres.railway.internal'];
-const RUN_LOCK_KEY = 7204099;
 const FORBIDDEN_HOSTS = new Set(['workersfoodclub.com', 'www.workersfoodclub.com']);
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const b64 = (v) => createHash('sha256').update(v).digest('base64');
@@ -221,7 +220,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     report.error = String(e.message).split('\n')[0]; report.verdict = report.isolation ? 'FAILED' : 'BLOCKED (isolation or access not established; nothing was written)';
   } finally {
     if (seed) {
-      try { report.cleanup = await cleanupRun({ db, seed }); const after = await snapshot(db, seed.P); report.cleanup.nonSyntheticRowsUnchanged = JSON.stringify(before) === JSON.stringify(after); }
+      try { report.cleanup = await cleanupRun({ db, seed }); const strays = await listInjections(db, 'all'); report.cleanup.injectionObjectsRemaining = strays.triggers.length + strays.functions.length; if (report.cleanup.injectionObjectsRemaining) report.cleanup.remaining += report.cleanup.injectionObjectsRemaining; const after = await snapshot(db, seed.P); report.cleanup.nonSyntheticRowsUnchanged = JSON.stringify(before) === JSON.stringify(after); }
       catch (e) { report.cleanup = { error: String(e.message).split('\n')[0] }; report.verdict = 'FAILED'; }
       if (report.cleanup.remaining !== 0 || report.cleanup.nonSyntheticRowsUnchanged === false) report.verdict = 'FAILED';
     }

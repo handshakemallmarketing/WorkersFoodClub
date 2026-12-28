@@ -8,15 +8,13 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     environment: production
+    # Target comes from config/release-targets.json and is verified against the Railway API; variable names come in through the environment.
     env:
-      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-      RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_PRODUCTION_ENVIRONMENT_ID }}
-      RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_PRODUCTION_SERVICE_ID }}
-      PRODUCTION_BASE_URL: ${{ vars.PRODUCTION_BASE_URL }}
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      REQUIRED_NAMES: ${{ vars.REQUIRED_IDENTITY_VARIABLE_NAMES }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Required variable names exist on the Railway production service
-        run: node scripts/railway-release-control.mjs require-names --names "${{ vars.REQUIRED_IDENTITY_VARIABLE_NAMES }}"
+        run: node scripts/railway-release-control.mjs require-names

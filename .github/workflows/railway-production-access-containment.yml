@@ -1,5 +1,5 @@
 # Railway replacement for "Production Access v2 containment" and its recovery guard. Manual only; never runs on push.
-# Not executed by the change that added it. Needs the repository variables below and the secret RAILWAY_TOKEN in the `production` environment.
+# Not executed by the change that added it. Needs the secret RAILWAY_TOKEN in the `production` environment and an approved production target in config/release-targets.json (null until cutover approval).
 name: Railway Production Access containment
 on:
   workflow_dispatch:
@@ -16,17 +16,16 @@ jobs:
   contain:
     runs-on: ubuntu-latest
     environment: production
+    # The target (project, environment, service, origin) is NOT configured here: it is read from config/release-targets.json, a reviewed file, and verified
+    # against the Railway API before any write. The candidate comes in through the environment, never interpolated into a command line.
     env:
-      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-      RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_PRODUCTION_ENVIRONMENT_ID }}
-      RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_PRODUCTION_SERVICE_ID }}
-      PRODUCTION_BASE_URL: ${{ vars.PRODUCTION_BASE_URL }}
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      CANDIDATE_SHA: ${{ github.event.inputs.candidate_sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Show the target without writing anything
-        run: node scripts/railway-release-control.mjs dry-run ${{ github.event.inputs.candidate_sha && format('--sha {0}', github.event.inputs.candidate_sha) || '' }}
+        run: node scripts/railway-release-control.mjs dry-run
       - name: Durable OFF, optional exact redeploy, prove fail-closed
-        run: node scripts/railway-release-control.mjs contain ${{ github.event.inputs.candidate_sha && format('--sha {0}', github.event.inputs.candidate_sha) || '' }}
+        run: node scripts/railway-release-control.mjs contain

@@ -4,6 +4,22 @@
 
 **Certification state: HOSTED VERIFIED — AWAITING INDEPENDENT (HUMAN) APPROVAL.** Not "CERTIFIED — READY FOR MERGE": gate G14 (an independent reviewer's approval on the PR) is not met, and G17 is provisional (see below). PR #184 is not merged.
 
+## Integrated application milestone (PR #185 and PR #186): verdict
+
+**BLOCKED — SPECIFIC ACCESS, APPROVAL OR REVIEW MISSING.** No defect is open in what could be tested without those. The milestone "certified for merge and supervised UAT" needs the three items marked missing below; none of them may be supplied by the author of the code.
+
+| Evidence class | State |
+|---|---|
+| Local tests | Passed on the candidate: kernel suite 1228 pass / 0 fail, `failure-injection` 11, `railway-release-control` 14, the four browser suites exit 0 (`member-session-browser` includes logout failure, partial completion and retry). |
+| Exact-head CI | Verified on the final candidate head only (see the PR #186 description for the full SHA and the check results). Earlier heads' results do not transfer. |
+| Hosted preview authentication | Only older candidate `20a04e4e` was hosted-verified. The logout, privacy, release-control and failure-injection changes since are **not** hosted-verified: **MISSING — owner approval of hosted request 4** (`HOSTED_EVIDENCE.md`). |
+| Real identity-provider verification | Not done; production OIDC is a cutover gate. |
+| Independent review | **MISSING.** No reviewer other than the author has approved either PR; self-review is not counted. |
+| Owner-approved exceptions | Only the earlier #184 merge for supervised UAT. None for #185 or #186. |
+| Production readiness | Not claimed. Gates open: production OIDC, backup and isolated restore evidence (Live backup runs only on 29 February), Railway scheduler activation with a single owner, real email and R2, final migration and write reconciliation, privacy and operator approval, DNS cutover and Worker retirement, rollback limits after new writes, and the `main` ruleset (owner must apply it). |
+
+Defects found in this round and fixed (all with regression tests): the Railway release control accepted any environment variables as its target, accepted an unrelated latest SUCCESS deployment as proof, did not check the served build identity, and reported containment as done after persisting OFF without redeploying and observing the closed boundary; the failure-injection expiry used `now()` (fixed at transaction start) instead of the wall clock, the retry bounds were asserted but not measured, ordinary cleanup accepted `all` and could run under a live certification, and nothing proved exclusive execution before installing. Vercel is retired; remaining Vercel files are legacy cleanup, not a hosting decision.
+
 - Deployed web candidate: `37853561c62103b010e789ed062a8c9f6bd428ae` on Railway `test` (project `985c07e4-…`, environment `ba7d32c1-…`, service `bfbb43cb-…`). Hosted certification ran against deployment `c3e27a72-d4f4-4b72-9433-541c8ad4d491`; after the rollback exercise the same commit was redeployed as `22746c3b-d0a2-45c7-800e-7813106c4180` (SUCCESS). The hosted suite was not re-run against `22746c3b`: same commit, and the rollback exercise changed no data.
 - PR head: see the PR description for the final head. Every file that differs between the deployed candidate and the head is a document, `ops/certify-runner/Dockerfile`, `scripts/certify-hosted.mjs` or `tests/node/certify-hosted.test.mjs` (verified with `git diff --name-only 37853561..4e419a76`); no file under `api/`, `lib/`, `server/`, `public/`, `worker-app/` or `packages/` differs, so the web service needs no redeploy for them.
 - Base `main` = `b1b252af6acae213a7b2e33beac5564662ced000`, unchanged, unprotected (see `RELEASE_GOVERNANCE.md`).
