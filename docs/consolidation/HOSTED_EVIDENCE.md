@@ -145,28 +145,33 @@ Not covered: production OIDC, real email or payments, Live data, DNS, R2. Nothin
 * Removal, after #185 and #186 are merged and the designated Railway test service is verified on the integrated release: delete `web-pr185` and its temporary domain only. The shared test database (`Postgres`) and the original `web` service are preserved.
 
 
-## Hosted certification request 4 (NOT APPROVED; nothing deployed, nothing written)
+## Hosted certification request 4: approval package (NOT APPROVED; nothing deployed, nothing written)
 
-Why: request 3 covered `20a04e4e` only. The member session lifecycle, the logout failure path, public content, Railway-native routing and jobs, release controls and the privacy-state switch changed afterwards. One run must cover the final head of PR #186.
+**Candidate.** The full 40-character commit SHA is stated in the "Hosted request 4" section of the PR #186 description and in the approval message, because a commit cannot contain its own hash. It is the head of `feat/integrated-public-experience` when this document was committed, and it is the only SHA the run accepts (`EXPECTED_COMMIT_SHA` against `/api/build-info`). Any later commit lapses the approval.
 
-**Candidate.** The last code change is `b5c0de74` (logout fails closed; exact-head CI green: `conformance` x2, `falsify`, `enrollment-contract`). Documentation-only commits may follow it; the approval message names the final PR head, which is the SHA to deploy and the only SHA the run accepts. If the head moves again, the approval lapses.
+**Target and baseline (read-only checks, nothing changed).** `web-pr185` (`73da2c5f-c983-4239-aa41-077bf37ef127`, project `985c07e4-05ae-4f4d-80cb-3f5d58f2ff97`, test environment `ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a`): source branch `feat/backoffice-foundation`, commit `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`, deployment `69c85703-ebf3-4ff2-a392-0e3550327c0a` SUCCESS, `canRollback: true`, no staged changes, domain `web-pr185-test.up.railway.app`, 21 variable names (values never read). The two earlier deployments are REMOVED.
 
-Read-only check just before this request (no change made): `web-pr185` runs deployment `69c85703` at `e90b4c44`, status SUCCESS, domain `web-pr185-test.up.railway.app`; the earlier deployments are REMOVED.
+| # | Step | Detail and stop condition |
+|---|---|---|
+| 1 | Baseline record | SHA, variable names and service configuration of `web-pr185`; certifier `snapshot` of the test database. |
+| 2 | Re-pin (staged source change, then accept) | Names the exact commit. **Read the running commit back** from the deployment's `meta.commitHash` and `/api/build-info`. Run 3 showed a staged pin can deploy the branch tip instead; if the read-back is not the approved SHA, fix it with a one-off redeploy naming the commit, and if that fails, roll back. |
+| 3 | Stop gate before any synthetic write | The runner seeds nothing unless the running SHA equals the approved SHA, project and environment are the test ones, `APP_ENV=preview`, the database identity hash and private host match, and the liveness nonce is held. Any mismatch: nothing is written; go to step 8. |
+| 4 | Temporary runner | `cert-runner-pr185`, built from `ops/certify-runner`, `RUNNER_MODE=certify`, restart NEVER, no domain, secrets only as `${{web-pr185.*}}` references. |
+| 5 | Fixtures and journeys | Run-labelled `synthetic-<10 hex>` rows: migrated accounts and members `sj1`..`sj6`. `verify-railway-release.mjs`, the remote `club-browser.mjs`, backoffice views, and `member-session-browser.mjs` in hosted mode. |
+| 6 | Scoped failure injection (new) | Exact DDL, scope, bounds and cleanup: `FAILURE_INJECTION.md`. Member `sj2` only. (a) revocation fails: `POST /api/logout` returns 503 `LOGOUT_NOT_COMPLETED`, session stays ACTIVE, cookie kept; trigger dropped; retry 200, REVOKED. (b) club-session delete fails after revocation: 503, REVOKED, club row kept; trigger dropped; retry 200; second retry 200. |
+| 7 | Cleanup | `cleanupRun` first drops this run's injection objects, then deletes by label; post-run snapshot must equal the baseline digests; `remaining: 0`; runner deleted. |
+| 8 | Rollback | One-off redeploy of `web-pr185` naming `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b` (not a staged pin), then read the running commit back. |
 
-| Step | Detail |
-|---|---|
-| 1. Baseline | Record SHA, variable names and service configuration of `web-pr185`; take the certifier `snapshot` of the test database (counts, digests). |
-| 2. Re-pin | On approval only: a staged source change on `web-pr185` naming the exact commit, then accept. Read back the running commit from the deployment and from `/api/build-info`; a branch tip may be deployed instead of the named commit, so the read-back decides. |
-| 3. **Stop gate before any synthetic write** | The run refuses to seed unless `/api/build-info` equals the approved SHA, project `985c07e4`, environment `test` (`ba7d32c1`), `APP_ENV=preview`, and the database identity hash and private host are the test database's. Any mismatch: nothing is written, roll back to the baseline. |
-| 4. Fixtures | Run-labelled `synthetic-<10 hex>` rows: the migrated accounts and six phone-verifiable members `sj1`..`sj6`. |
-| 5. Journeys | `verify-railway-release.mjs`; `club-browser.mjs` remote subset; `member-session-browser.mjs` in hosted mode; backoffice UI and permission views from the remote suite. |
-| 6. **Logout failure and retry (new)** | In the session journey, member `sj2`: (a) a trigger scoped to that one synthetic `member_session` row makes revocation fail; `POST /api/logout` must answer 503 `LOGOUT_NOT_COMPLETED`, the member session stays ACTIVE and the club cookie stays; the trigger is dropped and the retry returns 200 with the session REVOKED and no club session left. (b) A trigger scoped to that member's club session row makes the delete fail after revocation; the answer is 503, the session is REVOKED, the club row remains; after the trigger is dropped the retry returns 200 and a further retry is harmless. This writes DDL (a trigger and a function) to the test database. Both triggers match only the synthetic row, are dropped immediately and again in the journey's `finally`, and `cleanupRun` drops them before deleting anything. Employee separation for these cases is covered by the local regression tests; hosted employee entry is not part of this journey. |
-| 7. Cleanup | Delete by run label; drop the helper function; the post-run snapshot must equal the baseline digests; `remaining` must be 0. Delete the temporary runner. |
-| 8. Rollback | Redeploy the baseline deployment (`e90b4c44`) on `web-pr185`; confirm `/api/build-info`; re-run the release verifier and the backoffice checks against it. |
-| Runner | One temporary `cert-runner-pr185` from `ops/certify-runner`, restart never, no domain; needs the pre-installed Chromium. |
-| Writes | Synthetic rows and the temporary triggers in the **test** database only. Nothing in Live, Cloudflare or DNS. `web` and the shared database are untouched apart from those rows. |
-| Digests | The report lists the approved SHA, baseline and final snapshot digests, per-child exit codes, trigger removal and the cleanup count. |
-| Limits | Preview authentication stands in for the identity provider. Production OIDC, real email, payments and R2 are not exercised. Privacy wording is shown in today's state (`PRIVACY_STATE` unset). |
-| After | `web-pr185` stays until #185 and #186 are merged and the test service is verified on the integrated release; then only `web-pr185` and its domain are removed. |
+**Rollback functional checks** (same as the run-3 post-rollback check, which passed at `e90b4c44`): hosted commit equals `e90b4c44`; release verifier exits 0; the remote browser suite's backoffice checks exit 0 against the rolled-back deployment; source config and the 21 variable names equal the baseline; snapshot digests equal the baseline; `remaining: 0`. The new member-session journey is not run against the baseline, which predates the lifecycle code. Evidence that these checks work: request 3 result above. Not re-run now: that would need a deployment or test run, which the retention instruction forbids until approval.
 
-Approval needed from the owner: the final head SHA; permission to re-pin `web-pr185`; permission to create the temporary runner and to run the scoped test-database triggers.
+**Scoped DDL.** Two triggers and two functions at most, each tied to one synthetic membership (or its one member session) of this run, self-disarming ten minutes after install, installed and removed in transactions with `lock_timeout 2s`, `statement_timeout 5s`, `idle_in_transaction_session_timeout 10s`. **Independent cleanup** if the runner dies: a one-off service `RUNNER_MODE=cleanup CLEANUP_LABEL=<label|all>` (refuses outside the test project and environment), or the plain SQL in `FAILURE_INJECTION.md`.
+
+**Privacy.** The deployed page describes this deployment's actual processing: Railway hosting, Turnstile because the test service configures it, no domain or email claim (`PRIVACY_WORDING.md`). The journey does not assert wording beyond the existing tests.
+
+**Writes.** Synthetic rows and the temporary triggers and functions, in the test database only. Nothing in Live, `web`, Cloudflare, DNS or Vercel.
+
+**Limits.** Preview authentication stands in for the identity provider; production OIDC, real email, payments and R2 are not exercised. Employee entry is covered by local tests, not this hosted journey.
+
+**After.** `web-pr185` stays until #185 and #186 merge and the test service is verified on the integrated release; then only `web-pr185` and its domain are removed (owner instruction).
+
+**Approval requested (one decision):** (1) re-pin `web-pr185` to the stated SHA and read it back; (2) create and later delete the temporary runner `cert-runner-pr185`; (3) the scoped test-database DDL in `FAILURE_INJECTION.md`; (4) the cleanup and rollback above, including a one-off cleanup service if the runner dies. Nothing else.

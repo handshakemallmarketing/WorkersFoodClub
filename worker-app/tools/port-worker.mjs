@@ -11,12 +11,23 @@ const SNAPSHOT_SHA256 = 'f67683ae2136f47c2791cff5e20f37d3745558dd8e5c0f66d11c68a
 const SOURCE_VERSION = '42 (7535c8dd-051e-4ac6-a5c1-c0facc63c36d)';
 
 const PRIVACY_OLD = "<h3>Services we use</h3><p>The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.</p>";
-// Two wordings, selected at run time by PRIVACY_STATE. The default is the CURRENT state, because the page must describe the service as it runs today
-// (workersfoodclub.com is served by the Cloudflare Worker). The post-cutover wording is published only when the cutover checklist sets PRIVACY_STATE=cutover
-// on the Railway service that becomes the public site. Neither text has had operator or legal review; the cutover wording must be reviewed before it is switched on.
-const PRIVACY_CURRENT = "The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.";
-const PRIVACY_CUTOVER = "The site and its database run on Railway, which hosts the code and stores our data and item photos. Cloudflare provides our domain name service and traffic protection, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Railway and Cloudflare may process data outside Ghana.";
-const PRIVACY_NEW = `<h3>Services we use</h3><p>' + (process.env.PRIVACY_STATE === 'cutover' ? '${PRIVACY_CUTOVER}' : '${PRIVACY_CURRENT}') + '</p>`;
+// The "Services we use" paragraph describes THIS deployment's actual processing, computed from its own configuration when the application starts:
+//   hosting     Railway when RAILWAY_ENVIRONMENT_ID is set (Railway injects it); otherwise a neutral statement (local or other host). This code never runs on Cloudflare,
+//               so a Railway test deployment never says its code or database are on Cloudflare, whether or not production has moved.
+//   Cloudflare  named only for what this deployment really uses: Turnstile when TURNSTILE_SITEKEY is configured; domain name service, traffic protection and
+//               email only when PRIVACY_STATE=cutover (set in the approved cutover change, after the domain is behind Cloudflare and email is sent through it).
+// Production today is the Cloudflare Worker, which has its own page; this text never describes it. Not yet reviewed by an operator or lawyer.
+const PRIVACY_EXPR = [
+  '(function () {',
+  '  var e = process.env, cut = e.PRIVACY_STATE === "cutover", rw = !!e.RAILWAY_ENVIRONMENT_ID, ts = !!e.TURNSTILE_SITEKEY || cut;',
+  '  var t = rw ? "The site and its database run on Railway, which hosts the code and stores our data and item photos." : "The site and its database run on the server that operates this deployment.";',
+  '  if (cut) t += " Cloudflare provides our domain name service and traffic protection and sends our emails.";',
+  '  if (ts) t += " Cloudflare Turnstile runs the spam check on the sign-up and forgot-password forms; it checks the browser and may process your network address.";',
+  '  if (rw || ts) t += " " + (rw && ts ? "Railway and Cloudflare" : rw ? "Railway" : "Cloudflare") + " may process data outside Ghana.";',
+  '  return t;',
+  '})()',
+].join(" ");
+const PRIVACY_NEW = `<h3>Services we use</h3><p>' + ${PRIVACY_EXPR} + '</p>`;
 
 export const EDITS = [
   ["const ORIGIN = 'https://workersfoodclub.com';", "const ORIGIN = process.env.PUBLIC_ORIGIN || 'https://workersfoodclub.com';"],
