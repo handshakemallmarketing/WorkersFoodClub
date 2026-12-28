@@ -161,6 +161,23 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
+## Hosted certification request 6: approval package (NOT APPROVED; nothing deployed, nothing written)
+
+**Candidate (code):** `c0b2889137db46c24a35ebde50ab8ba0632d2f56` on `feat/integrated-public-experience`. The PR head may be later by documentation-only commits (verify with `git diff c0b28891 <head> --stat`: every path under `docs/`); the hosted run deploys and tests exactly the candidate SHA. The approvals for `fe82f2c9` and `623d7967` are spent.
+
+**Why a new run:** request 5 FAILED on one defect (member sign-in through the real UI ended within a second in preview). The fix and its regressions are in the candidate; see `MEMBER_SESSION_AUTH.md`. Everything else about the run is identical to request 5: same target (project `985c07e4`, test environment `ba7d32c1`, service `web-pr185`, shared test database, never Live), same baseline (`e90b4c44`, no staged changes, the 21 variable names), same isolation proof and execution exclusion, same documented fixtures and scoped test-database DDL (`FAILURE_INJECTION.md`), same cleanup, rollback and limits.
+
+**What this run must show that request 5 could not:**
+1. The complete member journey in the hosted preview: real-UI sign-in, orders and notifications 200, session stays open, navigation, reload, logout, revocation and expiry, restricted membership, conflict case, failed bridge and retry.
+2. The **failure-injection tests, never executed hosted so far** (request 5 stopped before them): logout revocation failure (503 `LOGOUT_NOT_COMPLETED`, session kept, retry completes) and partial completion (revoked, club row kept as retry handle, retry completes). Triggers `wfc_inject_<hex>_revoke_trg` and `_delete_trg` are scoped to one synthetic membership of this run, self-disarm, and must be absent afterwards (`injectionObjectsRemaining: 0`).
+3. Release verifier, remote browser suite and database effects as before; cleanup `remaining: 0` and `nonSyntheticRowsUnchanged: true`.
+
+**Steps (unchanged):** head check; one-off redeploy of `web-pr185` to the candidate SHA, read back from `meta.commitHash` and `/api/build-info`; runner created idle (log line "cert-runner is idle" proves the image loads); isolation and execution exclusion proven before arming; armed; report read; cleanup verified; rollback to `e90b4c44` by one-off redeploy with read-back and config/variable-name equality; post-rollback functional run; runner deleted. If isolation, execution exclusion or candidate identity cannot be proven: stop before any write. If cleanup fails: stop testing and report the remaining objects and the recovery action.
+
+**Not covered (stays closed):** production or production-mode configuration, DNS, real authentication, payments, customer messages, schedules, merges. Production-mode credential routing is tested locally only.
+
+**Approval requested (one decision):** run the above for the exact candidate SHA, with the same four items as request 4 (re-pin and verify, idle runner then arm, documented synthetic fixtures and scoped DDL, cleanup and rollback with functional verification). Any further code change needs a renewed approval.
+
 ## Hosted certification request 5: result (RAN TO COMPLETION: **FAILED**, one defect; cleanup and rollback verified)
 
 Approved for exact SHA `623d7967de0b0e2a80b0846f26590189f8c3c925`. Hosted evidence only (preview authentication), kept separate from local and CI results.

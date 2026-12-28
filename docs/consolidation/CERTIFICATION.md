@@ -6,7 +6,7 @@
 
 ## Integrated application milestone (PR #185 and PR #186): verdict
 
-**NOT CERTIFIED — DEFECTS OPEN.** Hosted run at `623d7967` FAILED: member sign-in through the real UI is ended by the page within a second in a preview deployment (see `HOSTED_EVIDENCE.md`, request 5 result). Independent review and a passing hosted run are also still missing. The milestone "certified for merge and supervised UAT" needs the three items marked missing below; none of them may be supplied by the author of the code.
+**NOT CERTIFIED — DEFECTS OPEN.** Hosted run at `623d7967` FAILED: member sign-in through the real UI is ended by the page within a second in a preview deployment (see `HOSTED_EVIDENCE.md`, request 5 result). Fixed in the candidate described in `MEMBER_SESSION_AUTH.md` (local and CI evidence only); a new hosted run (request 6, not approved) and independent review are still missing. The milestone "certified for merge and supervised UAT" needs the three items marked missing below; none of them may be supplied by the author of the code.
 
 | Evidence class | State |
 |---|---|

@@ -20,3 +20,5 @@ After #185 merges: retarget #186 to `main`, reconcile, rerun the required checks
 
 ## Not covered by any of this
 Production OIDC, real email, payments, R2, backup and isolated restore, scheduler activation, final migration reconciliation, privacy and operator approval, DNS cutover, Worker retirement, the `main` ruleset (owner applies it per `RELEASE_GOVERNANCE.md`), and an independent reviewer (owner names one).
+
+Member-session authentication in preview (fix for the hosted request 5 defect): `MEMBER_SESSION_AUTH.md`. Hosted request 6 package: `HOSTED_EVIDENCE.md`.
