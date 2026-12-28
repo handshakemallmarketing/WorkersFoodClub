@@ -120,3 +120,21 @@ Purpose: prove the integrated public experience (homepage, `/signin`, `/app`, re
 * **Rollback and post-rollback check**: redeploy `fa7cfa53`, confirm `/api/build-info` returns `e90b4c44`, re-run the 10 backoffice browser checks.
 * **`web-pr185` retention**: kept running until this run (or its refusal) is finished; then cleanup = delete the service and its domain only; shared test database untouched.
 * **Not covered even if it passes**: production OIDC, real email or payments, Live data, DNS, R2.
+
+### Result of hosted certification request 3 (executed 2026-12-28 under the owner's approval for head `20a04e4e`)
+Hosted evidence only; preview authentication, so the production OIDC path was not exercised. Local and CI evidence are recorded separately above.
+
+| Step | Outcome |
+|---|---|
+| Baseline | `web-pr185`, test environment, pinned `e90b4c44` on `feat/backoffice-foundation`, deployment `fa7cfa53`; no staged changes; 21 variable names recorded (values never read) |
+| Candidate deploy | `web-pr185` pinned to `20a04e4e8ae8c0ba82c4bcc8dabb4db7e4a31e05` (deployment `7e31b1da`, SUCCESS). Only the source pin changed |
+| Runner | temporary `cert-runner-pr186` (`ops/certify-runner`, `RUNNER_MODE=certify`, restart NEVER, no domain). Secrets passed only as `${{web-pr185.*}}` references |
+| Isolation (all passed before any write) | project `985c07e4`, environment `ba7d32c1` (test, not Live), service `73da2c5f`, `environment: preview`, hosted commit equals `20a04e4e`, database host `postgres.railway.internal`, database identity hash equal on both sides, liveness nonce held |
+| Run on `20a04e4e` | **HOSTED VERIFIED (preview authentication)**: release verifier exit 0, remote browser suite exit 0 (includes the 5 new public-experience checks, mobile width check and the legacy-redirect checks), every database-effect check passed |
+| Cleanup | `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Rollback | `web-pr185` pinned back to `e90b4c44`; source config and variable names equal the baseline |
+| **Finding: pin not honoured** | After the staged rollback the deployment ran `9a4f2d1`, the tip of the branch, not the pinned `e90b4c44`. The runner refused (`hosted commit is the expected commit`) before writing anything. A one-off `redeploy` with `commitSha=e90b4c44` fixed it. A staged source change that also switches branch should not be trusted without reading the running commit back |
+| Post-rollback check | runner re-run at `e90b4c44` against the redeployed service: hosted commit `e90b4c44`, release verifier 0, browser suite 0 (backoffice checks), **HOSTED VERIFIED**, `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Cleanup of tooling | `cert-runner-pr186` deleted and absent from the project service list. `web-pr185` kept running at `e90b4c44` for the owner's cleanup decision |
+
+Not covered: production OIDC, real email or payments, Live data, DNS, R2. Nothing outside the `test` environment was touched.
