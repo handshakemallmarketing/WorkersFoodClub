@@ -6,7 +6,7 @@
 
 ## Integrated application milestone (PR #185 and PR #186): verdict
 
-**BLOCKED — SPECIFIC ACCESS, APPROVAL OR REVIEW MISSING.** No defect is open in what could be tested without those. The milestone "certified for merge and supervised UAT" needs the three items marked missing below; none of them may be supplied by the author of the code.
+**NOT CERTIFIED — DEFECTS OPEN.** Hosted run at `623d7967` FAILED: member sign-in through the real UI is ended by the page within a second in a preview deployment (see `HOSTED_EVIDENCE.md`, request 5 result). Independent review and a passing hosted run are also still missing. The milestone "certified for merge and supervised UAT" needs the three items marked missing below; none of them may be supplied by the author of the code.
 
 | Evidence class | State |
 |---|---|

@@ -161,7 +161,29 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
-## Hosted certification request 5 (NOT APPROVED; nothing deployed, nothing written)
+## Hosted certification request 5: result (RAN TO COMPLETION: **FAILED**, one defect; cleanup and rollback verified)
+
+Approved for exact SHA `623d7967de0b0e2a80b0846f26590189f8c3c925`. Hosted evidence only (preview authentication), kept separate from local and CI results.
+
+| Item | Result |
+|---|---|
+| Head check, baseline | head unchanged; `web-pr185` on `e90b4c44`, no staged changes |
+| Re-pin | one-off redeploy `0258d6ba`; read back `623d7967...` (source configuration unchanged) |
+| Runner | `cert-runner-pr185` (`bdea701e`), Dockerfile `ops/certify-runner/Dockerfile`, restart NEVER, no domain, secrets by `${{web-pr185.*}}` reference. First started with `RUNNER_MODE` unset: log "cert-runner is idle ... nothing was written" proved the image loads. Then armed |
+| Isolation (all passed before any write) | not Live; test environment `ba7d32c1`; project `985c07e4`; `environment: preview`; hosted commit equals `623d7967`; same database identity hash `5d398508...e799be`; private host `postgres.railway.internal`; liveness nonce held; run lock held |
+| Release verifier | exit 0 |
+| Remote browser suite | exit 0 (public experience, redirects, mobile width, gate, backoffice scoping, employee separation and the J-series checks) |
+| Database effects (J11-J28) | all passed |
+| `member-session-browser` (member sign-in through the real UI, logout failure and retry) | **exit 1**: `page.waitForFunction` timed out waiting for `data-club-session="ok"` after the first sign-in (line 56). The scoped failure-injection step (3b) was never reached, so **no trigger or function was installed** and the failure-injection path remains hosted-unexercised |
+| Verdict | **FAILED** |
+| Cleanup | `remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Rollback | one-off redeploy `72f87a99`, read back `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`; source configuration and 21 variable names equal the baseline; no staged changes |
+| Post-rollback functional check | the runner, re-pointed at `e90b4c44` (as in run 3), returned **HOSTED VERIFIED**, release verifier 0, remote browser 0, `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Tooling | `cert-runner-pr185` deleted; project service list equals the original |
+
+**Defect found (real, reproduced locally; not a test fault).** In the page's own sign-in the bridge succeeds (`POST /api/club-session` 200), but the page then calls `/api/member-orders` and `/api/member-notifications` with the member-session bearer token and receives **401**; `public/member-auth.js` treats any 401 on those paths as "session ended" and calls `/api/club-session-end`, so the member is signed out within a second. Cause: when `APP_ENV` is not production, `lib/application-auth.js` sends those endpoints to `requirePreviewApiAuth`, which does not accept `wfc_` member-session tokens (only production mode resolves them natively). The local harness never saw it because it has no `PREVIEW_API_AUTH_SECRET`; setting one reproduces the exact timeout locally. Production mode uses the native resolver, so the production path is not shown to be broken, but it has also never been driven through the browser against the real API handlers. Earlier hosted runs (run 3 included) minted tokens directly and did not exercise UI sign-in. Any fix (for example making the preview verifier accept an active native member session for member scopes, or testing the browser journey under production-mode auth on a fenced test deployment) is a code or configuration decision and needs a new candidate and a new approval; the assertion is not to be changed to pass.
+
+## Hosted certification request 5: package (approved and run for `623d7967`; result above)
 
 Identical to request 4 in every respect (target, baseline, isolation proof, execution exclusion, DDL in `FAILURE_INJECTION.md`, acceptance criteria, cleanup, rollback, limits, resources) except:
 - **Candidate:** the head of `feat/integrated-public-experience` stated in full in the PR #186 description and in the approval message. The previous approval for `fe82f2c9` is spent and does not carry over.
