@@ -108,3 +108,15 @@ Why: the authority and read-model fixes changed runtime files after the run at `
 | Limits | Preview tokens stand in for the identity provider; the production OIDC path remains unexercised; the UI page is driven in Chromium inside the runner only if the existing remote suite covers it (it covers API checks). |
 
 Certifier review for this request: backoffice tokens are stateless, 15-minute, in-memory and scrubbed from logs, so they create no database rows and nothing to revoke; fixtures carry the `synthetic-<10 hex>` label and are deleted by label, including a partial seed; the `finally` block always runs cleanup and fails the run on `remaining != 0`; the snapshot previously compared row counts only and now also compares content digests of canonical rows, so a read-only journey that altered a member number, a grant or a binding fails the run. If the runner process is killed before `finally`, labelled rows (including a member session until its expiry) remain and can be removed by running the same label-based cleanup.
+
+## Hosted certification request 3 (synthetic UI, not approved, nothing deployed)
+Purpose: prove the integrated public experience (homepage, `/signin`, `/app`, redirects, shared header, member -> club session, employee entry) on a hosted URL. It adds nothing to production.
+
+* **Candidate SHA**: the exact head of the `feat/integrated-public-experience` PR at approval time, pinned by `EXPECTED_COMMIT_SHA` and read back from `/api/build-info`. If the head moves, the approval lapses.
+* **Baseline**: `web-pr185` deployment `fa7cfa53` at `e90b4c44` (record SHA, variables by name, and service config before any change; digest with `scripts/certify-hosted.mjs snapshot`).
+* **Isolation checks before any write**: target host is `*.up.railway.app` of project `985c07e4`, environment `test` (`ba7d32c1`), never Live; `APP_ENV=preview`; `/api/db-health?probe=isolation-evidence` reports the test database fingerprint, not Live's; Postgres service id equals the test `Postgres`; refuses `workersfoodclub.com` hosts; auth is preview-token only, no production OIDC; `MAIL_MODE=log`, sandbox payments; no Resend key present.
+* **Run**: `tests/e2e/club-browser.mjs` against the pinned URL with synthetic credentials passed by environment variable (never printed). 61 checks passed locally on this head, including 5 new public-experience checks.
+* **Cleanup safeguards**: all rows created carry a run prefix; the certifier deletes by that prefix and then re-takes `snapshot`, which must equal the baseline digests (members, grants, bindings, employee sessions). Failure to match stops the run and is reported, not hidden.
+* **Rollback and post-rollback check**: redeploy `fa7cfa53`, confirm `/api/build-info` returns `e90b4c44`, re-run the 10 backoffice browser checks.
+* **`web-pr185` retention**: kept running until this run (or its refusal) is finished; then cleanup = delete the service and its domain only; shared test database untouched.
+* **Not covered even if it passes**: production OIDC, real email or payments, Live data, DNS, R2.
