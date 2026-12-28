@@ -10,9 +10,9 @@
 
 | Evidence class | State |
 |---|---|
-| Local tests | Passed on the candidate: kernel suite 1228 pass / 0 fail, `failure-injection` 11, `railway-release-control` 14, the four browser suites exit 0 (`member-session-browser` includes logout failure, partial completion and retry). |
+| Local tests | Passed on the candidate: kernel suite pass / 0 fail (see PR #186 description for the count at the candidate head), `failure-injection` 11, `railway-release-control` 14, the four browser suites exit 0 (`member-session-browser` includes logout failure, partial completion and retry). |
 | Exact-head CI | Verified on the final candidate head only (see the PR #186 description for the full SHA and the check results). Earlier heads' results do not transfer. |
-| Hosted preview authentication | Only older candidate `20a04e4e` was hosted-verified. The logout, privacy, release-control and failure-injection changes since are **not** hosted-verified: **MISSING — owner approval of hosted request 4** (`HOSTED_EVIDENCE.md`). |
+| Hosted preview authentication | Only older candidate `20a04e4e` was hosted-verified. The logout, privacy, release-control and failure-injection changes since are **not** hosted-verified: Request 4 was approved for `fe82f2c9` but stopped before any write: the runner image lacked two files (fixed, test added). **MISSING — owner approval of hosted request 5** for the new head (`HOSTED_EVIDENCE.md`). |
 | Real identity-provider verification | Not done; production OIDC is a cutover gate. |
 | Independent review | **MISSING.** No reviewer other than the author has approved either PR; self-review is not counted. |
 | Owner-approved exceptions | Only the earlier #184 merge for supervised UAT. None for #185 or #186. |

@@ -145,7 +145,33 @@ Not covered: production OIDC, real email or payments, Live data, DNS, R2. Nothin
 * Removal, after #185 and #186 are merged and the designated Railway test service is verified on the integrated release: delete `web-pr185` and its temporary domain only. The shared test database (`Postgres`) and the original `web` service are preserved.
 
 
-## Hosted certification request 4: approval package (NOT APPROVED; nothing deployed, nothing written)
+## Hosted certification request 4: result (STOPPED BEFORE ANY SYNTHETIC WRITE; run NOT completed)
+
+Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`, with "stop before writes if any identity, isolation or SHA check fails" and "any code change requires renewed candidate approval". Evidence, kept separate from earlier runs:
+
+| Step | Outcome |
+|---|---|
+| Head check | `feat/integrated-public-experience` was `fe82f2c9...` (unchanged). |
+| Baseline | `web-pr185` (`73da2c5f`), test environment `ba7d32c1`, source `feat/backoffice-foundation` pinned `e90b4c44`, deployment `69c85703` SUCCESS, no staged changes, 21 variable names (values never read). |
+| Candidate deploy | One-off `redeploy` with `commitSha=fe82f2c9...` (the staged-pin path that deployed the branch tip in run 3 was not used). Deployment `333132db` SUCCESS; its `meta.commitHash` read back as `fe82f2c9cc55b28af386489f6202c75c1c1496a2`. Service source configuration was not changed. |
+| Runner | **Not created.** Before creating it, the runner image was reconstructed from the COPY lines of `ops/certify-runner/Dockerfile` and loaded. **Finding:** the image lacks `scripts/failure-injection.mjs` (imported by `certify-hosted.mjs`, so the certifier fails at start with `ERR_MODULE_NOT_FOUND`) and `tests/e2e/member-session-browser.mjs` (which also statically imported the local test harness, absent from the image). The run could not have completed; it would have failed before writing, but there was nothing to certify. |
+| Synthetic writes, failure-injection DDL | **None.** No trigger or function was installed, no row written. |
+| Rollback | One-off `redeploy` with `commitSha=e90b4c44...`; deployment `4fd3079f` SUCCESS, read back `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`. Source configuration, domain and the 21 variable names equal the baseline; no staged changes. A functional post-rollback run was not performed (no runner exists to run it); the evidence for that remains run 3. |
+| Resources | No runner service was created, so none was deleted. Nothing outside `web-pr185` in the test environment was touched. |
+
+Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
+
+## Hosted certification request 5 (NOT APPROVED; nothing deployed, nothing written)
+
+Identical to request 4 in every respect (target, baseline, isolation proof, execution exclusion, DDL in `FAILURE_INJECTION.md`, acceptance criteria, cleanup, rollback, limits, resources) except:
+- **Candidate:** the head of `feat/integrated-public-experience` stated in full in the PR #186 description and in the approval message. The previous approval for `fe82f2c9` is spent and does not carry over.
+- **Runner image:** fixed (the Dockerfile copies `scripts/failure-injection.mjs` and `tests/e2e/member-session-browser.mjs`; the member-session suite loads the local harness only in local mode). A test builds the image tree from the Dockerfile COPY lines and loads every script a hosted run starts.
+- **New first runner step:** the runner is first started with `RUNNER_MODE` unset. Its entrypoint imports the certifier at start, so the log line "cert-runner is idle" proves the image loads before anything is armed; only then is `RUNNER_MODE=certify` set.
+- **Re-pin method:** one-off `redeploy` naming the full SHA (service source configuration unchanged), read back from the deployment's `meta.commitHash` and `/api/build-info`; rollback the same way to `e90b4c44`.
+
+Approval requested (one decision): the same four items as request 4, for the new exact SHA.
+
+## Hosted certification request 4: approval package (approved for `fe82f2c9`; stopped before writes, see the result above; SUPERSEDED by request 5)
 
 **Candidate.** The full 40-character commit SHA is stated in the "Hosted request 4" section of the PR #186 description and in the approval message, because a commit cannot contain its own hash. It is the head of `feat/integrated-public-experience` when this document was committed, and it is the only SHA the run accepts (`EXPECTED_COMMIT_SHA` against `/api/build-info`). Any later commit lapses the approval.
 

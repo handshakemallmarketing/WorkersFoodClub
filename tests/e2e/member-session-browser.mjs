@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { startHarness } from '../node/club-harness.mjs';
 import { installInjection, installInjectionLocal, dropInjections } from '../../scripts/failure-injection.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -19,6 +18,8 @@ if (HOSTED) {
   h = { base: process.env.BASE_URL.replace(/\/$/, ''), db, close: async () => { await db.end(); } }; mid = (n) => `${P}-sj${n}-m`; numberOf = (n) => fx['sj' + n];
   for (let n = 1; n <= 6; n++) assert.ok(numberOf(n), `fixture sj${n} missing`);
 } else {
+  // loaded only locally: the hosted runner image carries neither the harness nor the server code
+  const { startHarness } = await import('../node/club-harness.mjs');
   process.env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE = 'true'; process.env.MEMBER_AUTH_PREVIEW_FIXED_OTP = '123456';
   h = await startHarness({ employeeMode: 'canonical', appEnv: 'preview', selfOrigin: true }); mid = (n) => 'm' + n; numberOf = (n) => '30000000000' + n;
   for (const n of [1, 2, 5, 6]) fixtureToken[n] = await h.membership(n);

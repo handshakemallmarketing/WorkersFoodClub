@@ -103,3 +103,30 @@ test('child processes get secrets only through their environment and their outpu
   const out = r.output.join('\n'); assert.ok(!out.includes('tok-1234567890') && !out.includes('pw-abcdefgh')); assert.match(out, /\[redacted\]/);
   assert.ok(!out.split('\n')[0].includes('tok-') && !out.split('\n')[0].includes('pw-'), 'argv holds only the script path');
 });
+
+// The runner image is built from ops/certify-runner/Dockerfile and contains ONLY what its COPY lines name. A script that imports a file the image lacks
+// would fail before it wrote anything, but it would also make a hosted run impossible; this test builds that file tree and loads every entry the run uses.
+import { mkdtempSync, mkdirSync, cpSync, readFileSync as rf, symlinkSync, writeFileSync as wf } from 'node:fs';
+import { spawnSync as sp } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath as fu } from 'node:url';
+test('the runner image tree can load every script a hosted run starts', () => {
+  const repo = resolve(dirname(fu(import.meta.url)), '../..'); const img = mkdtempSync(join(tmpdir(), 'runner-image-'));
+  for (const line of rf(join(repo, 'ops/certify-runner/Dockerfile'), 'utf8').split('\n').filter((l) => /^COPY /.test(l))) {
+    const parts = line.replace(/^COPY /, '').trim().split(/\s+/), dest = parts.pop(); const toDir = dest.endsWith('/') || parts.length > 1;
+    for (const src of parts) { const to = toDir ? join(img, dest, src.split('/').pop()) : join(img, dest); mkdirSync(dirname(to), { recursive: true }); cpSync(join(repo, src), to, { recursive: true }); }
+  }
+  symlinkSync(join(repo, 'node_modules'), join(img, 'node_modules')); wf(join(img, 'package.json'), '{"type":"module"}');
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_PATH: process.env.NODE_PATH || '' };   // playwright is npm-installed in the image; here it comes from NODE_PATH
+  for (const [file, extra, expect] of [
+    ['scripts/certify-hosted.mjs', {}, null],
+    ['scripts/verify-railway-release.mjs', {}, null],
+    ['scripts/failure-injection.mjs', {}, null],
+    ['tests/e2e/member-session-browser.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // loads its imports, then stops at its own first check, before any network use
+  ]) {
+    const r = sp(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(join(img, file))})`], { cwd: img, env: { ...env, ...extra }, encoding: 'utf8', timeout: 30000 });
+    assert.ok(!/ERR_MODULE_NOT_FOUND|Cannot find module/.test(r.stderr), `${file} imports something the runner image does not contain:\n${r.stderr.slice(0, 400)}`);
+    if (expect) assert.match(r.stderr, expect, file);
+  }
+});
