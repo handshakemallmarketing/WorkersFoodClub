@@ -138,3 +138,8 @@ Hosted evidence only; preview authentication, so the production OIDC path was no
 | Cleanup of tooling | `cert-runner-pr186` deleted and absent from the project service list. `web-pr185` kept running at `e90b4c44` for the owner's cleanup decision |
 
 Not covered: production OIDC, real email or payments, Live data, DNS, R2. Nothing outside the `test` environment was touched.
+
+### `web-pr185` retention decision (owner, 2026-12-28)
+* Retained temporarily, configuration unchanged (pinned `e90b4c44`, deployment `69c85703`, domain `web-pr185-test.up.railway.app`). Retention authorizes no deployment and no test run.
+* Next use: only a separately approved, exact-SHA hosted certification run.
+* Removal, after #185 and #186 are merged and the designated Railway test service is verified on the integrated release: delete `web-pr185` and its temporary domain only. The shared test database (`Postgres`) and the original `web` service are preserved.
