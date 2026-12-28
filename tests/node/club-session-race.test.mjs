@@ -57,9 +57,13 @@ test('POST /api/club-session-check says whether the cookie belongs to this membe
   const h = await startHarness(); try {
     const a = await h.membership(1), b = await h.membership(2); const cookieA = await bridge(h, a); const cookieB = await bridge(h, b);
     const check = async (token, cookie, extra = {}) => { const r = await h.send('/api/club-session-check', { method: 'POST', headers: { authorization: `Bearer ${token}` }, cookie, ...extra }); return { status: r.status, body: await r.json().catch(() => null), setCookie: r.headers.getSetCookie() }; };
-    let r = await check(b, cookieB); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: true }]); assert.equal(r.setCookie.length, 0);
-    r = await check(b, cookieA); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: false }], 'A\'s cookie is not B\'s identity');
-    r = await check(b, undefined); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: false }], 'no cookie: not bound');
+    let r = await check(b, cookieB); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: true, state: 'bound' }]); assert.equal(r.setCookie.length, 0);
+    r = await check(b, cookieA); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: false, state: 'other' }], 'a live other account holds the cookie');
+    r = await check(b, undefined); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: false, state: 'absent' }], 'no cookie: absent');
+    r = await check(b, 'not-a-cookie-the-server-knows'); assert.equal(r.body.state, 'absent');
+    const c3 = await h.membership(3); const cookieC = await bridge(h, c3);
+    await h.db.query(`UPDATE member_session SET state='REVOKED', revoked_at=now() WHERE session_id=$1`, [`member-session:${sha(c3)}`]);
+    r = await check(b, cookieC); assert.deepEqual([r.status, r.body], [200, { ok: true, bound: false, state: 'dead' }], 'a cookie of an ended member session is dead, not another live account');
     r = await check('wfc_forged', cookieB); assert.equal(r.status, 401); assert.ok(!JSON.stringify(r.body).includes('member'), 'no canonical detail');
     r = await check(b, cookieB, { origin: 'https://evil.test' }); assert.equal(r.status, 403);
     assert.equal((await h.send('/api/club-session-check')).status, 405);

@@ -182,7 +182,18 @@ if (REMOTE) {
       BO_CATALOG = sd.secrets.boCatalog; BO_SUPPORT = sd.secrets.boSupport; SUPPORT = sd.secrets.support; BROADCAST = sd.secrets.broadcast; EXPIRED = sd.secrets.expired; VALID_MEMBER = sd.secrets.validToken; REVOKED_MEMBER = sd.secrets.revokedToken;
       FIX = Object.fromEntries(Object.entries(sd.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }]));
     } });
+    // A run that skipped a check must not look like a pass: the local journey has exactly this many named checks.
+    const EXPECTED_LOCAL_CHECKS = 61; assert.equal(results.length, EXPECTED_LOCAL_CHECKS, `expected ${EXPECTED_LOCAL_CHECKS} checks, ${results.length} completed`);
     console.log(`\n${results.length} browser checks passed`);
   } catch (e) { console.error('FAILED:', e.message); process.exitCode = 1; }
-  finally { server?.closeAllConnections(); server?.close(); await ext?.close(); await db.end(); await admin.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`); await admin.end(); }
+  // Teardown. pg's pool.end() resolves as soon as it has asked each connection to close, not when Postgres has seen them close, so dropping the scratch database WITH (FORCE) straight
+  // away terminated connections that were still closing and the pools logged "terminating connection due to administrator command" (57P01) after the summary line (or, for this
+  // file's own pool, which has no error handler, crashed with exit 1). Close every pool, then wait until the server reports no connection to the scratch database, and only then drop it.
+  // FORCE stays as a safety net, and if anything is still connected the run says so instead of staying silent.
+  finally {
+    server?.closeAllConnections(); server?.close(); await ext?.close(); await (await import('../../packages/db/index.mjs')).closeAll(); await db.end();
+    let left = -1; for (let i = 0; i < 50; i += 1) { left = (await admin.query('SELECT count(*)::int n FROM pg_stat_activity WHERE datname = $1', [NAME])).rows[0].n; if (left === 0) break; await new Promise((r) => setTimeout(r, 100)); }
+    if (left !== 0) console.error(`teardown: ${left} connection(s) to ${NAME} still open after 5 s; dropping with FORCE`);
+    await admin.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`); await admin.end();
+  }
 }

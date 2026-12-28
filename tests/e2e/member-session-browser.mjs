@@ -224,26 +224,26 @@ try {
     await assertIdentity(page, 2, '11a before the stale response');
     gA.release(); await page.waitForTimeout(800);   // the stale response for A is delivered (or, aborted, dropped) now
     await assertIdentity(page, 2, '11a after the stale response');
-    // abort is not proof that the cookie jar was spared: put A's cookie in the jar the way a late Set-Cookie would, then bring the window back into view
+    // abort is not proof that the cookie jar was spared: put A's cookie in the jar the way a late Set-Cookie would. The window must NOT silently take the cookie back for B: it
+    // stops acting as B, says why, and only an explicit sign-in switches.
     const aCookie = cookieOf(heldA[0].setCookie); assert.ok(aCookie, 'the held response carried A\'s cookie');
     await ctx.addCookies([{ name: 'session', value: aCookie, url: h.base, httpOnly: true, secure: h.base.startsWith('https') }]);
     assert.equal(await meOf(page), null, 'A\'s ended club session signs nobody in: a late cookie for it is inert');
-    await page.waitForTimeout(2100);   // the page re-checks at most every 2 seconds
+    await page.waitForTimeout(1100);   // the page re-checks at most once a second
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    for (let i = 0; i < 50 && !(await meOf(page)); i++) await page.waitForTimeout(100);   // the reconciliation runs asynchronously: wait for the cookie to be B's again
-    await assertIdentity(page, 2, '11a after reconciliation');
-    await reload(page, 2, '11a'); await assertIdentity(page, 2, '11a after reload');
-    assert.equal((await newest(1)).state, 'REVOKED', 'A\'s member session ended with the sign-out'); assert.equal((await newest(2)).state, 'ACTIVE', 'B\'s member session is untouched');
-    ok('stale response for the account the person left cannot remove or replace the current account\'s session; a late cookie is inert and reconciled'); await ctx.close();
+    await page.waitForFunction(() => document.body.dataset.identityChange, null, { timeout: 8000 });
+    await page.waitForTimeout(800);
+    assert.equal(await meOf(page), null, '11a: focus did not take the cookie back for B'); assert.equal(await clubState(page), 'none'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
+    assert.equal((await newest(2)).state, 'REVOKED', 'B\'s tab ended its own member session when the identity changed'); assert.equal(await clubRows(2), 0, 'no club session was opened for B');
+    assert.notEqual(await page.evaluate(async () => (await fetch('/api/member-orders', { cache: 'no-store' })).status), 200, 'the stopped tab no longer acts as B');
+    await page.locator('#auth-chip').click(); await page.getByText(/signed out of your account|signed out in another tab/).waitFor();   // the dialog says why
+    await inPageSignIn(page, 2); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    await assertIdentity(page, 2, '11a after the explicit sign-in'); await reload(page, 2, '11a'); await assertIdentity(page, 2, '11a after reload');
+    assert.equal((await newest(1)).state, 'REVOKED', 'A\'s member session ended with the sign-out'); assert.equal((await newest(2)).state, 'ACTIVE', 'the new member session for B is live');
+    ok('stale response for the account the person left cannot remove or replace the current account\'s session; a surprise cookie stops the window, never reclaimed silently; explicit sign-in switches'); await ctx.close();
 
-    // 11b. a stale FAILURE for A arrives after B is established: B is untouched
-    ({ ctx, page } = await open()); const gF = gate(); const heldF = await script(page, [{ hold: gF, outcome: 503 }, 'pass']);
-    await signIn(page, 5); await waitHeld(heldF, 1); await inPageSignOut(page); await inPageSignIn(page, 6); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
-    gF.release(); await page.waitForTimeout(800); await assertIdentity(page, 6, '11b after the stale failure', 5); await reload(page, 6, '11b'); assert.equal((await newest(6)).state, 'ACTIVE');
-    ok('a stale bridge failure leaves the current account untouched'); await ctx.close();
-
-    // 11c. repeated switching A, B, A with the earlier responses released out of order: the last account wins everywhere
-    ({ ctx, page } = await open()); const g1 = gate(), g2 = gate(); const held = await script(page, [{ hold: g1 }, { hold: g2 }, 'pass']);
+    // 11b/11c. repeated switching A, B, A with the earlier responses released out of order (the first is a stale failure, the second a stale success): the last account wins everywhere
+    ({ ctx, page } = await open()); const g1 = gate(), g2 = gate(); const held = await script(page, [{ hold: g1, outcome: 503 }, { hold: g2 }, 'pass']);   // the first response is a stale FAILURE, the second a stale success
     await signIn(page, 5); await waitHeld(held, 1); await inPageSignOut(page); await inPageSignIn(page, 6); await waitHeld(held, 2); await inPageSignOut(page); await inPageSignIn(page, 5);
     await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, 5, '11c before the stale responses', 6);
     g2.release(); await page.waitForTimeout(400); g1.release(); await page.waitForTimeout(800);
@@ -267,6 +267,30 @@ try {
     assert.equal(await clubState(page), 'unavailable'); assert.equal((await newest(2)).state, 'ACTIVE', 'the member session itself is fine');
     await page.locator('#club-bridge-retry').click(); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, 2, '11e after the retry', 1);
     await reload(page, 2, '11e'); ok('a delayed failed bridge and its retry end on the server-backed identity'); await ctx.close();
+
+    // ---- 12. one active member identity per browser profile: two tabs of one profile
+    // 12a. tab 1 is still bridging as member 1 (its response held) when tab 2 signs in as member 5; the held response is then released. The browser has ONE cookie, so exactly one
+    // identity survives; the other tab stops, says why, and never takes the cookie back by itself.
+    ({ ctx, page } = await open()); const gT = gate(); const heldT = await script(page, [{ hold: gT }]);
+    await signIn(page, 1); await waitHeld(heldT, 1); assert.equal(await clubState(page), 'pending');
+    const tab2 = await ctx.newPage(); await tab2.goto(h.base + '/app'); await tab2.locator('#auth-chip').click(); await tab2.waitForTimeout(500); if (await tab2.getByRole('button', { name: 'Verify to place orders' }).count()) await tab2.getByRole('button', { name: 'Verify to place orders' }).click(); await inPageSignIn(tab2, 5);   // switching is an explicit sign-in await tab2.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    gT.release(); await page.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: 8000 });
+    assert.equal(await clubState(page), 'none', '12a: the earlier tab stopped'); assert.match(await meOf(tab2), nameOf(5), '12a: the cookie-backed identity is the account that is signed in'); assert.doesNotMatch(await meOf(tab2), nameOf(1));
+    assert.equal(await clubState(tab2), 'ok'); assert.equal(await tab2.locator('#authlink').innerText(), 'My account'); assert.equal(await page.locator('#authlink').innerText(), 'My account', 'both tabs show the one account the server knows');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
+    assert.match(await meOf(page), nameOf(5), '12a: focusing the stopped tab did not take the cookie'); assert.equal(await clubState(page), 'none');
+    assert.equal((await newest(1)).state, 'REVOKED', 'the stopped tab ended its own member session'); assert.equal((await newest(5)).state, 'ACTIVE', 'the signed-in account is untouched');
+    await page.reload(); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(page), nameOf(5), '12a: after reload the page shows the server identity');
+    await assertIdentity(tab2, 5, '12a final', 1); ok('two tabs: the earlier tab, even with a delayed response, stops and agrees with the server-backed account; reload shows that account'); await ctx.close();
+
+    // 12b. plain two-tab switch: the later explicit sign-in wins, the earlier tab stops at once (no focus needed) and its account actions are refused
+    ({ ctx, page } = await open()); const tabB = await ctx.newPage(); await tabB.goto(h.base + '/app');   // tab B knows of no account yet
+    await signIn(page, 5); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, 5, '12b tab 1 alone', 6);
+    await tabB.locator('#auth-chip').click(); await inPageSignIn(tabB, 6); await tabB.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    await page.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: 8000 });
+    assert.equal(await clubState(page), 'none'); assert.notEqual(await page.evaluate(async () => (await fetch('/api/member-orders', { cache: 'no-store' })).status), 200, '12b: the stopped tab cannot act as member 5');
+    assert.equal((await newest(5)).state, 'REVOKED'); assert.equal((await newest(6)).state, 'ACTIVE'); assert.match(await meOf(tabB), nameOf(6)); assert.match(await meOf(page), nameOf(6), '12b: the stopped tab reads the same server identity');
+    await page.locator('#auth-chip').click(); await page.getByText(/Another account is now signed in in this browser/).waitFor(); ok('plain two-tab switch: later sign-in wins, the earlier tab stops at once and says why'); await ctx.close();
   }
 } finally { await browser.close(); await h.close(); }
 console.log('member-session-browser: all checks passed');

@@ -29,6 +29,6 @@
   };
   window.addEventListener('foodclub:auth-state', (e) => {
     const state = e.detail?.clubSession || 'none';
-    setLink(state === 'ok'); note(NOTES[state] || '');
+    setLink(state === 'ok' || e.detail?.clubSignedIn === true); note(NOTES[state] || '');   // clubSignedIn: the browser's club cookie signs someone in even though this page holds no member credential (another tab's account)
   });
 })();

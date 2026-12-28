@@ -158,5 +158,15 @@ export async function clubSessionCheck(pool, req, res, { origin }) {
   if (!member.ok) return send(member.status, { error: member.error });
   const cookie = cookieToken(req);
   let row; try { row = cookie ? (await pool.query('SELECT member_session_id FROM club.sessions WHERE token_hash = $1 AND expires_at > $2', [SHA_B64(cookie), Date.now()])).rows[0] : null; } catch (e) { console.error('club session check failed', { code: e?.code }); return send(503, { error: 'CLUB_SESSION_FAILED' }); }
-  return send(200, { ok: true, bound: !!row && row.member_session_id === member.sessionId });
+  // state says what the browser's cookie is, without revealing whose: bound (this member session's), other (a different member session that is still live),
+  // dead (a club session whose member session has ended) or absent (no cookie, or none the server knows). The page uses it to STOP, never to take the cookie back.
+  let state = 'absent';
+  if (row) {
+    if (row.member_session_id === member.sessionId) state = 'bound';
+    else {
+      let live = false; try { live = row.member_session_id != null && (await pool.query(`SELECT 1 FROM public.member_session WHERE session_id = $1 AND state = 'ACTIVE' AND revoked_at IS NULL AND expires_at > now()`, [row.member_session_id])).rowCount > 0; } catch (e) { console.error('club session check failed', { code: e?.code }); return send(503, { error: 'CLUB_SESSION_FAILED' }); }
+      state = live ? 'other' : 'dead';
+    }
+  }
+  return send(200, { ok: true, bound: state === 'bound', state });
 }
