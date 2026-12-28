@@ -46,8 +46,12 @@
   const notice = (text) => el('p', { class: 'state muted', role: 'status', text });
   function relationships(list) {
     if (!list.length) return el('p', { class: 'state muted', text: 'No relationships recorded.' });
-    return table(['Type', 'Linked record', 'Status', 'Since', 'Until', 'Recorded by'], list.map((r) => ({ cells: [r.type, (r.label || '') + (r.to ? ' · ' + r.to : ''), r.status, when(r.since), when(r.until), r.provenance] })));
+    return table(['Type', 'Linked record', 'Scope', 'Status', 'Since', 'Until', 'Recorded by'], list.map((r) => ({ cells: [r.type, (r.label || '') + (r.to ? ' · ' + r.to : ''), r.scope || '—', r.status, when(r.since), when(r.until), r.provenance] })));
   }
+  // A failed history read is its own state: it must never read as "no events".
+  const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+  function auditFailed(e) { return el('p', { class: 'state', role: 'alert', text: 'The audit timeline could not be loaded. ' + explain(e) + ' The records above are shown without their history; reload to try again.' }); }
+  function history(a) { return a.error ? auditFailed(a.error) : timeline(a.value.events, a.value.truncated); }
   function timeline(events, truncated) {
     if (!events.length) return el('p', { class: 'state muted', text: 'No administrative events recorded.' });
     if (truncated) return el('div', {}, table(['When', 'Source', 'Event', 'Subject', 'By', 'Outcome'], events.map((e) => ({ cells: [when(e.at), e.source, e.event, e.subject, e.actor, e.outcome] }))), notice('Older events exist than are shown here.'));
@@ -55,7 +59,7 @@
   }
 
   function openPerson(id) {
-    show(() => Promise.all([api({ view: 'person', id }), api({ view: 'audit', id }).catch(() => ({ events: [] }))]), ([d, a]) => {
+    show(() => Promise.all([api({ view: 'person', id }), settle(api({ view: 'audit', id }))]), ([d, a]) => {
       const p = d.person;
       view.replaceChildren(
         el('button', { type: 'button', onclick: () => go('people'), text: '← People' }),
@@ -65,11 +69,11 @@
         el('h3', { text: 'Memberships' }), table(['Membership', 'Member number', 'State', 'Standing', 'Established', 'Ended'], d.memberships.map((m) => ({ cells: [m.membershipId, m.publicMemberId, m.state, m.standing, when(m.establishedAt), when(m.endedAt)] }))),
         el('h3', { text: 'Relationships' }), relationships(d.relationships),
         el('h3', { text: 'Support cases' }), table(['Case', 'State', 'Category', 'Opened'], d.supportCases.map((c) => ({ cells: [c.caseId, c.state, c.category, when(c.openedAt)] }))),
-        el('h3', { text: 'Audit timeline' }), timeline(a.events, a.truncated));
+        el('h3', { text: 'Audit timeline' }), history(a));
     });
   }
   function openThing(id) {
-    show(() => Promise.all([api({ view: 'thing', id }), api({ view: 'audit', id }).catch(() => ({ events: [] }))]), ([d, a]) => {
+    show(() => Promise.all([api({ view: 'thing', id }), settle(api({ view: 'audit', id }))]), ([d, a]) => {
       const t = d.thing;
       view.replaceChildren(
         el('button', { type: 'button', onclick: () => go('things'), text: '← Things' }),
@@ -77,7 +81,7 @@
         el('p', { text: 'SKU ' + t.sku + ' · ' + (t.active ? 'Active' : 'Inactive') + ' · ' + (t.categoryName || 'no category') + ' · unit ' + (t.baseUnit || '—') }),
         el('h3', { text: 'Relationships' }), relationships(d.relationships),
         el('h3', { text: 'Offers' }), table(['Offer', 'Status', 'Quantity', 'Fulfilment', 'Price (minor)'], d.offers.map((o) => ({ cells: [o.name, o.status, o.unit, o.fulfillment, o.priceMinor == null ? '—' : o.priceMinor + ' ' + (o.currency || '')] }))),
-        el('h3', { text: 'Audit timeline' }), timeline(a.events, a.truncated));
+        el('h3', { text: 'Audit timeline' }), history(a));
     });
   }
 
@@ -103,13 +107,26 @@
   });
   nav.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 
-  (async () => {
+  // Sections load for whoever is signed in now and are withdrawn when sign-in changes or ends. A slower, older
+  // answer for a previous identity is discarded rather than shown.
+  let loadSeq = 0;
+  function withdraw(message) {
+    can = { people: false, things: false, audit: false, roles: false };
+    nav.hidden = true; form.hidden = true; view.replaceChildren(); access.textContent = message;
+    for (const b of nav.querySelectorAll('button')) { b.hidden = false; b.removeAttribute('aria-current'); }
+  }
+  async function load() {
+    const seq = ++loadSeq;
+    withdraw('Verifying your authority…');
     try {
       const c = await api({ view: 'capabilities' });
+      if (seq !== loadSeq) return;
       can = c.can; access.textContent = 'Signed in. Sections shown match your current authority.';
       nav.hidden = false; form.hidden = false;
       for (const b of nav.querySelectorAll('button')) { const v = b.dataset.view; if ((v === 'people' && !can.people) || (v === 'things' && !can.things) || (v === 'audit' && !can.audit) || (v === 'search' && !can.people && !can.things)) b.hidden = true; }
       go('search');
-    } catch (e) { access.textContent = explain(e); }
-  })();
+    } catch (e) { if (seq === loadSeq) withdraw(explain(e)); }
+  }
+  window.addEventListener('foodclub:auth-state', load);
+  load();
 })();
