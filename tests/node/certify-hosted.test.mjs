@@ -22,6 +22,11 @@ const count = async (sql) => (await h.db.query(sql)).rows[0].n;
 const fakeRun = (calls) => async ({ script, env, label }) => {
   calls.push({ label, script, envKeys: Object.keys(env) });
   if (label === 'release-verifier') return { label, exitCode: 0, output: ['rehearsal'] };
+  if (label === 'member-session-browser') {   // the real suite drives Chromium; here only its inputs are checked: six labelled, phone-verifiable synthetic members and the run label
+    assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); const fx = JSON.parse(env.SESSION_JOURNEY_FIXTURES); assert.deepEqual(Object.keys(fx).sort(), ['sj1', 'sj2', 'sj3', 'sj4', 'sj5', 'sj6']);
+    const rows = (await h.db.query(`SELECT count(*)::int n FROM membership_application WHERE application_id LIKE $1 AND phone IS NOT NULL`, [env.SESSION_JOURNEY_LABEL + '-sj%'])).rows[0].n; assert.equal(rows, 6);
+    return { label, exitCode: 0, output: ['rehearsal'] };
+  }
   const fx = JSON.parse(env.CROSSWALK_FIXTURES); const V = fx.valid;
   const ent = await h.send('/api/club-employee-session', { method: 'POST', headers: { authorization: 'Bearer ' + env.SUPPORT_TEST_TOKEN } }); assert.equal(ent.status, 200);
   const cookie = h.cookieOf(ent); const post = (f) => h.send('/api/crosswalk/confirm', { method: 'POST', cookie, body: JSON.stringify({ account_id: f.account_id, membership_id: f.membership_id, version: f.version }) });
@@ -43,7 +48,7 @@ test('a full run seeds only labelled synthetic rows, the effects verify, cleanup
   assert.deepEqual([await count('SELECT count(*)::int n FROM application_membership'), await count('SELECT count(*)::int n FROM club.users')], before, 'nothing but the synthetic rows was touched, and those are gone');
   assert.equal(await count(`SELECT count(*)::int n FROM member_session WHERE session_id LIKE 'member-session:%' AND membership_id LIKE 'synthetic-%'`), 0);
   const json = JSON.stringify(report); assert.ok(!json.includes('rehearsal-pw') && !json.includes(SECRET) && !json.includes(dbUrl) && !/wfc_[A-Za-z0-9_-]{20,}/.test(json), 'the report carries no secret');
-  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser']);
+  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser', 'member-session-browser']);
 });
 
 test('isolation fails closed: wrong project, Live environment, wrong commit, a different database, wrong password, production host', async () => {

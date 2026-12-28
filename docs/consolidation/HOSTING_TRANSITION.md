@@ -1,27 +1,26 @@
 # Hosting transition package (prepared, **nothing executed, nothing authorized**)
 
-Goal: Railway is the only runtime and scheduler; Cloudflare keeps DNS, protection and approved storage; GitHub is the only source. This file is the dependency-checked plan. No Vercel setting, Railway setting, DNS record or job was changed to produce it.
+Goal: Railway is the only runtime and scheduler; Cloudflare keeps DNS, protection and approved storage; GitHub is the only source.
 
-## 1. Dependencies on Vercel, and the Railway equivalent
-| Dependency | Where | Railway equivalent | State |
-|---|---|---|---|
-| Production deployments on every push to `main` | Vercel GitHub integration | Railway deploys only on explicit approval of an exact SHA (never automatic from `main`) | Equivalent exists for `web`/`web-pr185`; Live has no `web` service yet. **Gap.** |
-| `vercel.json` rewrites | `server/index.mjs` | unchanged, read by the Railway server; `redirects` added this branch | Keep the file. Only `crons` becomes obsolete. |
-| Crons `/api/membership-renewal-cron` 06:00, `/api/offer-intent-purge` 04:00 | `vercel.json` | Two Railway cron services calling the same handlers once each | Earlier empty services were deleted (verified). To be created only after approval; must not run while Vercel crons are live (double execution). Concurrency is safe (`cron-concurrent-execution.test.mjs`, renewal race fixed in `9a4f2d1`), but ownership must still be single. |
-| Environment detection | `lib/app-environment.js` | `APP_ENV=production` or `preview` set explicitly on Railway | Test env sets it; Live must set `production` only at cutover. |
-| Release workflows using `VERCEL_TOKEN` and writing Vercel env vars | five workflows (containment, recovery, recovery guard, activation, rc3 identity preflight) | Rewrite to read and set Railway variables by reference, same exact-SHA and executive-approval gates | **Not done.** They stay disabled-in-effect while Vercel is paused; deleting them needs its own approval and a replacement with a test. |
-| Exact-SHA release verification | `/api/build-info` | Railway exposes the deployed commit; `certify-hosted.mjs` pins it | Works on Railway today (hosted run 3). |
-| Auth callbacks, asset URLs, generated links | `PUBLIC_ORIGIN` | set to `https://workersfoodclub.com` at cutover; tests assert no Vercel/Railway hostname in canonical links | Local test only. |
-| Preview deployments | Vercel previews | Out of scope here; treat separately. `web-pr185` plays that role on Railway. | |
+**Vercel is disconnected by the owner and is not to be reconnected.** It is not an active blocker, a hosting option or a pending decision. What remains of it is recorded once, in `LEGACY_VERCEL.md`, and is not on any gate list.
 
-## 2. Staged plan to stop redundant Vercel production work (each stage separately approved)
-1. Keep the project paused (current state, observed 503). No change.
-2. Owner reads Vercel `DATABASE_URL` targets and tells us whether the external database holds real records (resolves the open finding).
-3. If it holds real records: export and reconcile it into the cutover inventory before anything is deleted. If not: record it as disposable.
-4. Create Railway crons (test env first), observe one scheduled run each on synthetic data.
-5. At cutover only: remove Vercel `crons`, then disconnect the GitHub integration, then archive the project. Deleting the Vercel project is last and irreversible; the Worker stays until the gates in CUTOVER.md pass.
+## 1. What the application depends on, and where it lives now
+| Concern | Where it lives now | State |
+|---|---|---|
+| Runtime | `server/index.mjs` on Railway; deploys only on explicit approval of an exact SHA, never automatic from `main` | `web`/`web-pr185` exist in `test`; Live has no `web` service yet (cutover gate) |
+| Routing (rewrites, redirects) | `config/routes.json`, read by `server/index.mjs` (replaces the routing half of the retired `vercel.json`, which was deleted) | done, tested |
+| Scheduled jobs | `config/jobs.json` defines `membership-renewal-cron` (`0 6 * * *`) and `offer-intent-purge` (`0 4 * * *`); each has exactly one scheduler owner, a Railway cron service, once approved | defined; nothing scheduled |
+| Environment detection | `lib/app-environment.js`; `APP_ENV=production` or `preview` set explicitly on Railway | test sets it; Live sets `production` only at cutover |
+| Release controls | `scripts/railway-release-control.mjs` and two manual-dispatch workflows (`RELEASE_CONTROL_RAILWAY.md`); enabling access stays hand-entered by policy | written, tested against a recorded transport, not run |
+| Exact-SHA verification | `/api/build-info` and `certify-hosted.mjs` | works on Railway (hosted run 3) |
+| Links and callbacks | `PUBLIC_ORIGIN`, set to `https://workersfoodclub.com` at cutover; tests assert no hosting hostname in canonical links | local test only |
+| Previews | `web-pr185` on Railway `test` | retained until #185 and #186 merge (owner decision) |
 
-## 3. Backup and scheduler changes
+## 2. Backup and scheduler changes (each separately approved)
 * Live `live-db-backup` runs only on 29 February; move to a daily schedule on approval, then run one restore with `backup/restore-verify.sh` against an isolated server and keep the PASS/FAIL output.
 * `backup-watch` on Live must alert on a missing run; verify by a deliberate staleness test on `test` first.
-* Evidence so far: restore script and its 4 tests pass locally and in CI; no restore of a real Live dump has been run.
+* Evidence so far: restore script and its tests pass locally and in CI; no restore of a real Live dump has been run.
+* Jobs and backups steps, with rollback, are in `OPERATIONAL_GAPS.md` ("Transition").
+
+## 3. Cutover is separate
+DNS, the Worker retirement, the Live `web` service and real authentication are gated in `CUTOVER.md`; none of them depends on any Vercel action.

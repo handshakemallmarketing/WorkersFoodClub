@@ -6,34 +6,44 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { startHarness } from '../node/club-harness.mjs';
 
-process.env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE = 'true'; process.env.MEMBER_AUTH_PREVIEW_FIXED_OTP = '123456';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const h = await startHarness({ employeeMode: 'canonical', appEnv: 'preview', selfOrigin: true });
+// Two modes, one journey. LOCAL: the real server on a scratch database. HOSTED (BASE_URL set): the pinned Railway test service, with synthetic members
+// that scripts/certify-hosted.mjs seeded under the run label (SESSION_JOURNEY_LABEL, SESSION_JOURNEY_FIXTURES) and removes afterwards.
+const HOSTED = Boolean(process.env.BASE_URL);
+let h, mid, numberOf, GATE = 'rehearsal-pw'; const fixtureToken = {};
+if (HOSTED) {
+  const pg = (await import('pg')).default; const fx = JSON.parse(process.env.SESSION_JOURNEY_FIXTURES || '{}'); const P = process.env.SESSION_JOURNEY_LABEL;
+  assert.match(String(P), /^synthetic-[0-9a-f]{10}$/, 'hosted mode needs the run label'); GATE = process.env.SITE_PASSWORD || '';
+  const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  h = { base: process.env.BASE_URL.replace(/\/$/, ''), db, close: async () => { await db.end(); } }; mid = (n) => `${P}-sj${n}-m`; numberOf = (n) => fx['sj' + n];
+  for (let n = 1; n <= 6; n++) assert.ok(numberOf(n), `fixture sj${n} missing`);
+} else {
+  process.env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE = 'true'; process.env.MEMBER_AUTH_PREVIEW_FIXED_OTP = '123456';
+  h = await startHarness({ employeeMode: 'canonical', appEnv: 'preview', selfOrigin: true }); mid = (n) => 'm' + n; numberOf = (n) => '30000000000' + n;
+  for (const n of [1, 2, 5, 6]) fixtureToken[n] = await h.membership(n);
+  await h.membership(3, { state: 'INACTIVE', standing: 'INITIAL_FEE_DUE' }); await h.membership(4, { email: 'shared4@example.test' });
+  await h.db.query(`INSERT INTO club.users (name,email,party_size,pw_hash,pw_salt,email_verified,unsub_key) VALUES ('Someone Else','shared4@example.test',1,'!x','s',1,'k4')`);
+  for (const n of [1, 2, 3, 4, 5, 6]) await h.db.query(`UPDATE membership_application SET phone=$2 WHERE resulting_membership_id=$1`, ['m' + n, '+23355500000' + n]);
+}
+const nameOf = (n) => new RegExp(HOSTED ? `Synthetic sj${n}\\b` : `Person ${n}\\b`);
 const ok = (m) => console.log('ok - ' + m);
 const sha = (v) => createHash('sha256').update(v).digest('hex');
-const publicId = (n) => '30000000000' + n;
-const addPhone = (n) => h.db.query(`UPDATE membership_application SET phone=$2 WHERE resulting_membership_id=$1`, ['m' + n, '+23355500000' + n]);
-// members: 1 and 2 active; 3 restricted (payment due); 4 has a club account with the same verified email (needs a staff check)
-const fixture = {}; for (const n of [1, 2, 5, 6]) fixture[n] = await h.membership(n);
-await h.membership(3, { state: 'INACTIVE', standing: 'INITIAL_FEE_DUE' });
-await h.membership(4, { email: 'shared4@example.test' });
-await h.db.query(`INSERT INTO club.users (name,email,party_size,pw_hash,pw_salt,email_verified,unsub_key) VALUES ('Someone Else','shared4@example.test',1,'!x','s',1,'k4')`);
-for (const n of [1, 2, 3, 4, 5, 6]) await addPhone(n);
-
 const browser = await chromium.launch();
 const open = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.request.post(h.base + '/_site-gate', { form: { password: 'rehearsal-pw' }, maxRedirects: 0 }).catch(() => {});
+  await ctx.request.post(h.base + '/_site-gate', { form: { password: GATE }, maxRedirects: 0 }).catch(() => {});
   const page = await ctx.newPage(); const calls = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (r.method() === 'POST' && /^\/api\/(club-session|club-session-end|member-session-end)$/.test(u.pathname)) calls.push(u.pathname); });
   return { ctx, page, calls };
 };
 const clubState = (page) => page.evaluate(() => document.body.dataset.clubSession);
+// the preview provider shows the code in the dialog (MEMBER_AUTH_PREVIEW_EXPOSE_CODE); it is a test provider, not a real identity provider
+async function previewCode(page) { const t = await page.locator('#auth-modal-body code').innerText(); const m = /(\d{6})/.exec(t); assert.ok(m, 'preview code shown'); return m[1]; }
 async function signIn(page, n) {
   await page.goto(h.base + '/signin'); await page.locator('.choice a.btn[href="/app#signin"]').click(); await page.waitForURL('**/app#signin');
   await page.locator('#auth-modal').waitFor({ state: 'visible' });
-  await page.getByPlaceholder('Member Number').fill(publicId(n)); await page.getByRole('button', { name: 'Send phone verification code' }).click();
-  await page.getByPlaceholder('6-digit code').fill('123456');
+  await page.getByPlaceholder('Member Number').fill(numberOf(n)); await page.getByRole('button', { name: 'Send phone verification code' }).click();
+  await page.getByPlaceholder('6-digit code').fill(await previewCode(page));
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
 }
 const signedInAs = async (page) => { const r = await page.request.get(h.base + '/account', { maxRedirects: 0 }); return r.status() === 200 ? r.text() : ''; };
@@ -44,7 +54,7 @@ try {
   await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.equal(await clubState(page), 'ok');
   assert.equal(calls.filter((c) => c === '/api/club-session').length, 1, 'one bridge request for one sign-in');
   ok('member sign-in through /signin: the page opened the club session itself');
-  await page.goto(h.base + '/account'); await page.getByRole('heading', { name: /Welcome/ }).waitFor(); assert.match(await page.content(), /Person 1/);
+  await page.goto(h.base + '/account'); await page.getByRole('heading', { name: /Welcome/ }).waitFor(); assert.match(await page.content(), nameOf(1));
   for (const p of ['/announcements', '/events']) { const r = await page.goto(h.base + p); assert.equal(r.status(), 200, p + ' opens for a signed-in member'); }
   ok('account, announcements and events open');
   await page.goto(h.base + '/'); await page.locator('#authlink', { hasText: 'My account' }).waitFor();
@@ -59,27 +69,27 @@ try {
   await page.locator('#auth-chip').click(); await page.getByRole('button', { name: 'Sign out' }).click();
   await page.waitForFunction(() => document.body.dataset.clubSession === 'none');
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null, 'club cookie no longer signs anyone in');
-  assert.notEqual((await page.request.get(h.base + '/account', { maxRedirects: 0 })).status(), 200, '/account refuses a signed-out browser'); assert.doesNotMatch(await signedInAs(page), /Person 1/);
-  assert.equal((await h.db.query(`SELECT count(*)::int n FROM member_session WHERE membership_id='m1' AND state='ACTIVE' AND expires_at>now() AND session_id<>'member-session:${sha(fixture[1])}'`)).rows[0].n, 0, 'the canonical member session is revoked');
-  assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions`)).rows[0].n, 0, 'no club session remains');
+  assert.notEqual((await page.request.get(h.base + '/account', { maxRedirects: 0 })).status(), 200, '/account refuses a signed-out browser'); assert.doesNotMatch(await signedInAs(page), nameOf(1));
+  assert.equal((await h.db.query(`SELECT count(*)::int n FROM member_session WHERE membership_id='${mid(1)}' AND state='ACTIVE' AND expires_at>now() AND session_id<>'member-session:${sha(fixtureToken[1] || 'none')}'`)).rows[0].n, 0, 'the canonical member session is revoked');
+  assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id IN (SELECT session_id FROM member_session WHERE membership_id=$1)`, [mid(1)])).rows[0].n, 0, 'no club session remains');
   await page.goto(h.base + '/'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
   ok('sign-out revokes the member session, removes the club session and clears the cookie');
   // ---- 3. a different member on the same browser sees none of the previous member's data
   await signIn(page, 2); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
   await page.goto(h.base + '/account'); await page.getByRole('heading', { name: /Welcome/ }).waitFor();
-  const html = await page.content(); assert.match(html, /Person 2/); assert.doesNotMatch(html, /Person 1/); ok('signing in as another member shows only that member');
+  const html = await page.content(); assert.match(html, nameOf(2)); assert.doesNotMatch(html, nameOf(1)); ok('signing in as another member shows only that member');
   await ctx.close();
 
   // ---- 4. double click on the verify button opens one club session
   ({ ctx, page, calls } = await open()); const bridgeCalls = []; page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/club-session') bridgeCalls.push(1); });
-  await page.goto(h.base + '/app#signin'); await page.getByPlaceholder('Member Number').fill(publicId(5)); await page.getByRole('button', { name: 'Send phone verification code' }).click();
-  await page.getByPlaceholder('6-digit code').fill('123456'); await page.getByRole('button', { name: 'Verify and sign in' }).dblclick();
+  await page.goto(h.base + '/app#signin'); await page.getByPlaceholder('Member Number').fill(numberOf(5)); await page.getByRole('button', { name: 'Send phone verification code' }).click();
+  await page.getByPlaceholder('6-digit code').fill(await previewCode(page)); await page.getByRole('button', { name: 'Verify and sign in' }).dblclick();
   await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await page.waitForTimeout(300);
-  assert.equal(bridgeCalls.length, 1, 'exactly one /api/club-session request'); assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id LIKE 'member-session:%' AND user_id=(SELECT account_id FROM club.identity_crosswalk WHERE canonical_membership_id='m5')`)).rows[0].n, 1);
+  assert.equal(bridgeCalls.length, 1, 'exactly one /api/club-session request'); assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id LIKE 'member-session:%' AND user_id=(SELECT account_id FROM club.identity_crosswalk WHERE canonical_membership_id='${mid(5)}')`)).rows[0].n, 1);
   ok('verify double-click and the auth-state event produce a single bridge request and a single club session');
 
   // ---- 5. revocation while signed in: the next protected call returns the page to a clean signed-out state
-  await h.db.query(`UPDATE member_session SET state='REVOKED', revoked_at=now() WHERE membership_id='m5' AND state='ACTIVE'`);
+  await h.db.query(`UPDATE member_session SET state='REVOKED', revoked_at=now() WHERE membership_id='${mid(5)}' AND state='ACTIVE'`);
   await page.evaluate(() => fetch('/api/membership-status'));
   await page.waitForFunction(() => document.body.dataset.authState === 'anonymous'); assert.equal(await clubState(page), 'none');
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null);
@@ -87,9 +97,9 @@ try {
 
   // ---- 6. expiry
   ({ ctx, page } = await open()); await signIn(page, 6); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
-  await h.db.query(`UPDATE member_session SET expires_at=now()-interval '1 second' WHERE membership_id='m6'`);
+  await h.db.query(`UPDATE member_session SET expires_at=now()-interval '1 second' WHERE membership_id='${mid(6)}'`);
   await page.evaluate(() => fetch('/api/membership-status')); await page.waitForFunction(() => document.body.dataset.authState === 'anonymous');
-  await page.goto(h.base + '/'); await h.send('/api/me'); assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null, 'an expired member session leaves no working club session');
+  await page.goto(h.base + '/'); assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null, 'an expired member session leaves no working club session');
   ok('an expired member session ends the club session too'); await ctx.close();
 
   // ---- 7. 409 handover conflict: never signed in, never merged, explained
@@ -97,7 +107,7 @@ try {
   await page.waitForFunction(() => document.body.dataset.clubSession === 'review'); assert.match(await page.locator('#club-bridge-note').innerText(), /staff check/);
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null);
   await page.goto(h.base + '/'); assert.equal(await page.locator('#authlink').innerText(), 'Member sign in');
-  assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.identity_crosswalk WHERE canonical_membership_id='m4'`)).rows[0].n, 0, 'nothing merged');
+  assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.identity_crosswalk WHERE canonical_membership_id='${mid(4)}'`)).rows[0].n, 0, 'nothing merged');
   ok('a club-account conflict shows "needs a staff check", never "My account", and merges nothing'); await ctx.close();
 
   // ---- 8. restricted membership: no club request at all
@@ -113,7 +123,8 @@ try {
   await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await page.goto(h.base + '/'); await page.locator('#authlink', { hasText: 'My account' }).waitFor();
   ok('a failed bridge says so, offers retry, and recovers without a second sign-in'); await ctx.close();
 
-  // ---- 10. employee session is a separate representation
+  // ---- 10. employee session is a separate representation (local only: hosted employee entry needs the preview-token path, covered by the existing remote suite)
+  if (!HOSTED) {
   const emp = await h.employee(7, ['authority:owner']); ({ ctx, page } = await open());
   const entered = await h.enterEmployee(emp); assert.equal(entered.status, 200);
   const empCookie = h.cookieOf(entered).split('; ').filter(Boolean).map((kv) => ({ name: kv.slice(0, kv.indexOf('=')), value: kv.slice(kv.indexOf('=') + 1), url: h.base }));
@@ -122,5 +133,6 @@ try {
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.employee_access`)).rows[0].n, 1, 'member sign-out leaves the employee access alone');
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM employee_session WHERE session_id=$1`, [emp.sid])).rows[0].n, 1);
   ok('member sign-out does not touch employee authority'); await ctx.close();
+  }
 } finally { await browser.close(); await h.close(); }
 console.log('member-session-browser: all checks passed');

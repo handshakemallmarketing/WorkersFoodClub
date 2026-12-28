@@ -22,7 +22,7 @@ New artifacts and why reuse was not enough: `api/backoffice.js` and `lib/backoff
 
 ## Scope delivered
 
-Entry point `/backoffice` (rewrite in `vercel.json`, credential attachment via `public/auth.js`). Sections: Search, People, Things, Audit timeline, person and thing detail. States: loading, empty, denied (403 text), unauthenticated (401 text), error, offline.
+Entry point `/backoffice` (rewrite in `config/routes.json`, credential attachment via `public/auth.js`). Sections: Search, People, Things, Audit timeline, person and thing detail. States: loading, empty, denied (403 text), unauthenticated (401 text), error, offline.
 
 Permissions (server side): `operator:support.manage` unlocks people, memberships, crosswalk links, access audit. `operator:catalog.manage` unlocks things and catalog audit. Grant and role detail needs support plus a live tier above OPERATOR (Owner/Admin). Preview environment: the preview admin actor stands in. Identity-binding subjects, emails, crosswalk reasons and password data are never selected.
 

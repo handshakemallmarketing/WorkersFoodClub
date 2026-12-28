@@ -22,7 +22,7 @@ test('unverified leads go after 30 days, verified after 365, by last_seen_at',as
   assert.ok(d.v.includes(new Date(NOW-30*DAY).toISOString()));
   assert.ok(d.v.includes(new Date(NOW-365*DAY).toISOString()));
 });
-test('the daily cron is registered',()=>{
-  const v=JSON.parse(fs.readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'));
-  assert.ok(v.crons.some(c=>c.path==='/api/offer-intent-purge'));
+test('the daily job is defined for a Railway cron owner',()=>{
+  const v=JSON.parse(fs.readFileSync(new URL('../../config/jobs.json',import.meta.url),'utf8'));
+  assert.ok(v.jobs.some(c=>c.path==='/api/offer-intent-purge'&&c.owner==='railway-cron'),'defined, with a single Railway scheduler owner; nothing is scheduled by the file');
 });

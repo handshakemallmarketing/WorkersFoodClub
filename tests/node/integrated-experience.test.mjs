@@ -67,7 +67,7 @@ test('replaced routes redirect with safe query parameters; mail, calendar, callb
     assert.ok(x.status < 300 || x.status >= 400 || x.status === 302, `${p} must not be a compatibility redirect (got ${x.status})`);
     assert.notEqual(x.status, 308, p);
   }
-  const loop = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8')).redirects;
+  const loop = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8')).redirects;
   const table = compileRedirects(loop);
   for (const [, v] of table) assert.ok(!table.has(v.destination.split('?')[0]), 'a destination is never itself redirected (no loops)');
 });

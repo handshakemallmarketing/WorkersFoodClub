@@ -9,7 +9,7 @@ import { clubMatches } from '../../worker-app/mount.mjs';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 import { readFileSync } from 'node:fs';
-const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 
 test('route claims: club paths yes, main app paths no, "/" never', () => {
   for (const p of ['/login', '/prices', '/account', '/api/signup', '/api/me', '/events/12.ics', '/img/3', '/admin/members/4/logins', '/admin/sessions']) assert.ok(clubMatches(p), p);

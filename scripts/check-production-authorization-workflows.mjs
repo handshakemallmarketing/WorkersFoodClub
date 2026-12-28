@@ -12,6 +12,9 @@ export const PRODUCTION_MUTATION_WORKFLOW_ALLOWLIST = new Set([
   'rc2-preview-http-rehearsal.yml',
   'rc2-paystack-provider-rehearsal.yml',
   'rc3-production-identity-config-preflight.yml',
+  // Railway replacements: manual dispatch only, `production` environment approval. Containment can only write OFF; neither can enable access or write the authorized SHA.
+  'railway-production-access-containment.yml',
+  'railway-identity-config-preflight.yml',
   'rc3-production-identity-rehearsal.yml',
   'rc3-residual-binding-deny-rehearsal.yml',
 ]);

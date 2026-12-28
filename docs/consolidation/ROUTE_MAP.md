@@ -40,7 +40,7 @@ Every page carries one header (`public/site-nav.js`, or the same markup on pages
 | `POST /api/signup` | 410 with `redirect: "/join"` (unchanged) |
 | API, mail, calendar, callback paths | never redirected (`lib/route-compat.js`, tested) |
 
-Rules: exact path match, GET/HEAD only, same-origin destination only, no loops, rules live in `vercel.json` `redirects` and are read by the Railway server (the Vercel platform reads the same list while Vercel still serves).
+Rules: exact path match, GET/HEAD only, same-origin destination only, no loops, rules live in `config/routes.json` `redirects` and are read by the Railway server (the Vercel platform reads the same list while Vercel still serves).
 
 ## Decisions made and where they can be changed
 1. **Events and announcements stay members-only.** The brief lists them as public information; the Worker gates them behind login and they can list member-only content. Making them public is a privacy decision, not a routing one. A public "Where we are" section on `/` covers the public need until decided.

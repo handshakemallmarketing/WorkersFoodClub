@@ -19,7 +19,7 @@ const freePort = () => new Promise((res, rej) => { const s = createServer(); s.o
 /** selfOrigin: serve on a known port and use that exact origin as PUBLIC_ORIGIN, so a real browser's own Origin header passes the origin checks (no injected cookies). */
 export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview', accessEnabled = true, selfOrigin = false } = {}) {
   const port = selfOrigin ? await freePort() : 0; const home = selfOrigin ? `http://127.0.0.1:${port}` : ORIGIN;
-  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
   const name = 'club_h_test_' + randomBytes(4).toString('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await admin.query(`CREATE DATABASE ${name}`);

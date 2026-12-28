@@ -149,7 +149,7 @@ if (REMOTE) {
   const { readFileSync } = await import('node:fs'); const pg = (await import('pg')).default;
   const { createApp } = await import('../../server/app.mjs'); const { mountClub } = await import('../../worker-app/mount.mjs'); const { migrate } = await import('../../scripts/migrate.mjs');
   const at = (p) => fileURLToPath(new URL(p, import.meta.url));
-  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
   const NAME = 'club_e2e_scratch_' + randomBytes(3).toString('hex'), hex = (v) => createHash('sha256').update(v).digest('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await admin.query(`CREATE DATABASE ${NAME}`);

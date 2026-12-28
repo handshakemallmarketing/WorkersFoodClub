@@ -96,11 +96,11 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
 export async function seedRun({ db, runId, secret, now = Date.now(), out = {} }) {
   const P = `synthetic-${runId}`; const sec = Math.floor(now / 1000); Object.assign(out, { P, runId, accounts: {}, memberNumbers: {} });
   const num = (k) => '398' + sha(P + k).replace(/[a-f]/g, (c) => String(c.charCodeAt(0) % 10)).slice(0, 9);
-  const mem = async (key, { memberState: state = 'ACTIVE', standing = 'ACTIVE', email, verified = true }) => {
+  const mem = async (key, { memberState: state = 'ACTIVE', standing = 'ACTIVE', email, verified = true, phone = null }) => {
     const id = `${P}-${key}`; const n = num(key); out.memberNumbers[key] = n;
     await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES($1,'PERSON')`, [`${id}-p`]);
     await db.query(`INSERT INTO application_membership(membership_id,participant_id,state,established_at,eligibility_policy_version,eligibility_evidence_ids,public_member_id,standing) VALUES($1,$2,$3,now(),'synthetic',ARRAY['synthetic'],$4,$5)`, [`${id}-m`, `${id}-p`, state, n, standing]);
-    await db.query(`INSERT INTO membership_application(application_id,state,decided_at,decided_by,resulting_membership_id,full_name,email,verified_at) VALUES($1,'APPROVED',now(),$2,$3,$4,$5,$6)`, [`${id}-a`, `${id}-p`, `${id}-m`, `Synthetic ${key}`, email, verified ? new Date() : null]);
+    await db.query(`INSERT INTO membership_application(application_id,state,decided_at,decided_by,resulting_membership_id,full_name,email,verified_at,phone) VALUES($1,'APPROVED',now(),$2,$3,$4,$5,$6,$7)`, [`${id}-a`, `${id}-p`, `${id}-m`, `Synthetic ${key}`, email, verified ? new Date() : null, phone]);
     return { membershipId: `${id}-m`, participantId: `${id}-p`, number: n };
   };
   const migrated = async (key, { state = 'PROPOSED', ...m }) => {   // `state` is the crosswalk state; m.state/m.standing describe the membership
@@ -121,6 +121,10 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   const other = (await db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt) VALUES('Synthetic holder',$1,'x','y') RETURNING id`, [`${P}-holder@example.invalid`])).rows[0].id;
   await db.query(`INSERT INTO club.identity_crosswalk(account_id,state,canonical_membership_id,reason,reviewed_by,reviewed_at) VALUES($1,'CONFIRMED',$2,'synthetic earlier link','synthetic',now())`, [other, out.accounts.conflict.membershipId]);
   out.holderAccountId = other;
+  // members for the browser sign-in and session-lifecycle journey (tests/e2e/member-session-browser.mjs): phone-verifiable; sj3 restricted; sj4 shares its email with an existing club account
+  out.sessionJourney = {};
+  for (const n of [1, 2, 3, 4, 5, 6]) { const k = 'sj' + n; await mem(k, { memberState: n === 3 ? 'INACTIVE' : 'ACTIVE', standing: n === 3 ? 'INITIAL_FEE_DUE' : 'ACTIVE', email: `${P}-${k}@example.invalid`, phone: `+2335590${String(n).padStart(4, '0')}` }); out.sessionJourney[k] = out.memberNumbers[k]; }
+  await db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt,email_verified) VALUES('Synthetic sj4 holder',$1,'x','y',1)`, [`${P}-sj4@example.invalid`]);
   const canon = await mem('member', { email: `${P}-member@example.invalid` }); out.member = canon;
   const memberToken = 'wfc_' + randomBytes(24).toString('base64url'); out.memberSessionId = 'member-session:' + sha(memberToken);
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')`, [out.memberSessionId, canon.membershipId, canon.participantId]);
@@ -206,6 +210,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     report.children.push(await run({ script: fileURLToPath(new URL('./verify-railway-release.mjs', import.meta.url)), env: { ...common, EXPECTED_APP_ENV: 'preview' }, secrets, label: 'release-verifier' }));
     const fixtures = JSON.stringify(Object.fromEntries(Object.entries(seed.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }])));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/member-session-browser.mjs', import.meta.url)), env: { ...common, DATABASE_URL: dbUrl, SESSION_JOURNEY_LABEL: seed.P, SESSION_JOURNEY_FIXTURES: JSON.stringify(seed.sessionJourney) }, secrets, label: 'member-session-browser' }));
     report.database = await databaseEffects({ db, seed });
     const childrenOk = report.children.every((c) => c.exitCode === 0), dbOk = report.database.every((c) => c.pass);
     report.verdict = childrenOk && dbOk ? 'HOSTED VERIFIED (preview authentication; not a production identity provider)' : 'FAILED';
@@ -234,10 +239,10 @@ export async function databaseEffects({ db, seed }) {
   add('J13', 'the canonical member number is unchanged', (await q('SELECT public_member_id p FROM application_membership WHERE membership_id=$1', [v.membershipId]))[0]?.p === v.number);
   const hist = (await q('SELECT (SELECT count(*) FROM club.votes WHERE voter=$1)::int v, (SELECT count(*) FROM club.login_events WHERE user_id=$2)::int l, (SELECT notes FROM club.users WHERE id=$2) n', ['u:' + v.id, v.id]))[0];
   add('J14', 'votes, login history and notes remain on the account', hist.v === 1 && hist.l === 1 && hist.n === 'synthetic history', JSON.stringify(hist));
-  const expectedMemberships = Object.keys(seed.accounts).length + 1, expectedAccounts = Object.keys(seed.accounts).length + 1;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
+  const sj = Object.keys(seed.sessionJourney || {}).length; const expectedMemberships = Object.keys(seed.accounts).length + 1 + sj, expectedAccounts = Object.keys(seed.accounts).length + 1 + (sj ? 1 : 0);   // + the session-journey members, and the one pre-existing account that makes sj4 a conflict;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
   const counts = (await q(`SELECT (SELECT count(*) FROM application_membership WHERE membership_id LIKE $1)::int m, (SELECT count(*) FROM club.users WHERE email LIKE $2)::int u`, [`${seed.P}-%`, `${seed.P}-%@example.invalid`]))[0];
-  const bridged = (await q(`SELECT count(*)::int n FROM club.users WHERE email = $1`, [`${seed.P}-member@example.invalid`]))[0].n;   // signing in the synthetic canonical member legitimately creates exactly one bridged account
-  add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
+  const bridged = (await q(`SELECT count(*)::int n FROM club.users WHERE email = $1 OR (email LIKE $2 AND email <> $3)`, [`${seed.P}-member@example.invalid`, `${seed.P}-sj_@example.invalid`, `${seed.P}-sj4@example.invalid`]))[0].n;   // signing in the synthetic canonical member legitimately creates exactly one bridged account
+  add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 + sj && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
   add('J21', 'the replay produced exactly one confirmation audit event', (await q(`SELECT count(*)::int n FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0].n === 1);
   const au = (await q(`SELECT actor_email FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0];
   add('J28', 'the audit event is attributed to the reviewing employee', au?.actor_email === `employee:${seed.P}-emp` && cw?.reviewed_by === `employee:${seed.P}-emp`, au?.actor_email);
