@@ -1,31 +1,35 @@
 # Independent review package: PR #185 and PR #186
 
-## Handoff state (2026-12-28)
+## Handoff state (2026-12-28, after the review)
 
 | | PR #185 | PR #186 |
 |---|---|---|
 | Branch / base | `feat/backoffice-foundation` into `main` | `feat/integrated-public-experience` into `feat/backoffice-foundation` (stacked) |
-| Head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551` | `9b2586c9f01fccce97d4f14f012ad72fe4430d82` (documentation only over the tested `c0b2889137db46c24a35ebde50ab8ba0632d2f56`) |
-| Size | 10 commits, 27 files, +1562 / -9 | 19 commits, 85 files, +2461 / -234 (includes #185's changes until #185 merges) |
+| Reviewed head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551` (unchanged) | `ea1aa199ee6e74170716cc0f08ae67c737283636` |
+| Review by `basetrustlayer` (GitHub reviews) | APPROVED, "no actionable findings", 25/25 targeted tests | CHANGES_REQUESTED, three P2 findings |
+| Code candidate after the review | none (unchanged) | `26fb324ad928a998f86429774905dbaf3a041835` |
 | State | draft, unmerged | draft, unmerged |
-| Exact-head CI | `conformance` x2 and `enrollment-contract` success; `falsify` is path-filtered and does not apply | `conformance` x2, `falsify`, `enrollment-contract` success |
-| Hosted | not hosted-verified at this head (hosted-verified earlier at `e90b4c44`, an ancestor, preview authentication) | HOSTED VERIFIED at `c0b28891` (request 6), cleanup and rollback verified |
-| Independent review | none | none |
+| Hosted | verified earlier at `e90b4c44`, an ancestor | `c0b28891` was verified (request 6); **the candidate is not hosted-verified**: request 7 is prepared and not approved |
+| Re-review | not needed unless #185 changes | requested after the fixes; the findings stay open until the reviewer confirms them |
 
-**The one failing status on both PRs is `Vercel: Deployment was blocked`.** It is posted by the Vercel GitHub App, which is still installed on the repository although the owner disconnected and retired Vercel (`LEGACY_VERCEL.md`). It is not a workflow, not a required check, and nothing in this repository can clear it: the repository holds no Vercel configuration (`vercel.json` was deleted) and the session makes no Vercel calls by direction. Owner action, if wanted: uninstall or suspend the Vercel GitHub App for this repository. Every GitHub Actions check is green at both heads. The `Vercel Preview Comments` check is the same app's informational check and passes.
+Automated review: the Codex GitHub integration left three inline comments on #185 (`public/backoffice.js`: wire the page into the sign-in lifecycle (P1); show an audit-load failure instead of "No administrative events recorded" (P2); show each grant's target scope (P2)). They are automated suggestions, not human review, and the human reviewer reported no actionable findings at the same head. They are not addressed here, because #185 is unchanged; whether to act on them is the owner's and the reviewer's call. A GitHub Copilot review could not be requested from this session (the request is accepted without effect); an owner or the reviewer can request it on the PR page.
 
-**History a reviewer should know (failures were real and are recorded, not hidden):** hosted request 4 stopped before any write (runner image lacked two files; fixed in #186 with a test); hosted request 5 FAILED on one defect (preview authentication refused the member session on `/api/member-orders` and `/api/member-notifications`, and the page read every 401 as "session ended"); the fix and its regressions are in `c0b28891` (`MEMBER_SESSION_AUTH.md`); request 6 then passed. Evidence per run is in `HOSTED_EVIDENCE.md`.
+**The failing status on both PRs is `Vercel: Deployment was blocked`** (the still-installed Vercel GitHub App; not a workflow, not required; see `LEGACY_VERCEL.md`). Every GitHub Actions check is green at the candidate.
 
-## What an independent reviewer is asked to decide
-1. Is the authority model right? Employee, operator and member credentials are separate; a member session never satisfies an employee scope; preview accepts the member session only for `member:orders.read` and `member:notifications.read` (`lib/application-auth.js`).
-2. Is the logout fail-closed behaviour and the client's 401 handling (`public/member-auth.js`) acceptable?
-3. Are the Railway release controls and failure-injection DDL safe to run again against the shared test database?
-4. Anything that should block merge. Reviewer approval is a GitHub review by a person other than the author; the author's checks below do not count.
+## Findings of the review of #186 and their resolution (candidate `26fb324ad928a998f86429774905dbaf3a041835`)
 
-## Reviewer requirements
-The owner names the reviewer; nobody has been invited (no account was specified). The reviewer needs read access to the repository, and for the optional repeat of hosted checks, owner-granted access to the Railway test environment (never Live). Nothing here needs production access.
+| Finding | Fix | Regression evidence | Files | Kind |
+|---|---|---|---|---|
+| 1. A stale `/api/club-session` response applies Set-Cookie after an account switch and its cleanup clears the newer account's cookie while the UI keeps `club === 'ok'` | Cookie-mutating requests run one at a time; a superseded request is aborted and its cleanup is queued behind it and names its own member session; the server scopes a bearer-named end to that member session and never clears another account's cookie; the bridge re-validates the member session in its transaction; `POST /api/club-session-check` reports whether the cookie belongs to this member session, the page reports `ok` only on that answer, and re-checks when the window returns | `tests/node/club-session-race.test.mjs` (5; 3 fail on the old server); `tests/e2e/member-session-browser.mjs` section 11a-11e (real browser, held responses; 11a fails on the old client: "the cookie signs someone in", B's cookie is gone) | `public/member-auth.js`, `worker-app/bridge.mjs`, `worker-app/mount.mjs`; design in `SESSION_TRANSITIONS.md` | runtime |
+| 2. The required-variable preflight passes with an empty list (`{present: 0}`) | `parseRequiredNames` rejects absent, empty, whitespace-only and malformed lists before any API call, never echoes an offending entry, de-duplicates and sorts; the OIDC identity names (`OIDC_AUDIENCE`, `OIDC_ISSUER`, `OIDC_JWKS_URI`) are a baseline in code that a caller cannot omit; read-only; names only | `tests/node/railway-release-control.test.mjs` (empty list, malformed names, baseline, complete configuration, command-line refusal, no mutation) | `scripts/railway-release-control.mjs` | release-control script |
+| 3. The containment workflow says an empty candidate only writes OFF | Input description and step name state that a run always redeploys: with no SHA it selects the commit running now and redeploys that exact commit after durable OFF; docs and a test keep the wording true of the code; behaviour unchanged | the same test file (the wording, and the behaviour the wording describes) | `.github/workflows/railway-production-access-containment.yml`, `RELEASE_CONTROL_RAILWAY.md` | workflow description and docs; no logic change |
+| Privacy page against the implementation (requested with the fixes) | The cookie list includes the staff cookie `emp_session` and, on a test copy, `wfc_site_gate`; audit entries are attributed to the employee identifier, not an email address; photo storage is stated from the deployment's own storage configuration (none configured says so; R2, Railway and other S3 endpoints are named only from the endpoint); retention wording says when the cleanup actually runs (on the next admin action or sign-in, no schedule); page date 28 December 2026 | `tests/node/privacy-state.test.mjs` (8, four new) | `worker-app/tools/port-worker.mjs`, generated `worker-app/worker.mjs`, `PRIVACY_WORDING.md` | runtime (page text); operator and legal review still open |
 
-Status: **no independent reviewer has approved either PR.** The author's own checks are listed here so a reviewer can repeat them, not so they count as review. Nothing is merged; production is unchanged.
+**Not changed:** PR #185's code; the Cloudflare Worker (production today) and its privacy page; no hosting decision reopened (Railway and Cloudflare are the architecture, Vercel stays disconnected).
+
+**Stated limits of finding 1:** one browser profile has one club cookie, so two tabs signed in as different members take turns; the server cannot refuse a late Set-Cookie, so it makes the result harmless (a club session of an ended member session is refused) and the page reconciles. Details in `SESSION_TRANSITIONS.md`.
+
+**Required hosted revalidation:** request 7 in `HOSTED_EVIDENCE.md`, for exactly `26fb324ad928a998f86429774905dbaf3a041835`, awaiting approval.
 
 ## Order
 1. PR #185 (`feat/backoffice-foundation` into `main`): backoffice foundation, authority fixes, renewal race fix, restore verification, certifier digests, governance docs.
