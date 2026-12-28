@@ -5,18 +5,18 @@
 | | PR #185 | PR #186 |
 |---|---|---|
 | Branch / base | `feat/backoffice-foundation` into `main` | `feat/integrated-public-experience` into `feat/backoffice-foundation` (stacked) |
-| Reviewed head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551` (unchanged) | `ea1aa199ee6e74170716cc0f08ae67c737283636` |
+| Reviewed head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551`; code changed afterwards at `692a0c9a481b5c86bfcf4692e9677a4946f0d170` (the three automated findings) | `ea1aa199ee6e74170716cc0f08ae67c737283636` |
 | Review by `basetrustlayer` (GitHub reviews) | APPROVED, "no actionable findings", 25/25 targeted tests | CHANGES_REQUESTED, three P2 findings |
-| Code candidate after the review | none (unchanged) | `26fb324ad928a998f86429774905dbaf3a041835` |
+| Code candidate after the review | `692a0c9a481b5c86bfcf4692e9677a4946f0d170` | `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9` |
 | State | draft, unmerged | draft, unmerged |
 | Hosted | verified earlier at `e90b4c44`, an ancestor | `c0b28891` was verified (request 6); **the candidate is not hosted-verified**: request 7 is prepared and not approved |
-| Re-review | not needed unless #185 changes | requested after the fixes; the findings stay open until the reviewer confirms them |
+| Re-review | requested again from `basetrustlayer` because the code changed after the approval | requested after the fixes; the findings stay open until the reviewer confirms them |
 
-Automated review: the Codex GitHub integration left three inline comments on #185 (`public/backoffice.js`: wire the page into the sign-in lifecycle (P1); show an audit-load failure instead of "No administrative events recorded" (P2); show each grant's target scope (P2)). They are automated suggestions, not human review, and the human reviewer reported no actionable findings at the same head. They are not addressed here, because #185 is unchanged; whether to act on them is the owner's and the reviewer's call. A GitHub Copilot review could not be requested from this session (the request is accepted without effect); an owner or the reviewer can request it on the PR page.
+Automated review: the Codex GitHub integration left three inline comments on #185 (`public/backoffice.js`: wire the page into the sign-in lifecycle (P1); show an audit-load failure instead of "No administrative events recorded" (P2); show each grant's target scope (P2)). They are automated suggestions, not human review, and the human reviewer reported no actionable findings at the earlier head. All three were reproduced and fixed (table below); the review history on #185 is preserved (no force-push, no dismissal), and a renewed review is requested.
 
 **The failing status on both PRs is `Vercel: Deployment was blocked`** (the still-installed Vercel GitHub App; not a workflow, not required; see `LEGACY_VERCEL.md`). Every GitHub Actions check is green at the candidate.
 
-## Findings of the review of #186 and their resolution (candidate `26fb324ad928a998f86429774905dbaf3a041835`)
+## Findings of the review of #186 and their resolution (candidate `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9`)
 
 | Finding | Fix | Regression evidence | Files | Kind |
 |---|---|---|---|---|
@@ -29,7 +29,21 @@ Automated review: the Codex GitHub integration left three inline comments on #18
 
 **Stated limits of finding 1:** one browser profile has one club cookie, so two tabs signed in as different members take turns; the server cannot refuse a late Set-Cookie, so it makes the result harmless (a club session of an ended member session is refused) and the page reconciles. Details in `SESSION_TRANSITIONS.md`.
 
-**Required hosted revalidation:** request 7 in `HOSTED_EVIDENCE.md`, for exactly `26fb324ad928a998f86429774905dbaf3a041835`, awaiting approval.
+**Required hosted revalidation:** request 7 in `HOSTED_EVIDENCE.md`, for exactly `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9`, awaiting approval.
+
+## Automated review of #185 (Codex, three inline comments at `9a4f2d1e`): resolution at `692a0c9a481b5c86bfcf4692e9677a4946f0d170`
+
+| Finding | Verdict | Fix | Regression evidence | File | Final SHA |
+|---|---|---|---|---|---|
+| P1: the page is not wired into the sign-in lifecycle (no sign-in control, no reaction to `foodclub:auth-state`) | Valid. Reproduced: the page had no `#auth-chip` | Sign-in chip and dialog on the page; the page reloads its data on every auth-state change and withdraws content on sign-out or failure; a stale-response guard | `tests/e2e/backoffice-browser.mjs`: sign in through the chip, then continue as guest | `public/backoffice.html`, `public/backoffice.js` | `692a0c9a` |
+| P2: an audit-load failure reads as "No administrative events recorded." | Valid. Reproduced: with the handling reverted the test times out | A failed audit read shows an alert that says the timeline could not be loaded; an empty history stays distinct | the same suite: audit route answered 503, alert shown, "No administrative events recorded" count 0 | `public/backoffice.js` | `692a0c9a` |
+| P2: authority grants do not show their target scope | Valid. Reproduced: without the column the scope text is absent | A `Scope` column (`GLOBAL` or `TARGET:<prefix>`) from the existing read model | the same suite: grants `TARGET:catalog/` and `GLOBAL` asserted | `public/backoffice.js` | `692a0c9a` |
+
+Checks at `692a0c9a`: `backoffice.test.mjs` and `backoffice-authority.test.mjs` 25/25; `backoffice-browser.mjs` 14 checks.
+
+## One active member identity per browser profile (requested before hosted request 7; code `3b8b9d30`)
+
+The window no longer takes the shared club cookie back on focus. It detects an identity change (focus or an announcement from another tab), stops the affected account actions, ends its own member session, says why, and only an explicit sign-in switches. Details and stated limits: `SESSION_TRANSITIONS.md`. Evidence: `club-session-race.test.mjs` (5), `member-session-browser.mjs` sections 11 and 12 (the earlier client fails 11a), `club-browser.mjs` 61 of 61 checks. `club-browser` teardown was also made deterministic: the earlier "terminating connection due to administrator command" after the summary line was the scratch database being dropped WITH (FORCE) while pools were still closing; no check was affected, and the run now asserts the expected 61 checks and waits for the connections to close before dropping.
 
 ## Order
 1. PR #185 (`feat/backoffice-foundation` into `main`): backoffice foundation, authority fixes, renewal race fix, restore verification, certifier digests, governance docs.
