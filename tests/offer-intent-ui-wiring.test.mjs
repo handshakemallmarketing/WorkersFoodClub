@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=p=>fs.readFileSync(new URL('../public/'+p,import.meta.url),'utf8');
-const ui=read('offer-intent.js'),shell=read('member-shell.js'),index=read('index.html'),auth=read('member-auth.js');
+const ui=read('offer-intent.js'),shell=read('member-shell.js'),index=read('app.html'),auth=read('member-auth.js');
 
 test('the offer-intent script is loaded on the home page after the shell',()=>{
   assert.match(index,/<script src="\/offer-intent\.js"><\/script>/);

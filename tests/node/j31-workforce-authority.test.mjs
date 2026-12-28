@@ -7,7 +7,7 @@ const binding=fs.readFileSync(new URL('../../lib/application-principal-binding.j
 const tasks=fs.readFileSync(new URL('../../api/workforce-tasks.js',import.meta.url),'utf8');
 const domainsApi=fs.readFileSync(new URL('../../api/workforce-domains.js',import.meta.url),'utf8');
 const bridge=fs.readFileSync(new URL('../../public/governed-fetch-extension.js',import.meta.url),'utf8');
-const shell=fs.readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
+const shell=fs.readFileSync(new URL('../../public/app.html',import.meta.url),'utf8');
 const promotionsUi=fs.readFileSync(new URL('../../public/promotions.html',import.meta.url),'utf8');
 const schema=fs.readFileSync(new URL('../../packages/durability/sql/024_workforce_authority_tasks_v1.sql',import.meta.url),'utf8');
 

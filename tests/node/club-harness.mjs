@@ -14,7 +14,7 @@ export const SECRET = 'e'.repeat(48);
 export const hex = (v) => createHash('sha256').update(v).digest('hex');
 
 export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview', accessEnabled = true } = {}) {
-  const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
   const name = 'club_h_test_' + randomBytes(4).toString('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await admin.query(`CREATE DATABASE ${name}`);
@@ -26,7 +26,7 @@ export async function startHarness({ employeeMode = 'canonical', appEnv = 'previ
   // the OIDC verifier is the only stand-in: "Bearer oidc:<issuer>|<subject>" is accepted as a verified identity
   const verifyOidc = async (req) => { const m = /^Bearer oidc:([^|]+)\|(.+)$/.exec(String(req.headers.authorization || '')); return m ? { ok: true, principal: { issuer: m[1], subject: m[2] } } : { ok: false, status: 401, error: 'OIDC_INVALID' }; };
   const ext = await mountClub(env, { employeeMode, verifyOidc });
-  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, extension: ext });
+  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, redirects, extension: ext });
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const g = await fetch(base + '/_site-gate', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=rehearsal-pw' });
