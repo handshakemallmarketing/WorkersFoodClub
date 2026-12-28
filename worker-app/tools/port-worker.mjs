@@ -11,8 +11,12 @@ const SNAPSHOT_SHA256 = 'f67683ae2136f47c2791cff5e20f37d3745558dd8e5c0f66d11c68a
 const SOURCE_VERSION = '42 (7535c8dd-051e-4ac6-a5c1-c0facc63c36d)';
 
 const PRIVACY_OLD = "<h3>Services we use</h3><p>The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.</p>";
-// REVIEW REQUIRED before real use: this wording describes the Railway deployment and has not had operator or legal review.
-const PRIVACY_NEW = "<h3>Services we use</h3><p>The site and its database run on Railway, which hosts the code and stores our data and item photos. Cloudflare provides our domain name service and traffic protection, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Railway and Cloudflare may process data outside Ghana.</p>";
+// Two wordings, selected at run time by PRIVACY_STATE. The default is the CURRENT state, because the page must describe the service as it runs today
+// (workersfoodclub.com is served by the Cloudflare Worker). The post-cutover wording is published only when the cutover checklist sets PRIVACY_STATE=cutover
+// on the Railway service that becomes the public site. Neither text has had operator or legal review; the cutover wording must be reviewed before it is switched on.
+const PRIVACY_CURRENT = "The site runs on Cloudflare, which hosts the code, stores our database and item photos, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Cloudflare may process data outside Ghana.";
+const PRIVACY_CUTOVER = "The site and its database run on Railway, which hosts the code and stores our data and item photos. Cloudflare provides our domain name service and traffic protection, sends our emails and runs the Turnstile spam check on the sign-up and forgot-password forms. Turnstile checks the browser and may process your network address. Railway and Cloudflare may process data outside Ghana.";
+const PRIVACY_NEW = `<h3>Services we use</h3><p>' + (process.env.PRIVACY_STATE === 'cutover' ? '${PRIVACY_CUTOVER}' : '${PRIVACY_CURRENT}') + '</p>`;
 
 export const EDITS = [
   ["const ORIGIN = 'https://workersfoodclub.com';", "const ORIGIN = process.env.PUBLIC_ORIGIN || 'https://workersfoodclub.com';"],

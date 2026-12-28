@@ -78,6 +78,31 @@ try {
   await signIn(page, 2); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
   await page.goto(h.base + '/account'); await page.getByRole('heading', { name: /Welcome/ }).waitFor();
   const html = await page.content(); assert.match(html, nameOf(2)); assert.doesNotMatch(html, nameOf(1)); ok('signing in as another member shows only that member');
+  // ---- 3b. logout failure and retry: a failing revocation is an explicit error that keeps the session; the retry completes it.
+  // The failure is injected by a trigger that matches ONLY this synthetic member's row, and it is dropped straight away (and again in the finally block).
+  const failTrigger = async (table, event, cond) => { await h.db.query(`CREATE OR REPLACE FUNCTION wfc_sj_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected logout failure'; END $$`); await h.db.query(`CREATE TRIGGER wfc_sj_fail_t BEFORE ${event} ON ${table} FOR EACH ROW WHEN (${cond}) EXECUTE FUNCTION wfc_sj_fail()`); };
+  const dropTriggers = async () => { for (const t of ['public.member_session', 'club.sessions']) await h.db.query(`DROP TRIGGER IF EXISTS wfc_sj_fail_t ON ${t}`).catch(() => {}); };
+  const memberSessionState = async () => (await h.db.query(`SELECT state FROM member_session WHERE membership_id=$1 ORDER BY created_at DESC NULLS LAST LIMIT 1`, [mid(2)])).rows[0]?.state;
+  const logout = async () => { const r = await page.evaluate(async () => { const x = await fetch('/api/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); let j = null; try { j = await x.json(); } catch {} return { status: x.status, json: j }; }); return { status: () => r.status, json: async () => r.json }; };
+  try {
+    await failTrigger('public.member_session', 'UPDATE', `OLD.membership_id = '${mid(2)}'`);
+    const failed = await logout();
+     assert.equal(failed.status(), 503, 'the revocation failed, so the answer is an explicit error'); assert.equal((await failed.json()).error, 'LOGOUT_NOT_COMPLETED');
+    assert.equal(await memberSessionState(), 'ACTIVE', 'the member session is still active');
+    assert.ok((await ctx.cookies()).some((c) => c.name === 'session'), 'the club cookie is kept as the retry handle');
+    await dropTriggers();
+    const retried = await logout(); assert.equal(retried.status(), 200, 'the retry completes the logout');
+    assert.equal(await memberSessionState(), 'REVOKED');
+    assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id IN (SELECT session_id FROM member_session WHERE membership_id=$1)`, [mid(2)])).rows[0].n, 0);
+    // partial completion: revoked, but the club session row could not be deleted
+    await ctx.close(); ({ ctx, page, calls } = await open()); await signIn(page, 2); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+    const liveId = (await h.db.query(`SELECT cs.member_session_id AS session_id FROM club.sessions cs JOIN member_session ms ON ms.session_id=cs.member_session_id WHERE ms.membership_id=$1 AND ms.state='ACTIVE' LIMIT 1`, [mid(2)])).rows[0].session_id;
+    await failTrigger('club.sessions', 'DELETE', `OLD.member_session_id = '${liveId}'`);
+    const partial = await logout(); assert.equal(partial.status(), 503); assert.equal(await memberSessionState(), 'REVOKED', 'the canonical revocation happened');
+    assert.equal((await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id IN (SELECT session_id FROM member_session WHERE membership_id=$1)`, [mid(2)])).rows[0].n, 1, 'the club row remains as the retry handle');
+    await dropTriggers(); assert.equal((await logout()).status(), 200); assert.equal((await logout()).status(), 200, 'a further retry is harmless');
+  } finally { await dropTriggers(); }
+  ok('logout failure is explicit, keeps state for retry, retry completes it, partial completion recovers');
   await ctx.close();
 
   // ---- 4. double click on the verify button opens one club session

@@ -41,7 +41,15 @@ export async function mountClub(env, { worker, employeeMode, verifyOidc } = {}) 
     if (pathname === '/api/club-session') return clubSession(pool, req, res, { origin });
     if (pathname === '/api/club-session-end') return clubSessionEnd(pool, req, res, { origin });
     // the account page's own logout also ends the member session behind a bridged club session, so the two never disagree
-    if (pathname === '/api/logout' && req.method === 'POST' && req.headers.origin === origin) { try { await endMemberSessions(pool, req); } catch (e) { console.error('logout could not end the member session', { code: e?.code }); } }
+    // Fail closed: when the canonical revocation cannot be completed, answer with an explicit error and do NOT run the legacy logout. The cookie and
+    // the club session row stay in place, so a retry finds the same member session and finishes (revocation and deletion are both idempotent).
+    if (pathname === '/api/logout' && req.method === 'POST' && req.headers.origin === origin) {
+      try { await endMemberSessions(pool, req); } catch (e) {
+        console.error('logout could not end the member session', { code: e?.code });
+        res.writeHead(503, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '2' });
+        return res.end(JSON.stringify({ error: 'LOGOUT_NOT_COMPLETED', message: 'We could not sign you out completely. You are still signed in; please try again.', retry: true }));
+      }
+    }
     if (pathname === '/api/club-employee-session') { try { return await employees.enter(req, res, { origin }); } catch (e) { console.error('employee entry failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'application/json' }); return res.end('{"error":"EMPLOYEE_ENTRY_FAILED"}'); } }
     if (pathname === '/api/club-employee-logout') return employees.leave(req, res, { origin });
     if (pathname === '/api/signup') { res.writeHead(410, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ error: 'Membership enrollment is at /join.', redirect: '/join' })); }

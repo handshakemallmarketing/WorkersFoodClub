@@ -156,6 +156,9 @@ export const snapshot = async (db, P) => { assertLabel(P); return Object.fromEnt
 export async function cleanupRun({ db, seed }) {
   // Everything is matched by the run label, so cleanup works on a partial seed and can never match a row this run did not create.
   const P = assertLabel(seed.P);
+  // the session journey injects logout failures with row-scoped triggers; make sure none survives, then remove the helper function
+  for (const t of ['public.member_session', 'club.sessions']) await db.query(`DROP TRIGGER IF EXISTS wfc_sj_fail_t ON ${t}`).catch(() => {});
+  await db.query('DROP FUNCTION IF EXISTS wfc_sj_fail()').catch(() => {});
   const ids = (await db.query(`SELECT id FROM club.users WHERE email LIKE $1`, [`${P}-%@example.invalid`])).rows.map((r) => r.id);
   await db.query(`UPDATE member_session SET revoked_at = now(), state = 'REVOKED' WHERE membership_id LIKE $1 AND revoked_at IS NULL`, [`${P}-%`]);
   await db.query(`DELETE FROM club.sessions WHERE user_id = ANY($1::int[])`, [ids]);
