@@ -45,3 +45,15 @@ test('two purge runs at once both succeed and a retry changes nothing more', asy
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM guest_intent_lead WHERE lead_id='l-old'`)).rows[0].n, 0);
   assert.equal((await call(purge)).body.deleted.leads, 0, 'a retry finds nothing left to delete');
 });
+
+test('losing the insert race returns the winner\'s invoice instead of failing (deterministic)', async () => {
+  const { ensureAnnualMembershipInvoice } = await import('../../lib/membership-annual-invoice.js');
+  const calls = [];
+  const existing = { invoice_id: 'subscription-invoice:winner', membership_id: 'm1', subscription_year: 2026, amount_minor: 12000, currency: 'GHS', state: 'OPEN', due_at: '2026-10-05T00:00:00Z', existing: true };
+  // First statement: ON CONFLICT DO NOTHING inserted nothing and its same-snapshot lookup saw nothing. The follow-up statement sees the committed row.
+  const sql = async (strings) => { calls.push(strings.join('?')); return calls.length === 1 ? [] : [existing]; };
+  const r = await ensureAnnualMembershipInvoice({ sql, membershipId: 'm1', publicMemberId: '3000000000001', env: { ANNUAL_MEMBERSHIP_FEE_MINOR: '12000' }, subscriptionYear: 2026, now: Date.parse('2026-09-24T06:00:00Z') });
+  assert.equal(calls.length, 2); assert.equal(r.invoiceId, 'subscription-invoice:winner'); assert.equal(r.idempotent, true);
+  const none = async () => [];
+  await assert.rejects(ensureAnnualMembershipInvoice({ sql: none, membershipId: 'm1', publicMemberId: '3000000000001', env: { ANNUAL_MEMBERSHIP_FEE_MINOR: '12000' }, subscriptionYear: 2026 }), /ANNUAL_SUBSCRIPTION_INVOICE_NOT_CREATED/, 'a membership that does not exist still fails');
+});
