@@ -161,7 +161,30 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
-## Hosted certification request 6: approval package (NOT APPROVED; nothing deployed, nothing written)
+## Hosted certification request 6: result (APPROVED AND RUN FOR `c0b2889137db46c24a35ebde50ab8ba0632d2f56`: **HOSTED VERIFIED**, preview authentication)
+
+Hosted evidence only (preview authentication, not a production identity provider). No code was changed under the approval.
+
+| Item | Result |
+|---|---|
+| Candidate identity | `c0b28891...` exists on `feat/integrated-public-experience`; PR head `d2b42f1a` differs only in four `docs/` files |
+| Baseline | `web-pr185` on `e90b4c44`, no staged changes, 21 variable names |
+| Re-pin | one-off redeploy `920c12a9`, SUCCESS, `meta.commitHash` = `c0b2889137db46c24a35ebde50ab8ba0632d2f56`; report `execution.commit` and the hosted-commit check agree |
+| Runner | `cert-runner-pr185` (`aa7fbfb1`), started idle ("cert-runner is idle ... nothing was written": image loads), then armed |
+| Isolation (before any write) | all passed: not Live, test environment `ba7d32c1`, project `985c07e4`, `environment: preview`, hosted commit = candidate, same database identity hash `5d398508...e799be`, private host `postgres.railway.internal`, liveness nonce and run lock held |
+| Release verifier | exit 0 |
+| Remote browser suite | exit 0 |
+| Member-session browser (real UI sign-in) | exit 0: sign-in opens the club session; orders and notifications accepted and the session stays open; an endpoint-level 401 neither ends the session nor lets the request through; no employee authority for a member; account, announcements, events; navigation and reload; sign-out; account switch; **logout failure injection (explicit error, state kept, retry completes) and partial completion recovery: executed hosted for the first time and passed**; double-click; revocation seen by a member endpoint; expiry; conflict case; restricted membership; failed bridge and retry; member sign-out leaves employee authority alone |
+| Database effects (J11-J28) | all passed |
+| Verdict | `HOSTED VERIFIED (preview authentication; not a production identity provider)` |
+| Cleanup (run `synthetic-c1cb4d1f41`) | `remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Rollback | one-off redeploy `0cb74f12`, SUCCESS, read back `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`; source configuration (`feat/backoffice-foundation` pinned `e90b4c44`), domain and the 21 variable names equal the baseline; no staged changes |
+| Functional post-rollback run (run `synthetic-f805346930`) | HOSTED VERIFIED at `e90b4c44`, release verifier 0, remote browser 0, `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Tooling | `cert-runner-pr185` deleted; service list equals the original; no staged changes; `web-pr185` and its domain retained |
+
+Not covered: production or production-mode configuration, a real identity provider, production backup/restore, independent review. Production and DNS untouched; no real authentication, payment or message.
+
+## Hosted certification request 6: approval package (approved and run; result above)
 
 **Candidate (code):** `c0b2889137db46c24a35ebde50ab8ba0632d2f56` on `feat/integrated-public-experience`. The PR head may be later by documentation-only commits (verify with `git diff c0b28891 <head> --stat`: every path under `docs/`); the hosted run deploys and tests exactly the candidate SHA. The approvals for `fe82f2c9` and `623d7967` are spent.
 
