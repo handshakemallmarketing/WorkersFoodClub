@@ -33,8 +33,13 @@ cleanup() { psql "$RESTORE_ADMIN_URL" -X -q -c "DROP DATABASE IF EXISTS \"$name\
 trap cleanup EXIT
 
 psql "$RESTORE_ADMIN_URL" -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$name\""
-# pg_restore errors are failures: a partial restore is not a restore.
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$target" "$DUMP_FILE"
+# Any restore error is a failure: a partial restore is not a restore.
+# A dump made by a newer pg_dump can carry settings an older server rejects (transaction_timeout). Restoring through a script lets those
+# version-only lines be dropped while every other error still stops the restore (ON_ERROR_STOP, single transaction).
+pg_restore --no-owner --no-privileges -f "$WORK/restore.sql" "$DUMP_FILE"
+grep -v -E '^SET (transaction_timeout|idle_session_timeout) = ' "$WORK/restore.sql" > "$WORK/restore.filtered.sql" || true
+psql "$target" -X -q -1 -v ON_ERROR_STOP=1 -f "$WORK/restore.filtered.sql" >/dev/null
+rm -f "$WORK/restore.sql" "$WORK/restore.filtered.sql"
 echo "restored into a scratch database"
 
 # The checks query the canonical tables, so a dump without them is reported as a FAIL here instead of as a SQL error.

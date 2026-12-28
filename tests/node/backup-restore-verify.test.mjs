@@ -3,7 +3,7 @@
 // Local rehearsal only: it says nothing about the Railway backup bucket, the Live database or the real dump.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { before, after } from 'node:test';
@@ -57,7 +57,7 @@ test('application-level acceptance on the restored copy: the backoffice read mod
   const name = 'accept_' + Date.now(); const admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
   await admin.query(`CREATE DATABASE ${name}`);
   const u = new URL(adminUrl); u.pathname = '/' + name;
-  execFileSync('pg_restore', ['--no-owner', '--no-privileges', '--exit-on-error', '--dbname', u.toString(), dump]);
+  const sqlf = path.join(work, 'a.sql'); execFileSync('pg_restore', ['--no-owner', '--no-privileges', '-f', sqlf, dump]); writeFileSync(sqlf, readFileSync(sqlf, 'utf8').split('\n').filter((l) => !/^SET (transaction_timeout|idle_session_timeout) = /.test(l)).join('\n')); execFileSync('psql', [u.toString(), '-X', '-q', '-1', '-v', 'ON_ERROR_STOP=1', '-f', sqlf], { stdio: 'ignore' });
   const copy = new pg.Pool({ connectionString: u.toString(), max: 2 });
   const q = (pool) => (strings, ...v) => pool.query(strings.reduce((a, s, i) => a + '$' + i + s), v).then((r) => r.rows);
   const access = { caps: { support: true, catalog: false, authority: true } };
