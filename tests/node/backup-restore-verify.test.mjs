@@ -12,6 +12,9 @@ import { search, getPerson } from '../../lib/backoffice.js';
 import { startHarness } from './club-harness.mjs';
 
 let h; let work; let adminUrl; let dump;
+// A pool's idle connection can be closed by the server while a database is dropped; that must not surface as an unrelated test failure.
+const quiet = (pool) => { pool.on('error', () => {}); return pool; };
+const dropDb = async (admin, name) => { for (let i = 0; i < 25; i++) { try { await admin.query(`DROP DATABASE IF EXISTS ${name}`); return; } catch (e) { if (i === 24) throw e; await new Promise((r) => setTimeout(r, 200)); } } };
 const script = new URL('../../backup/restore-verify.sh', import.meta.url).pathname;
 const sh = (env) => spawnSync('sh', [script], { env: { ...process.env, ...env }, encoding: 'utf8' });
 
@@ -42,23 +45,23 @@ test('the restore refuses the source server and production-looking hosts, and a 
 });
 
 test('a dump that lacks the canonical tables fails the check, rather than passing on a successful restore alone', async () => {
-  const name = 'empty_src_' + Date.now(); const admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
+  const name = 'empty_src_' + Date.now(); const admin = quiet(new pg.Pool({ connectionString: adminUrl, max: 1 }));
   await admin.query(`CREATE DATABASE ${name}`);
   const u = new URL(adminUrl); u.pathname = '/' + name;
-  const p = new pg.Pool({ connectionString: u.toString(), max: 1 }); await p.query('CREATE TABLE unrelated(id int)'); await p.query('INSERT INTO unrelated VALUES (1)'); await p.end();
+  const p = quiet(new pg.Pool({ connectionString: u.toString(), max: 1 })); await p.query('CREATE TABLE unrelated(id int)'); await p.query('INSERT INTO unrelated VALUES (1)'); await p.end();
   const bad = path.join(work, 'bad.dump');
   execFileSync('pg_dump', ['--format=custom', '--no-owner', '--no-privileges', '--file', bad, u.toString()]);
-  await admin.query(`DROP DATABASE ${name} WITH (FORCE)`); await admin.end();
+  await dropDb(admin, name); await admin.end();
   const r = sh({ DUMP_FILE: bad, RESTORE_ADMIN_URL: adminUrl });
   assert.equal(r.status, 1); assert.match(r.stdout, /required_tables_present\|FAIL\|/); assert.match(r.stdout, /RESULT: FAIL/);
 });
 
 test('application-level acceptance on the restored copy: the backoffice read model answers the same as on the source', async () => {
-  const name = 'accept_' + Date.now(); const admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
+  const name = 'accept_' + Date.now(); const admin = quiet(new pg.Pool({ connectionString: adminUrl, max: 1 }));
   await admin.query(`CREATE DATABASE ${name}`);
   const u = new URL(adminUrl); u.pathname = '/' + name;
   const sqlf = path.join(work, 'a.sql'); execFileSync('pg_restore', ['--no-owner', '--no-privileges', '-f', sqlf, dump]); writeFileSync(sqlf, readFileSync(sqlf, 'utf8').split('\n').filter((l) => !/^SET (transaction_timeout|idle_session_timeout) = /.test(l)).join('\n')); execFileSync('psql', [u.toString(), '-X', '-q', '-1', '-v', 'ON_ERROR_STOP=1', '-f', sqlf], { stdio: 'ignore' });
-  const copy = new pg.Pool({ connectionString: u.toString(), max: 2 });
+  const copy = quiet(new pg.Pool({ connectionString: u.toString(), max: 2 }));
   const q = (pool) => (strings, ...v) => pool.query(strings.reduce((a, s, i) => a + '$' + i + s), v).then((r) => r.rows);
   const access = { caps: { support: true, catalog: false, authority: true } };
   try {
@@ -68,5 +71,5 @@ test('application-level acceptance on the restored copy: the backoffice read mod
     assert.deepEqual(a.roles, b.roles); assert.deepEqual(a.relationships.map((r) => [r.type, r.to, r.status]), b.relationships.map((r) => [r.type, r.to, r.status]));
     assert.equal((await copy.query('SELECT count(*)::int n FROM application_membership')).rows[0].n, (await h.db.query('SELECT count(*)::int n FROM application_membership')).rows[0].n);
     assert.deepEqual((await copy.query('SELECT membership_id,public_member_id FROM application_membership ORDER BY 1')).rows, (await h.db.query('SELECT membership_id,public_member_id FROM application_membership ORDER BY 1')).rows, 'immutable member numbers survive the restore unchanged');
-  } finally { await copy.end(); await admin.query(`DROP DATABASE ${name} WITH (FORCE)`); await admin.end(); }
+  } finally { await copy.end(); await dropDb(admin, name); await admin.end(); }
 });
