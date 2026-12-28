@@ -43,6 +43,14 @@ export const EDITS = [
   ["if (p === '/api/items/save' || p === '/api/items/delete') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/items/save' || p === '/api/items/delete') {\n      const au = await adminFor(request, env, 'operator:catalog.manage'); if (!au) return J({error:'Forbidden'}, 403);"],
   ["if (p === '/api/members/role') {\n      const au = await currentUser(request, env); if (!au || !au.is_admin) return J({error:'Forbidden'}, 403);", "if (p === '/api/members/role') {\n      const au = await adminFor(request, env, 'operator:support.manage'); if (!au) return J({error:'Forbidden'}, 403);\n      return J({error:'Roles are not managed here. Club administration comes from canonical employee authority.'}, 409);"],
   ["      if (want && t.is_admin) return J({error:'Remove admin from this member before disabling their account.'}, 400);", "      if (want && globalThis.__clubProtected && await globalThis.__clubProtected(tid, au)) return J({error:'This account belongs to an Owner or to the person making the request and cannot be disabled here.'}, 403);"],
+  // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
+  ["<a href=\"/#how\">How it works</a><a href=\"/#status\">Where we are</a><a href=\"/#faq\">FAQ</a><a href=\"/#join\">Join</a><a class=\"pl\" href=\"/prices\">Price list</a><a id=\"authlink\" href=\"/login\">Log in</a>", "<a href=\"/#how\">How it works</a><a href=\"/#faq\">FAQ</a><a class=\"pl\" href=\"/prices\">Price list</a><a href=\"/join\">Join</a><a href=\"/employee\">Employee</a><a id=\"authlink\" href=\"/signin\">Member sign in</a>"],
+  // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
+  ["New here? <a href=\"/#join\">Join the club</a>", "New here? <a href=\"/join\">Join the club</a>"],
+  // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
+  ["h.replace('<a id=\"authlink\" href=\"/login\">Log in</a>'", "h.replace('<a id=\"authlink\" href=\"/signin\">Member sign in</a>'"],
+  // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
+  ["or <a href=\"/#join\">register</a> to see them.", "or <a href=\"/join\">join</a> to see them."],
 ];
 
 export function port(source) {
