@@ -117,8 +117,10 @@ test('the runner image tree can load every script a hosted run starts', () => {
     const parts = line.replace(/^COPY /, '').trim().split(/\s+/), dest = parts.pop(); const toDir = dest.endsWith('/') || parts.length > 1;
     for (const src of parts) { const to = toDir ? join(img, dest, src.split('/').pop()) : join(img, dest); mkdirSync(dirname(to), { recursive: true }); cpSync(join(repo, src), to, { recursive: true }); }
   }
-  symlinkSync(join(repo, 'node_modules'), join(img, 'node_modules')); wf(join(img, 'package.json'), '{"type":"module"}');
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_PATH: process.env.NODE_PATH || '' };   // playwright is npm-installed in the image; here it comes from NODE_PATH
+  // the image installs pg and playwright with npm; here pg comes from the workspace and playwright (not needed to LOAD the scripts) is a stub, so the test does not depend on the machine having it
+  mkdirSync(join(img, 'node_modules/playwright'), { recursive: true }); symlinkSync(join(repo, 'node_modules/pg'), join(img, 'node_modules/pg'));
+  wf(join(img, 'node_modules/playwright/package.json'), '{"name":"playwright","main":"index.cjs"}'); wf(join(img, 'node_modules/playwright/index.cjs'), 'module.exports={chromium:{}};'); wf(join(img, 'package.json'), '{"type":"module"}');
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME };
   for (const [file, extra, expect] of [
     ['scripts/certify-hosted.mjs', {}, null],
     ['scripts/verify-railway-release.mjs', {}, null],
