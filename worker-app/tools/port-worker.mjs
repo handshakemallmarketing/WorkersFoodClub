@@ -50,7 +50,9 @@ export const EDITS = [
   // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
   ["h.replace('<a id=\"authlink\" href=\"/login\">Log in</a>'", "h.replace('<a id=\"authlink\" href=\"/signin\">Member sign in</a>'"],
   // One public experience: header and join links follow the single site map (docs/consolidation/ROUTE_MAP.md).
-  ["or <a href=\"/#join\">register</a> to see them.", "or <a href=\"/join\">join</a> to see them."],
+  // Honest price wording: benchmarks and sample items are illustrative, member prices are not promised, and no offer is open yet.
+  ["The retail benchmark is the typical shop price. Member prices are shown to logged-in members only. <a href=\"/login\">Log in</a> or <a href=\"/#join\">register</a> to see them.", "The retail benchmark is an illustrative shop price, not a quote. These are sample items, not current offers, and no saving is guaranteed. <a href=\"/signin\">Member sign in</a> or <a href=\"/join\">apply to join</a>."],
+  ["The retail benchmark is the price the member price is compared against.", "The retail benchmark is the price the member price is compared against. These are illustrative sample figures, not current offers, and no saving is guaranteed."],
 ];
 
 export function port(source) {

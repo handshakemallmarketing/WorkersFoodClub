@@ -17,7 +17,7 @@ try {
   await page.getByRole('heading', { level: 1 }).waitFor(); assert.equal(await page.locator('h1').count(), 1);
   const links = await page.locator('#wfc-site-header nav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   assert.deepEqual(links, ['/#how', '/#faq', '/prices', '/app', '/join', '/employee', '/signin']); ok('homepage: one h1 and the shared header');
-  await page.locator('.hero a.btn', { hasText: 'Join the club' }).click(); await page.waitForURL('**/join'); await page.locator('#wfc-site-header').waitFor(); await page.locator('#details-form').waitFor(); ok('Join leads to the one enrollment journey, header preserved');
+  await page.locator('.hero a.btn', { hasText: 'Apply to join' }).click(); await page.waitForURL('**/join'); await page.locator('#wfc-site-header').waitFor(); await page.locator('#details-form').waitFor(); ok('Join leads to the one enrollment journey, header preserved');
   await page.goto(h.base + '/'); await page.locator('#authlink').click(); await page.waitForURL('**/signin');
   assert.equal(await page.locator('.choice .card').count(), 3); await page.getByRole('link', { name: 'Employee sign in' }).click(); await page.waitForURL('**/employee'); await page.locator('#wfc-site-header').waitFor(); ok('Member sign in offers member, existing-account and employee entries; employee entry needs no membership');
   await page.goto(h.base + '/app#signin'); await page.locator('#auth-modal').waitFor({ state: 'visible' }); ok('/app#signin opens the member sign-in dialog');
