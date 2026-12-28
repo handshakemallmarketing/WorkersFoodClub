@@ -161,7 +161,31 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
-## Hosted certification request 7: approval package (NOT APPROVED; nothing run)
+## Hosted certification request 7: result (APPROVED AND RUN FOR `c8aea798573fa28bbe8db40eeafcb1867840baf1`: **FAILED**; cleanup and rollback verified)
+
+Hosted evidence only (preview authentication; not a production identity provider). Documentation head `a47fe8117997002ec6b5a7d6524b73fcb8ce018a` is recorded as the documentation head, not the hosted-tested SHA (`git diff c8aea798 a47fe811` is three files under `docs/`).
+
+| Item | Result |
+|---|---|
+| Head check, baseline | `c8aea798` is an ancestor of the PR head; `web-pr185` on `e90b4c44`, no staged changes, 21 variable names, 10 services in the project |
+| Re-pin | one-off redeploy `69f73f41`, SUCCESS; `meta.commitHash` read back `c8aea798573fa28bbe8db40eeafcb1867840baf1`; the certifier's own isolation proof read the same commit from the running application |
+| Runner | `cert-runner-pr185` (`d68835a1`), Dockerfile `ops/certify-runner/Dockerfile`, restart NEVER, no domain, secrets only as `${{web-pr185.*}}` references. First started without `RUNNER_MODE`: log "cert-runner is idle ... nothing was written" (the image loads, including the new script). **Deviation:** arming the runner by a variable change redeployed it from the branch tip `a47fe811` instead of the pinned `c8aea798` (the known behaviour that a source pin can be ignored by a redeploy). The two commits differ only under `docs/`, so the certifier code that ran is identical; the application under test was pinned correctly |
+| Isolation (before any write) | all passed: not Live, test environment `ba7d32c1`, project `985c07e4`, `environment: preview`, hosted commit `c8aea798`, database identity hash `5d398508...e799be`, private host `postgres.railway.internal`, liveness nonce held, run lock held |
+| Run label | `synthetic-1a2845ea46` |
+| Release verifier | exit 0, completeness OK |
+| Remote browser suite | exit 0, closing line present, completeness OK |
+| **Backoffice browser (hosted, new)** | **exit 0, 8 of 8 checks, completeness OK**: no-credential state; real page sign-in; run-labelled person found; person detail; GLOBAL and TARGET:catalog/ scope shown; **simulated API failure against the hosted UI** (browser interception; not a server-side failure); sign-out withdrew the protected content; every backoffice request was a GET |
+| **Member-session browser** | **exit 1, 20 of 21 checks completed, completeness FAILED** (the gate worked: the run could not pass). Sections 1 to 11 and section 12a (two tabs with a held bridge response) passed hosted, including logout failure injection with retry. Section 12b (plain two-tab switch) failed at `member-session-browser.mjs:294`: after the earlier tab reported the identity change, the member session of the account it left was still `ACTIVE` where `REVOKED` was expected |
+| Database effects (J11-J29) | all passed, including J24 and J29 (the two labelled fixture grants intact) |
+| Verdict | **FAILED** |
+| Cleanup | `remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Rollback | one-off redeploy `3e28b20b`, SUCCESS, read back `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`; source configuration, domain, 21 variable names and the 10-service list equal the baseline; no staged changes |
+| Post-rollback functional check | **not run as a certifier run**: the current certifier requires the backoffice page and the two-tab suite, which `e90b4c44` does not contain, so it would fail by design. Verified instead: the deployment is SUCCESS at `e90b4c44` with the baseline configuration. A functional run needs a certifier that matches that commit |
+| Tooling | `cert-runner-pr185` deleted; no other service touched; `web-pr185` and its domain retained |
+
+**Analysis (not hosted-proven).** The failing line asserts the canonical member-session state immediately after the stopped tab sets its `identityChange` flag. In `public/member-auth.js` `identityChanged` sets that flag first and then ends the tab's own member session with a request (`endClubFor`), so the database state becomes `REVOKED` a moment later. The local runs were fast enough to pass; the hosted network latency exposes the order. The most likely cause is a race in the test (a one-shot database read where a bounded wait is needed), but whether the end request ever completed hosted was not captured, so a product defect is not excluded. The next step is to poll the state with a bounded timeout, capture the end request's outcome in the failure message, and reproduce the ordering locally with a delayed response. This needs a code change and therefore a renewed approval; nothing was rerun.
+
+## Hosted certification request 7: approval package (approved and run; result above)
 
 **Candidate (code):** `c8aea798573fa28bbe8db40eeafcb1867840baf1` on `feat/integrated-public-experience`. The PR head will be later by documentation-only commits (verify with `git diff c8aea798 <head> --stat`: every path under `docs/`); the hosted run deploys and tests exactly the candidate SHA. Earlier approvals (`fe82f2c9`, `623d7967`, `c0b28891`) are spent.
 

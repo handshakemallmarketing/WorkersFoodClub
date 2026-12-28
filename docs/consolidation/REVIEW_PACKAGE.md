@@ -69,3 +69,7 @@ Member-session authentication in preview (fix for the hosted request 5 defect): 
 ## Hosted coverage added before request 7 (code `c8aea798573fa28bbe8db40eeafcb1867840baf1`)
 
 The first request 7 draft (for `3b8b9d30`) was not run because the certifier never opened the backoffice page. Added: a hosted mode of `backoffice-browser.mjs` (eight checks, simulated audit failure labelled as such), run-labelled fixtures and cleanup, a completeness gate that rejects a suite that exits 0 without its closing line, a missing or unknown suite or a wrong count, the script in the runner image (image-tree test), and a local rehearsal (`tests/e2e/backoffice-hosted-mode.mjs`). Falsified: with the `Scope` column removed the hosted-mode journey fails; with the old Dockerfile the image test fails.
+
+## Hosted request 7 result (candidate `c8aea798573fa28bbe8db40eeafcb1867840baf1`)
+
+FAILED (hosted evidence, preview authentication). The new hosted backoffice journey passed 8 of 8 (the audit-error check is a simulated API failure against the hosted UI). Member-session browser: 20 of 21, failing section 12b (assertion that the stopped tab's member session is REVOKED, read once right after the tab reports the change). Remote browser, release verifier and database effects (J11-J29) passed; cleanup `remaining: 0`, injection objects 0, non-synthetic rows unchanged; `web-pr185` restored to `e90b4c44`; runner deleted. Documentation head `a47fe811` is not the tested SHA. Details and analysis: `HOSTED_EVIDENCE.md`.
