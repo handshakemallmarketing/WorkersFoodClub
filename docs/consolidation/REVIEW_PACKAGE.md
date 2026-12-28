@@ -7,7 +7,7 @@
 | Branch / base | `feat/backoffice-foundation` into `main` | `feat/integrated-public-experience` into `feat/backoffice-foundation` (stacked) |
 | Reviewed head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551`; code changed afterwards at `692a0c9a481b5c86bfcf4692e9677a4946f0d170` (the three automated findings) | `ea1aa199ee6e74170716cc0f08ae67c737283636` |
 | Review by `basetrustlayer` (GitHub reviews) | APPROVED, "no actionable findings", 25/25 targeted tests | CHANGES_REQUESTED, three P2 findings |
-| Code candidate after the review | `692a0c9a481b5c86bfcf4692e9677a4946f0d170` | `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9` |
+| Code candidate after the review | `692a0c9a481b5c86bfcf4692e9677a4946f0d170` | `c8aea798573fa28bbe8db40eeafcb1867840baf1` |
 | State | draft, unmerged | draft, unmerged |
 | Hosted | verified earlier at `e90b4c44`, an ancestor | `c0b28891` was verified (request 6); **the candidate is not hosted-verified**: request 7 is prepared and not approved |
 | Re-review | requested again from `basetrustlayer` because the code changed after the approval | requested after the fixes; the findings stay open until the reviewer confirms them |
@@ -16,7 +16,7 @@ Automated review: the Codex GitHub integration left three inline comments on #18
 
 **The failing status on both PRs is `Vercel: Deployment was blocked`** (the still-installed Vercel GitHub App; not a workflow, not required; see `LEGACY_VERCEL.md`). Every GitHub Actions check is green at the candidate.
 
-## Findings of the review of #186 and their resolution (candidate `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9`)
+## Findings of the review of #186 and their resolution (candidate `c8aea798573fa28bbe8db40eeafcb1867840baf1`)
 
 | Finding | Fix | Regression evidence | Files | Kind |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ Automated review: the Codex GitHub integration left three inline comments on #18
 
 **Stated limits of finding 1:** one browser profile has one club cookie, so two tabs signed in as different members take turns; the server cannot refuse a late Set-Cookie, so it makes the result harmless (a club session of an ended member session is refused) and the page reconciles. Details in `SESSION_TRANSITIONS.md`.
 
-**Required hosted revalidation:** request 7 in `HOSTED_EVIDENCE.md`, for exactly `3b8b9d301bc127f90c1fcad7ebeb01e6c2b57fa9`, awaiting approval.
+**Required hosted revalidation:** request 7 in `HOSTED_EVIDENCE.md`, for exactly `c8aea798573fa28bbe8db40eeafcb1867840baf1`, awaiting approval.
 
 ## Automated review of #185 (Codex, three inline comments at `9a4f2d1e`): resolution at `692a0c9a481b5c86bfcf4692e9677a4946f0d170`
 
@@ -65,3 +65,7 @@ After #185 merges: retarget #186 to `main`, reconcile, rerun the required checks
 Production OIDC, real email, payments, R2, backup and isolated restore, scheduler activation, final migration reconciliation, privacy and operator approval, DNS cutover, Worker retirement, the `main` ruleset (owner applies it per `RELEASE_GOVERNANCE.md`), and an independent reviewer (owner names one).
 
 Member-session authentication in preview (fix for the hosted request 5 defect): `MEMBER_SESSION_AUTH.md`. Hosted request 6 package: `HOSTED_EVIDENCE.md`.
+
+## Hosted coverage added before request 7 (code `c8aea798573fa28bbe8db40eeafcb1867840baf1`)
+
+The first request 7 draft (for `3b8b9d30`) was not run because the certifier never opened the backoffice page. Added: a hosted mode of `backoffice-browser.mjs` (eight checks, simulated audit failure labelled as such), run-labelled fixtures and cleanup, a completeness gate that rejects a suite that exits 0 without its closing line, a missing or unknown suite or a wrong count, the script in the runner image (image-tree test), and a local rehearsal (`tests/e2e/backoffice-hosted-mode.mjs`). Falsified: with the `Scope` column removed the hosted-mode journey fails; with the old Dockerfile the image test fails.
