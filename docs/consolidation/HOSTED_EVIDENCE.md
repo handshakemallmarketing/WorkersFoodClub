@@ -392,3 +392,26 @@ Both new tests fail on the request 8 code (mutation check: restoring the old mar
 **Scope, procedure and boundaries: the same as request 8.** Re-pin `web-pr185` (test environment `ba7d32c1…` only; Live `ab38df72…` never touched) by one-off redeploy with commit read-back; create `cert-runner-pr185` pinned to the candidate, idle first, armed by variable plus one-off pinned redeploy, runner commit read back; the certifier proves application SHA, runner SHA, database and environment isolation and execution exclusion before any write; labelled synthetic fixtures and scoped failure injection only; every suite needs its closing line and count (release-verifier `"ok":true`, remote browser line, member-session 25, backoffice 8); J11–J29 all pass; cleanup `remaining: 0`, `injectionObjectsRemaining: 0`, non-synthetic digests unchanged. Then roll `web-pr185` back to `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b`, verify the rollback functionally with the baseline's own certifier (as in request 8), delete the runner, and confirm source, domain, the 21 variable names, the ten original services and no staged changes. On any failure: stop testing, clean up, restore the baseline, report as found. Any code change lapses the approval. Both PRs stay unmerged and production unchanged. Browser-simulated network and API faults are reported separately from the server-side injected database triggers.
 
 **Approval requested (one decision):** run hosted request 9 for exactly `53f334dc17d4dafbbe0eb5d14cfe3bbc4a9cc517` within the scope above.
+
+
+### Request 8 record attached to request 9 (as the approver asked)
+
+**Unresolved application failure: none observed.** Every application journey that the certifier could judge passed; the one suite whose completion it could not judge is named below.
+
+| Item | Request 8 result |
+|---|---|
+| Isolation (before writes) | all checks passed, including application commit, runner commit, not Live, test project and environment, `APP_ENV=preview`, same database identity, private host, liveness nonce, run lock |
+| release-verifier | exit 0, `"ok":true` seen, completed |
+| member-session-browser | exit 0, `member-session-browser: all 25 checks passed` seen, completed |
+| backoffice-browser | exit 0, `backoffice-browser (hosted): all 8 checks passed` seen, completed |
+| remote-browser | exit 0 (the suite sets a non-zero exit on any failed check), but its closing line was **not recognised and the report keeps no child output**, so its check count is unproven; request 9 proves it |
+| Database effects | 15 checks reported: 14 passed, 1 failed (J16, an expectation that ignored `sj10`/`sj11`; the 19 accounts equal 9 expected plus 10 bridged, so no duplicate existed) |
+| Cleanup | `remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true` |
+| Functional rollback | baseline `e90b4c44` certifier on the re-pointed runner: `HOSTED VERIFIED`, release verifier 0, remote browser 0, `remaining: 0`, `nonSyntheticRowsUnchanged: true` (label `synthetic-3403130ce4`) |
+| Environment after | source and pinned commit equal baseline, domain intact, 21 variable names unchanged, no staged changes, ten original services, runner deleted |
+
+So the record shows two certifier defects (marker; J16 expectation) and one evidence gap (remote-browser count not captured), all in the certifier, none in the application journeys.
+
+### Local evidence at the candidate (recorded with exit status)
+
+`pnpm test:kernel` at `339fc182` (candidate `53f334dc` plus docs only): `# tests 1252`, `# pass 1252`, `# fail 0`, `# cancelled 0`, `# skipped 0`, exit status 0. `certify-hosted.test.mjs`: 9 of 9. Exact-head CI at `53f334dc`: conformance (2), falsify and enrollment-contract success.
