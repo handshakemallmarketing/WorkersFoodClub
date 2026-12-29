@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test, { before, after } from 'node:test';
 import pg from 'pg';
 import { startHarness, ORIGIN } from './club-harness.mjs';
-import { certify, runChild, REQUIRED_SUITES, completeness, TEST_PROJECT_ID, TEST_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID } from '../../scripts/certify-hosted.mjs';
+import { bridgedAccountCount, certify, runChild, REQUIRED_SUITES, completeness, TEST_PROJECT_ID, TEST_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID } from '../../scripts/certify-hosted.mjs';
 
 const SECRET = 'p'.repeat(40), SHA = 'a'.repeat(40), APP = 'https://rehearsal.test';
 let h; let dbUrl; let rootDb; let LOCAL;   // LOCAL: the only programmatic override the rehearsal needs, the scratch database's host in place of the private Railway host
@@ -20,7 +20,7 @@ const count = async (sql) => (await h.db.query(sql)).rows[0].n;
 
 /** Stand-in for the browser suite: drives the real endpoints of the local server the way the hosted journeys do. */
 // the closing line each real suite prints only after its last check; the certifier refuses a suite that exits 0 without it
-const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 browser checks passed', 'member-session-browser': 'member-session-browser: all 25 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
+const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 remote browser checks passed against https://web-pr185-test.up.railway.app', 'member-session-browser': 'member-session-browser: all 25 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
 const fakeRun = (calls) => async ({ script, env, label }) => {
   calls.push({ label, script, envKeys: Object.keys(env) });
   if (label === 'release-verifier') return { label, exitCode: 0, output: [DONE[label]] };
@@ -155,4 +155,24 @@ test('the runner image tree can load every script a hosted run starts', () => {
     assert.ok(!/ERR_MODULE_NOT_FOUND|Cannot find module/.test(r.stderr), `${file} imports something the runner image does not contain:\n${r.stderr.slice(0, 400)}`);
     if (expect) assert.match(r.stderr, expect, file);
   }
+});
+
+test('the remote-browser closing marker matches the line the suite really prints (request 8 failed on this)', () => {
+  const src = rf(join(dirname(fu(import.meta.url)), '../e2e/club-browser.mjs'), 'utf8');
+  const tpl = src.match(/console\.log\(`\\n\$\{results\.length\} (remote browser checks passed against) \$\{u\.origin\}`\)/);
+  assert.ok(tpl, 'the remote closing line moved or changed: update REQUIRED_SUITES with it');
+  const r = REQUIRED_SUITES.find((x) => x.label === 'remote-browser');
+  assert.match(`13 ${tpl[1]} https://web-pr185-test.up.railway.app`, r.marker);
+  assert.doesNotMatch('13 browser checks passed', r.marker, 'the local-mode line must not satisfy the hosted requirement');
+  assert.equal(completeness([{ label: 'remote-browser', exitCode: 0, output: ['13 remote browser checks passed against https://x.example'] }]).find((c) => c.label === 'remote-browser').completed, true);
+});
+
+test('the bridged-account count covers every session-journey member, including sj10 and sj11 (request 8 failed on sj_)', async () => {
+  const P = 'synthetic-' + 'ab12cd34ef'; const em = (n) => `${P}-${n}@example.invalid`;
+  const names = ['member', 'sj1', 'sj2', 'sj3', 'sj4', 'sj5', 'sj6', 'sj7', 'sj8', 'sj9', 'sj10', 'sj11', 'valid', 'sj1x'];
+  try {
+    for (const n of names) await h.db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt,email_verified) VALUES($1,$2,'x','y',1)`, ['t ' + n, em(n)]);
+    // member + sj1..sj11 except sj4 (the pre-existing holder) = 11; 'valid' and a look-alike 'sj1x' are not bridges
+    assert.equal(await bridgedAccountCount(h.db, P), 11);
+  } finally { await h.db.query(`DELETE FROM club.users WHERE email LIKE $1`, [P + '-%']); }
 });

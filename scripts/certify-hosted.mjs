@@ -188,7 +188,7 @@ export async function cleanupRun({ db, seed }) {
 /** Every suite a hosted verdict depends on, with the line it prints only after its last check. A suite that exits 0 without printing it did not finish, and a run that lacks a suite is incomplete. */
 export const REQUIRED_SUITES = [
   { label: 'release-verifier', marker: /"ok":\s*true/, expected: null },
-  { label: 'remote-browser', marker: /\b\d+ browser checks passed/, expected: null },
+  { label: 'remote-browser', marker: /\b\d+ remote browser checks passed against https:\/\//, expected: null },   // the line tests/e2e/club-browser.mjs prints in its remote mode
   { label: 'member-session-browser', marker: /member-session-browser: all 25 checks passed/, expected: 25 },
   { label: 'backoffice-browser', marker: /backoffice-browser \(hosted\): all 8 checks passed/, expected: 8 },
 ];
@@ -253,6 +253,12 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
   return report;
 }
 
+/** Accounts the sign-ins legitimately bridged: the canonical member's, and one per session-journey member (sj1, sj2, ... sj11 and any later ones; sj4 is the pre-existing holder, not a bridge). A single-character SQL wildcard here once missed sj10 and sj11. */
+export async function bridgedAccountCount(db, P) {
+  const r = await db.query(`SELECT count(*)::int n FROM club.users WHERE email = $1 OR (email ~ $2 AND email <> $3)`, [`${P}-member@example.invalid`, `^${P}-sj[0-9]+@example\\.invalid$`, `${P}-sj4@example.invalid`]);
+  return r.rows[0].n;
+}
+
 /** What the browser cannot see: the preserved account, the member number, no duplicates, reviewer attribution. */
 export async function databaseEffects({ db, seed }) {
   const checks = []; const add = (id, name, pass, detail) => checks.push({ id, name, pass: Boolean(pass), ...(pass ? {} : { detail }) });
@@ -266,7 +272,7 @@ export async function databaseEffects({ db, seed }) {
   add('J14', 'votes, login history and notes remain on the account', hist.v === 1 && hist.l === 1 && hist.n === 'synthetic history', JSON.stringify(hist));
   const sj = Object.keys(seed.sessionJourney || {}).length; const expectedMemberships = Object.keys(seed.accounts).length + 1 + sj, expectedAccounts = Object.keys(seed.accounts).length + 1 + (sj ? 1 : 0);   // + the session-journey members, and the one pre-existing account that makes sj4 a conflict;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
   const counts = (await q(`SELECT (SELECT count(*) FROM application_membership WHERE membership_id LIKE $1)::int m, (SELECT count(*) FROM club.users WHERE email LIKE $2)::int u`, [`${seed.P}-%`, `${seed.P}-%@example.invalid`]))[0];
-  const bridged = (await q(`SELECT count(*)::int n FROM club.users WHERE email = $1 OR (email LIKE $2 AND email <> $3)`, [`${seed.P}-member@example.invalid`, `${seed.P}-sj_@example.invalid`, `${seed.P}-sj4@example.invalid`]))[0].n;   // signing in the synthetic canonical member legitimately creates exactly one bridged account
+  const bridged = await bridgedAccountCount(db, seed.P);   // signing in the synthetic canonical member legitimately creates exactly one bridged account
   add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 + sj && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
   add('J21', 'the replay produced exactly one confirmation audit event', (await q(`SELECT count(*)::int n FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0].n === 1);
   const au = (await q(`SELECT actor_email FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0];
