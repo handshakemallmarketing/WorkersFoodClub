@@ -14,19 +14,31 @@
   const when = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
   const state = (text, role) => { view.replaceChildren(el('p', { class: 'state', role: role || 'status', text })); };
 
-  async function api(params) {
+  // Generations. `authGen` changes whenever sign-in changes or ends; `viewGen` changes whenever the page asks for something new
+  // (a section, a search, a selection) or withdraws what it shows. Every asynchronous success, error and finalization handler
+  // checks both, so an answer for an identity the person has left, or for a request since replaced, changes nothing on the page.
+  let authGen = 0, viewGen = 0, viewCtl = null, loadCtl = null;
+  const supersede = () => { viewGen += 1; if (viewCtl) viewCtl.abort(); viewCtl = null; };
+
+  async function api(params, signal) {
     const q = new URLSearchParams(params);
     let r;
-    try { r = await fetch('/api/backoffice?' + q.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store' }); }
+    try { r = await fetch('/api/backoffice?' + q.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store', signal }); }
     catch { throw Object.assign(new Error('NETWORK'), { status: 0 }); }
     const b = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(b.error || 'FAILED'), { status: r.status, code: b.error });
     return b;
   }
   const explain = (e) => (e.status === 0 ? 'You appear to be offline. Check the connection and try again.' : (ERRORS[e.status] || 'Something went wrong.') + (e.code ? ' (' + e.code + ')' : ''));
+  // One request at a time owns the view. A newer one (or a withdrawal) aborts the older and makes its handlers inert.
   async function show(loader, render) {
+    supersede();
+    const g = viewGen, a = authGen, ctl = viewCtl = new AbortController();
+    const live = () => g === viewGen && a === authGen && !ctl.signal.aborted;
     state('Loading…');
-    try { render(await loader()); } catch (e) { state(explain(e), 'alert'); }
+    let data;
+    try { data = await loader(ctl.signal); } catch (e) { if (live()) state(explain(e), 'alert'); return; }
+    if (live()) render(data);
   }
 
   function table(headers, rows, onRow) {
@@ -59,7 +71,7 @@
   }
 
   function openPerson(id) {
-    show(() => Promise.all([api({ view: 'person', id }), settle(api({ view: 'audit', id }))]), ([d, a]) => {
+    show((sig) => Promise.all([api({ view: 'person', id }, sig), settle(api({ view: 'audit', id }, sig))]), ([d, a]) => {
       const p = d.person;
       view.replaceChildren(
         el('button', { type: 'button', onclick: () => go('people'), text: '← People' }),
@@ -73,7 +85,7 @@
     });
   }
   function openThing(id) {
-    show(() => Promise.all([api({ view: 'thing', id }), settle(api({ view: 'audit', id }))]), ([d, a]) => {
+    show((sig) => Promise.all([api({ view: 'thing', id }, sig), settle(api({ view: 'audit', id }, sig))]), ([d, a]) => {
       const t = d.thing;
       view.replaceChildren(
         el('button', { type: 'button', onclick: () => go('things'), text: '← Things' }),
@@ -88,17 +100,17 @@
   function go(section, extra = {}) {
     for (const b of nav.querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.view === section) || b.removeAttribute('aria-current');
     for (const b of nav.querySelectorAll('button')) if (b.dataset.view === section) b.setAttribute('aria-current', 'page');
-    if (section === 'people') return show(() => api({ view: 'people', ...extra }), (d) => view.replaceChildren(table(PEOPLE_HEAD, personRows(d.people)), ...(d.nextAfter ? [notice('More people exist than are listed; use search to narrow.')] : [])));
-    if (section === 'things') return show(() => api({ view: 'things', ...extra }), (d) => view.replaceChildren(table(THING_HEAD, thingRows(d.things)), ...(d.nextAfter ? [notice('More things exist than are listed; use search to narrow.')] : [])));
-    if (section === 'audit') return show(() => api({ view: 'audit' }), (d) => view.replaceChildren(timeline(d.events, d.truncated)));
-    return state('Enter at least two characters to search.');
+    if (section === 'people') return show((sig) => api({ view: 'people', ...extra }, sig), (d) => view.replaceChildren(table(PEOPLE_HEAD, personRows(d.people)), ...(d.nextAfter ? [notice('More people exist than are listed; use search to narrow.')] : [])));
+    if (section === 'things') return show((sig) => api({ view: 'things', ...extra }, sig), (d) => view.replaceChildren(table(THING_HEAD, thingRows(d.things)), ...(d.nextAfter ? [notice('More things exist than are listed; use search to narrow.')] : [])));
+    if (section === 'audit') return show((sig) => api({ view: 'audit' }, sig), (d) => view.replaceChildren(timeline(d.events, d.truncated)));
+    supersede(); return state('Enter at least two characters to search.');
   }
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const q = box.value.trim();
-    if (q.length < 2) return state('Enter at least two characters to search.');
-    show(() => api({ view: 'search', q }), (d) => {
+    if (q.length < 2) { supersede(); return state('Enter at least two characters to search.'); }
+    show((sig) => api({ view: 'search', q }, sig), (d) => {
       const out = [];
       if (d.people) out.push(el('h2', { text: 'People' }), table(PEOPLE_HEAD, personRows(d.people)), ...(d.peopleTruncated ? [notice('More people match than are shown; refine the search.')] : []));
       if (d.things) out.push(el('h2', { text: 'Things' }), table(THING_HEAD, thingRows(d.things)), ...(d.thingsTruncated ? [notice('More things match than are shown; refine the search.')] : []));
@@ -107,25 +119,26 @@
   });
   nav.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 
-  // Sections load for whoever is signed in now and are withdrawn when sign-in changes or ends. A slower, older
-  // answer for a previous identity is discarded rather than shown.
-  let loadSeq = 0;
+  // Sections load for whoever is signed in now and are withdrawn at once when sign-in changes or ends: pending work is aborted and
+  // made inert, protected state is cleared before anything is asked, and an older answer for a previous identity is discarded.
   function withdraw(message) {
     can = { people: false, things: false, audit: false, roles: false };
     nav.hidden = true; form.hidden = true; view.replaceChildren(); access.textContent = message;
     for (const b of nav.querySelectorAll('button')) { b.hidden = false; b.removeAttribute('aria-current'); }
   }
   async function load() {
-    const seq = ++loadSeq;
+    const a = ++authGen;
+    supersede(); if (loadCtl) loadCtl.abort();
+    const ctl = loadCtl = new AbortController(); const live = () => a === authGen && !ctl.signal.aborted;
+    box.value = '';
     withdraw('Verifying your authority…');
-    try {
-      const c = await api({ view: 'capabilities' });
-      if (seq !== loadSeq) return;
-      can = c.can; access.textContent = 'Signed in. Sections shown match your current authority.';
-      nav.hidden = false; form.hidden = false;
-      for (const b of nav.querySelectorAll('button')) { const v = b.dataset.view; if ((v === 'people' && !can.people) || (v === 'things' && !can.things) || (v === 'audit' && !can.audit) || (v === 'search' && !can.people && !can.things)) b.hidden = true; }
-      go('search');
-    } catch (e) { if (seq === loadSeq) withdraw(explain(e)); }
+    let c;
+    try { c = await api({ view: 'capabilities' }, ctl.signal); } catch (e) { if (live()) withdraw(explain(e)); return; }
+    if (!live()) return;
+    can = c.can; access.textContent = 'Signed in. Sections shown match your current authority.';
+    nav.hidden = false; form.hidden = false;
+    for (const b of nav.querySelectorAll('button')) { const v = b.dataset.view; if ((v === 'people' && !can.people) || (v === 'things' && !can.things) || (v === 'audit' && !can.audit) || (v === 'search' && !can.people && !can.things)) b.hidden = true; }
+    go('search');
   }
   window.addEventListener('foodclub:auth-state', load);
   load();
