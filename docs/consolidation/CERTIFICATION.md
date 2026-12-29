@@ -6,7 +6,7 @@
 
 ## Integrated application milestone (PR #185 and PR #186): current status
 
-**Verdict: NOT CERTIFIED. Local validation complete; hosted verification of the final candidate not yet run (request 10, not approved); independent re-review outstanding.** Local tests and green CI do not certify anything; only a hosted pass of the frozen candidate followed by independent review does.
+**Verdict: HOSTED VERIFIED at the runtime candidate (request 10, 2026-12-29); NOT CERTIFIED: independent re-review is outstanding and hosted verification uses preview authentication.** A hosted pass is necessary, not sufficient.
 
 | | |
 |---|---|
@@ -14,11 +14,11 @@
 | PR #185 head | `6dbaa5d90ca772f41b2c6eac1e9d8ffcb8297f27` (unmerged; `public/backoffice.js` unchanged since `287634a6`) |
 | PR #186 runtime candidate | `e8fe6ce3237a1444e250e88d4c534a5576d468ed` (code; documentation commits after it change no runtime file) |
 | Test and runner source | the same commit: `tests/e2e/*`, `scripts/certify-hosted.mjs`, `ops/certify-runner/Dockerfile` |
-| Latest hosted verdict | request 9 (`53f334dc`): **FAILED** at member-session 12a; cleanup (`remaining 0`, `injectionObjectsRemaining 0`, `nonSyntheticRowsUnchanged true`) and baseline functional rollback (`HOSTED VERIFIED`) passed. Last candidate that passed every hosted suite: `c0b28891` (request 6), before the backoffice, session-switch and stale-response changes. |
-| Open defects | none known locally. 12a was a test that asserted one of two valid outcomes (below); two real product defects found while investigating it are fixed in the candidate and not yet hosted-verified. |
+| Latest hosted verdict | request 10 (`e8fe6ce3`): **HOSTED VERIFIED**, all five required suites and J11 to J29 passed, cleanup `remaining 0`, `injectionObjectsRemaining 0`, digest unchanged, baseline functional rollback `HOSTED VERIFIED`, 10 services restored (`HOSTED_EVIDENCE.md`). Request 9 (`53f334dc`) had failed at 12a. |
+| Open defects | none known. 12a and the two product defects found with it are fixed and hosted-verified at the candidate. |
 | Independent review | `basetrustlayer` approved #185 at `9a4f2d1e` (since changed) and requested changes on #186 at `ea1aa199` (since fixed). Re-review of the current heads is requested, not given. Automated review (Codex) is separate and is not independent human approval. |
-| Approved actions | none outstanding. Hosted requests 1 to 9 are spent. |
-| Proposed, not approved | hosted request 10 (`HOSTED_EVIDENCE.md`). No merge, deployment, DNS, scheduler or production change is authorized. |
+| Approved actions | none outstanding. Hosted requests 1 to 10 are spent. |
+| Proposed, not approved | any further hosted run; any merge, DNS, scheduler or production change. |
 
 ### Root cause of the request 9 failure (section 12a)
 
@@ -49,7 +49,7 @@ A fourth finding concerned the end confirmation. The page treated any 401 or 404
 
 Regression sensitivity: against the previous `public/member-auth.js`, `member-session-ordering` exits 1 with 7 of 10 scenarios failing (B, D, E, F, G, H, I); A, A2 and C pass on both pages because they assert contracts both implement. Against the previous `public/backoffice.js` (`692a0c9`), `backoffice-stale-responses` fails 7 of 8 scenarios (`BACKOFFICE_STALE_RESPONSES.md`). Deadlines come from `FoodClubAuth.budget`; no assertion timeout was lengthened and no sleep added.
 
-Not run locally against a hosted target: all of the above runs on a scratch Postgres 16 with the repository's migrations and `PREVIEW_API_AUTH_SECRET` set. Nothing here has run on Railway for this candidate.
+The local runs above use a scratch Postgres 16 with the repository's migrations and `PREVIEW_API_AUTH_SECRET` set; the hosted run is recorded in `HOSTED_EVIDENCE.md`.
 
 ### Rollback is three separate things
 

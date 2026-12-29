@@ -438,8 +438,28 @@ Approved for exactly `53f334dc17d4dafbbe0eb5d14cfe3bbc4a9cc517`; run in the test
 
 **Fault classes.** Section 13 and the failed-audit read use browser-side simulated conditions; the only server-side injected faults are the scoped database triggers for member `sj2`, all removed.
 
-## Hosted certification request 10: package (NOT APPROVED; nothing run)
+## Hosted certification request 10: result (APPROVED AND RUN FOR `e8fe6ce3237a1444e250e88d4c534a5576d468ed`: **HOSTED VERIFIED**, 2026-12-29)
 
+Authorized by the owner's WFC-M4 mandate for exactly this SHA; run once.
+
+| Item | Result |
+|---|---|
+| Application | `web-pr185` redeployed at `e8fe6ce3`, deployment `a046e24f-d40b-4cbb-9a8d-f9815d2ac0e8`, SUCCESS, `meta.commitHash` read back |
+| Runner | `cert-runner-pr185` built from the same commit, deployment `df4f4b57-700c-4b02-aec1-d7aae7162aff` (restart policy NEVER, armed once) |
+| Pre-flight | baseline recorded first: 10 services, `web-pr185` at `e90b4c44` SUCCESS, nothing staged; exact-head CI green at `e8fe6ce3`; the certifier's own isolation proof ran before any write |
+| Verdict | `HOSTED VERIFIED (preview authentication; not a production identity provider)`, label `synthetic-4d409dc651` |
+| Suites (each `ran`, `exitCode 0`, `completed true`, `ok true`) | release-verifier; remote-browser; member-session-browser (expected 25); backoffice-browser (expected 8); backoffice-stale-responses (expected 9) |
+| Database effects | J11 to J29 all passed (J29: employee authority created no grant or membership beyond the two labelled fixtures) |
+| Cleanup | `remaining 0`, `injectionObjectsRemaining 0`, `nonSyntheticRowsUnchanged true` |
+| Rollback | `web-pr185` redeployed at `e90b4c44` (deployment `0446a3d9-8347-4a6c-8697-e25b708b73db`, SUCCESS) |
+| Functional rollback check | baseline runner deployment `88419593-0c0d-4b41-845b-9c6c20102857` from `e90b4c44`: `HOSTED VERIFIED`, label `synthetic-463de49242`, `remaining 0`, `nonSyntheticRowsUnchanged true` |
+| Inventory after | runner deleted; the original 10 services; no staged changes (the delete took about two minutes to apply) |
+
+26 local versus 25 hosted member-session checks: section 10 (employee session is a separate representation) needs the local harness to mint an employee session and is skipped hosted by design; hosted employee entry is covered by the remote suite. The suite asserts the expected count for each mode.
+
+Limits that still apply: preview authentication, not a real identity provider; the test database, not production; no email, payment or R2 path exercised. This verifies the functional rollback path only; it says nothing about database restore or rollback after production writes.
+
+## Request 10 package (as approved; kept for the record)
 Replaces the earlier draft of this section. It is a proposal for the owner; no hosted action has been or will be taken until it is approved in writing for exactly these SHAs. Any candidate change lapses it.
 
 **Candidate (application and runner, both built from the same commit):** `e8fe6ce3237a1444e250e88d4c534a5576d468ed` on `feat/integrated-public-experience`. Compared with request 9's `53f334dc` the runtime changes are `public/member-auth.js` (bounded requests, declared budget, explicit end confirmation, one end per credential, owed reconcile) and `public/backoffice.js` (stale-response guards, via #185). Test changes: 12a asserts either valid cookie order; `member-session-ordering.mjs` (local only, needs the harness, not in the image); `backoffice-stale-responses.mjs` now also runs against the hosted UI; the certifier requires it. Docs-only commits after it do not change the candidate; the runner is built from the named `commitSha`.

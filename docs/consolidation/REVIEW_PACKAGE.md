@@ -9,7 +9,7 @@
 | Review history | `basetrustlayer` APPROVED at `9a4f2d1e` ("no actionable findings"); code changed afterwards (`692a0c9a`, `287634a6`), so that approval does not cover the current head | `basetrustlayer` CHANGES_REQUESTED at `ea1aa199` (three P2); fixed across later commits; findings stay open until the reviewer confirms |
 | Re-review | requested from `basetrustlayer` on the current head; not yet given | requested on the current head after #185; not yet given |
 | Automated review | Codex left three inline comments at `9a4f2d1e`, resolved at `692a0c9a`; automated review is not independent human approval | none recorded at the candidate |
-| Hosted | the backoffice foundation was verified at `e90b4c44` (an ancestor) | **not hosted-verified at the candidate.** Request 9 (`53f334dc`) failed at member-session 12a; request 10 is proposed and not approved |
+| Hosted | the backoffice foundation was verified at `e90b4c44` (an ancestor) | **hosted-verified at `e8fe6ce3`** (request 10, preview authentication). Request 9 (`53f334dc`) had failed at member-session 12a |
 | State | draft or unmerged | draft, unmerged |
 
 Review order: #185 first. #186 is reviewed on that foundation. After a separately authorized #185 merge, #186 is retargeted to `main` and its diff, checks and the certification's applicability are reassessed. No merge is authorized by anything here.
