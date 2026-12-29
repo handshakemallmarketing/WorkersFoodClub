@@ -52,3 +52,18 @@ test('the migration refuses to install over normalized duplicates already in the
   const { rows } = await h.db.query(`SELECT count(*)::int AS n FROM (SELECT 1 FROM ev_pre WHERE provider_reference IS NOT NULL AND length(btrim(provider_reference))>0 GROUP BY rail, lower(btrim(provider_reference)) HAVING count(*)>1) d`);
   assert.equal(rows[0].n, 1, 'the preflight would raise');
 });
+
+test('the preflight script is read-only and runs clean on a migrated database', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sqlText = readFileSync(new URL('../../scripts/preflight/041-payment-evidence-immutability.sql', import.meta.url), 'utf8');
+  assert.match(sqlText, /BEGIN READ ONLY;/);
+  assert.doesNotMatch(sqlText.replace(/--.*$/gm, '').replace(/\\echo.*$/gm, ''), /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE)\b/i);
+  const c = await h.db.connect();
+  try {
+    await c.query('BEGIN READ ONLY');
+    const stmts = sqlText.replace(/--.*$/gm, '').replace(/\\echo.*$/gm, '').replace(/^\s*BEGIN READ ONLY;\s*$/m, '').replace(/^\s*ROLLBACK;\s*$/m, '').split(';').map((s) => s.trim()).filter(Boolean);
+    for (const s of stmts) await c.query(s);
+    const dup = await c.query(`SELECT count(*)::int AS n FROM (SELECT 1 FROM electronic_payment_evidence WHERE provider_reference IS NOT NULL AND length(btrim(provider_reference))>0 GROUP BY rail, lower(btrim(provider_reference)) HAVING count(*)>1) d`);
+    assert.equal(dup.rows[0].n, 0);
+  } finally { await c.query('ROLLBACK'); c.release(); }
+});
