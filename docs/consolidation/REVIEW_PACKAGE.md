@@ -77,3 +77,7 @@ FAILED (hosted evidence, preview authentication). The new hosted backoffice jour
 ## After hosted request 7: session-end fix (candidate `1ba7eb6aab67e90cb5184154c82bcd01ade31759`)
 
 The code under review changed in `public/member-auth.js` (the old tab's session end is queued, retried with a bound, reported in `data-session-end`, with one explicit retry), `scripts/certify-hosted.mjs` (the runner proves its own commit) and the member-session browser suite (section 13; 25 checks hosted). Reviewers should read `SESSION_TRANSITIONS.md` ("Ending the old session") and the investigation in `HOSTED_EVIDENCE.md`. Hosted request 8 is prepared and not approved.
+
+## Hosted request 8 outcome
+
+Hosted request 8 ran for `1ba7eb6aab67e90cb5184154c82bcd01ade31759` and FAILED on two certifier defects, not product defects: the remote-browser suite's closing line is not matched by the certifier's marker, and check J16 miscounts accounts for members `sj10` and `sj11`. The member-session suite passed 25 of 25, cleanup left zero synthetic and zero injection objects with non-synthetic digests unchanged, and the rollback to `e90b4c44` was verified by a functional baseline run. Details and the simulated-versus-injected fault split are in `HOSTED_EVIDENCE.md`. The reviewed code is unchanged since the candidate; a corrected candidate and a new approval are required before another hosted run. Independent re-review by `basetrustlayer` is still required before merge.

@@ -161,7 +161,7 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
-## Hosted certification request 8: approval package (NOT APPROVED; nothing run)
+## Hosted certification request 8: approval package (APPROVED AND RUN: FAILED, see the result section below)
 
 **Candidate (code):** `1ba7eb6aab67e90cb5184154c82bcd01ade31759` on `feat/integrated-public-experience`. The PR head will be later by documentation-only commits (verify with `git diff 1ba7eb6a <head> --stat`: every path under `docs/`); the hosted run deploys and tests exactly the candidate SHA, and the runner is proven to be built from it (below). Request 7 ran for `c8aea798` and FAILED; its approval is spent. Earlier approvals are spent.
 
@@ -354,3 +354,25 @@ Approval requested (one decision): the same four items as request 4, for the new
 **After.** `web-pr185` stays until #185 and #186 merge and the test service is verified on the integrated release; then only `web-pr185` and its domain are removed (owner instruction).
 
 **Approval requested (one decision):** (1) re-pin `web-pr185` to the stated SHA and read it back; (2) create and later delete the temporary runner `cert-runner-pr185`; (3) the scoped test-database DDL in `FAILURE_INJECTION.md`; (4) the cleanup and rollback above, including a one-off cleanup service if the runner dies. Nothing else.
+
+
+## Hosted certification request 8: result (FAILED; certifier defects, not product defects)
+
+Approved by the owner for exactly `1ba7eb6aab67e90cb5184154c82bcd01ade31759`; run in the test environment only. The documentation head at the time of the run was `75397a479ccd4853bb6da49dd125395e873143a8` (documentation-only on top of the candidate); the hosted-tested code SHA is the candidate, not the documentation head.
+
+**Proofs before any write (all passed).** Application deployment `2a5a6bf9` built from `1ba7eb6a…` (read back from the deployment and the hosted commit check "hosted commit is the expected commit"). Runner deployment `f925b808` built from `1ba7eb6a…` after arming (one-off pinned redeploy; read back from the deployment, and the new isolation check "this runner was built from the expected commit" passed with runner `commitSha` `1ba7eb6a…`). Not Live, test project and environment, `APP_ENV=preview`, same database identity, private host, liveness nonce and run lock all passed.
+
+**Verdict `FAILED`** (run label `synthetic-59d1d53326`). Completeness by suite (expected marker and count; exit code 0 for every child):
+- release-verifier: completed.
+- member-session-browser: completed, 25 of 25 (`member-session-browser: all 25 checks passed`). This is the suite that failed in request 7; sections 12a, 12b and 13a–13d passed hosted.
+- backoffice-browser: completed, 8 of 8.
+- remote-browser: exit 0, but the certifier recorded `completed: false`. The certifier's marker expects `N browser checks passed`; the remote journey prints `N remote browser checks passed against <origin>`. The suite ran and exited cleanly; the certifier could not recognise its closing line. Unit-test fixtures used the other wording, so no local test caught it.
+- Database effects J11–J29: all passed except **J16**, detail `{"m":19,"u":19,"bridged":8}`. The check counts bridged accounts with the SQL pattern `sj_`, which matches one character, so the accounts of members `sj10` and `sj11` (added for the session-end tests) were not counted. 19 accounts equal the 9 expected plus 10 bridged once `sj10` and `sj11` are included. No duplicate was created; the expectation was wrong.
+
+**Cleanup (found as required).** `cleanup.remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true`.
+
+**Simulated versus injected faults.** In this hosted run the refused, held and aborted session-end requests (section 13) and the failed audit read in the backoffice suite are browser-side interception, that is, simulated network and API conditions. The only server-side injected faults are the scoped database triggers tied to member `sj2` (logout-failure scenarios); all were removed.
+
+**Rollback.** `web-pr185` re-pinned to `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b` by a one-off redeploy (deployment `96ea210e`, commit read back). Functional rollback verification: the runner was re-pointed at `e90b4c44…` (source, `EXPECTED_COMMIT_SHA`, one-off redeploy, deployment `724d247f`) and ran the baseline's own certifier: verdict `HOSTED VERIFIED (preview authentication; not a production identity provider)`, release verifier 0, remote browser 0, `remaining: 0`, `nonSyntheticRowsUnchanged: true`, label `synthetic-3403130ce4`. Afterwards `cert-runner-pr185` was deleted. Read back: source branch and pinned commit equal the baseline, the domain `web-pr185-test.up.railway.app` is intact, the 21 variable names are unchanged, no staged changes, and the project lists the original ten services.
+
+**What this does and does not show.** The session-end defect from request 7 is fixed on the hosted environment: the member-session suite completed 25 of 25. It does not make the run a pass, because the certifier mis-recognises one suite's closing line and mis-counts one database expectation. Both are in `scripts/certify-hosted.mjs`, so fixing them is a code change and needs a new candidate and a new approval; no code was changed after the approved run. Production is unchanged, both PRs are unmerged, Live was not touched.
