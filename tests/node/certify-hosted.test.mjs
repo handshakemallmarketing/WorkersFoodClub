@@ -20,13 +20,18 @@ const count = async (sql) => (await h.db.query(sql)).rows[0].n;
 
 /** Stand-in for the browser suite: drives the real endpoints of the local server the way the hosted journeys do. */
 // the closing line each real suite prints only after its last check; the certifier refuses a suite that exits 0 without it
-const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 remote browser checks passed against https://web-pr185-test.up.railway.app', 'member-session-browser': 'member-session-browser: all 25 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
+const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 remote browser checks passed against https://web-pr185-test.up.railway.app', 'member-session-browser': 'member-session-browser: all 25 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed', 'backoffice-stale-responses': 'backoffice-stale-responses (hosted): all 9 checks passed' };
 const fakeRun = (calls) => async ({ script, env, label }) => {
   calls.push({ label, script, envKeys: Object.keys(env) });
   if (label === 'release-verifier') return { label, exitCode: 0, output: [DONE[label]] };
   if (label === 'backoffice-browser') {   // the real suite drives Chromium; here the fixtures it is handed are checked: the labelled grantee with exactly one global and one scoped grant
     assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); assert.equal(env.BACKOFFICE_GRANTEE, env.SESSION_JOURNEY_LABEL + '-bo-grantee'); assert.ok(!('DATABASE_URL' in env), 'the page journey needs no database access');
     const g = (await h.db.query(`SELECT target_prefix FROM application_authority_grant WHERE actor_id=$1 ORDER BY grant_id`, [env.BACKOFFICE_GRANTEE])).rows.map((r) => r.target_prefix); assert.deepEqual(g, [null, 'catalog/']);
+    return { label, exitCode: 0, output: [DONE[label]] };
+  }
+  if (label === 'backoffice-stale-responses') {   // controlled-response tests against the hosted UI; here its inputs are checked: the run label, both labelled people, and two scope-limited credentials that are not the same
+    assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); assert.equal(env.BACKOFFICE_GRANTEE, env.SESSION_JOURNEY_LABEL + '-bo-grantee'); assert.equal(env.BACKOFFICE_GRANTOR, env.SESSION_JOURNEY_LABEL + '-bo-grantor');
+    assert.ok(env.BACKOFFICE_SUPPORT_TOKEN && env.BACKOFFICE_CATALOG_TOKEN && env.BACKOFFICE_SUPPORT_TOKEN !== env.BACKOFFICE_CATALOG_TOKEN); assert.ok(!('DATABASE_URL' in env), 'the page journey needs no database access');
     return { label, exitCode: 0, output: [DONE[label]] };
   }
   if (label === 'member-session-browser') {   // the real suite drives Chromium; here only its inputs are checked: eleven labelled, phone-verifiable synthetic members and the run label
@@ -55,8 +60,8 @@ test('a full run seeds only labelled synthetic rows, the effects verify, cleanup
   assert.deepEqual([await count('SELECT count(*)::int n FROM application_membership'), await count('SELECT count(*)::int n FROM club.users')], before, 'nothing but the synthetic rows was touched, and those are gone');
   assert.equal(await count(`SELECT count(*)::int n FROM member_session WHERE session_id LIKE 'member-session:%' AND membership_id LIKE 'synthetic-%'`), 0);
   const json = JSON.stringify(report); assert.ok(!json.includes('rehearsal-pw') && !json.includes(SECRET) && !json.includes(dbUrl) && !/wfc_[A-Za-z0-9_-]{20,}/.test(json), 'the report carries no secret');
-  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser', 'member-session-browser', 'backoffice-browser']);
-  assert.ok(report.completeness.length === 4 && report.completeness.every((c) => c.ok && c.ran), JSON.stringify(report.completeness));
+  assert.deepEqual(calls.map((c) => c.label), ['release-verifier', 'remote-browser', 'member-session-browser', 'backoffice-browser', 'backoffice-stale-responses']);
+  assert.ok(report.completeness.length === REQUIRED_SUITES.length && REQUIRED_SUITES.length === 5 && report.completeness.every((c) => c.ok && c.ran), JSON.stringify(report.completeness));
   assert.equal(report.cleanup.remaining, 0, 'the labelled backoffice participants and grants are removed too'); assert.equal(await count(`SELECT count(*)::int n FROM application_authority_grant WHERE grant_id LIKE 'synthetic-%'`), 0);
 });
 
@@ -149,6 +154,7 @@ test('the runner image tree can load every script a hosted run starts', () => {
     ['scripts/verify-railway-release.mjs', {}, null],
     ['scripts/failure-injection.mjs', {}, null],
     ['tests/e2e/backoffice-browser.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // the hosted backoffice journey needs nothing the image lacks (no harness, no server code)
+    ['tests/e2e/backoffice-stale-responses.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // controlled-response tests: loads with no harness and no server code
     ['tests/e2e/member-session-browser.mjs', { BASE_URL: 'https://example.invalid' }, /hosted mode needs the run label/],   // loads its imports, then stops at its own first check, before any network use
   ]) {
     const r = sp(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(join(img, file))})`], { cwd: img, env: { ...env, ...extra }, encoding: 'utf8', timeout: 30000 });

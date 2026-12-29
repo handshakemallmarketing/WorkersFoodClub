@@ -191,6 +191,7 @@ export const REQUIRED_SUITES = [
   { label: 'remote-browser', marker: /\b\d+ remote browser checks passed against https:\/\//, expected: null },   // the line tests/e2e/club-browser.mjs prints in its remote mode
   { label: 'member-session-browser', marker: /member-session-browser: all 25 checks passed/, expected: 25 },
   { label: 'backoffice-browser', marker: /backoffice-browser \(hosted\): all 8 checks passed/, expected: 8 },
+  { label: 'backoffice-stale-responses', marker: /backoffice-stale-responses \(hosted\): all 9 checks passed/, expected: 9 },   // controlled-response tests against the hosted UI: real server answers held and released by the browser
 ];
 export const completeness = (children) => REQUIRED_SUITES.map((r) => {
   const c = (children || []).find((x) => x.label === r.label); const done = Boolean(c) && c.exitCode === 0 && (c.output || []).some((l) => r.marker.test(l));
@@ -235,6 +236,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/member-session-browser.mjs', import.meta.url)), env: { ...common, DATABASE_URL: dbUrl, SESSION_JOURNEY_LABEL: seed.P, SESSION_JOURNEY_FIXTURES: JSON.stringify(seed.sessionJourney) }, secrets, label: 'member-session-browser' }));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/backoffice-browser.mjs', import.meta.url)), env: { ...common, SESSION_JOURNEY_LABEL: seed.P, BACKOFFICE_GRANTEE: seed.backoffice.grantee }, secrets, label: 'backoffice-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/backoffice-stale-responses.mjs', import.meta.url)), env: { ...common, SESSION_JOURNEY_LABEL: seed.P, BACKOFFICE_GRANTEE: seed.backoffice.grantee, BACKOFFICE_GRANTOR: seed.backoffice.grantor, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog }, secrets, label: 'backoffice-stale-responses' }));
     report.database = await databaseEffects({ db, seed });
     report.completeness = completeness(report.children);
     const childrenOk = report.children.every((c) => c.exitCode === 0) && report.completeness.every((c) => c.ok), dbOk = report.database.every((c) => c.pass);

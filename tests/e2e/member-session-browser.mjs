@@ -233,7 +233,7 @@ try {
       ctl.held += 1; await step.hold.wait; return route.continue(); }); return ctl; };
     const END_TERMINAL = ['done', 'failed'];
     const endOutcome = async (pg, want, log, why) => {
-      try { await pg.waitForFunction((t) => t.includes(document.body.dataset.sessionEnd), END_TERMINAL, { timeout: 20000 }); }
+      try { await pg.waitForFunction((t) => t.includes(document.body.dataset.sessionEnd), END_TERMINAL, { timeout: (await pg.evaluate(() => window.FoodClubAuth.budget)).endBudgetMs }); }   // the page's own declared end budget, not a guess
       catch { assert.fail(`${why}: the session end never reached a final outcome (page reports '${await pg.evaluate(() => document.body.dataset.sessionEnd)}'); end requests: ${JSON.stringify(log.ends)}`); }
       const got = await pg.evaluate(() => document.body.dataset.sessionEnd); assert.equal(got, want, `${why}: the page reports '${got}', expected '${want}'; end requests: ${JSON.stringify(log.ends)}`); };
     const onlyEndsWithOldCredential = (log, why) => { const i = log.bearerPaths.indexOf('/api/club-session-end'); assert.ok(i >= 0, why + ': an end request carried the old credential');
@@ -291,19 +291,26 @@ try {
     await reload(page, 2, '11e'); ok('a delayed failed bridge and its retry end on the server-backed identity'); await ctx.close();
 
     // ---- 12. one active member identity per browser profile: two tabs of one profile
-    // 12a. tab 1 is still bridging as member 1 (its response held) when tab 2 signs in as member 5; the held response is then released. The browser has ONE cookie, so exactly one
-    // identity survives; the other tab stops, says why, and never takes the cookie back by itself.
+    // 12a. tab 1 is still bridging as member 1 (its response held) when tab 2 signs in as member 5 and is ESTABLISHED; the held response is then released. The browser has ONE club cookie, and which
+    // cookie is written last depends on whether the browser applies the Set-Cookie of the released response after tab 2's own: both outcomes were observed from this same ordering. The contract is
+    // therefore asserted, not one outcome: exactly one tab stops (and says why, and never takes the cookie back by itself), the other stays signed in, and the server agrees with the survivor.
+    // The two outcomes are also forced one at a time in member-session-ordering.mjs.
     ({ ctx, page } = await open()); const gT = gate(); const heldT = await script(page, [{ hold: gT }]);
     await signIn(page, 1); await waitHeld(heldT, 1); assert.equal(await clubState(page), 'pending');
-    const tab2 = await ctx.newPage(); await tab2.goto(h.base + '/app'); await tab2.locator('#auth-chip').click(); await tab2.waitForTimeout(500); if (await tab2.getByRole('button', { name: 'Verify to place orders' }).count()) await tab2.getByRole('button', { name: 'Verify to place orders' }).click(); await inPageSignIn(tab2, 5);   // switching is an explicit sign-in await tab2.waitForFunction(() => document.body.dataset.clubSession === 'ok');
-    gT.release(); await page.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: 8000 });
-    assert.equal(await clubState(page), 'none', '12a: the earlier tab stopped'); assert.match(await meOf(tab2), nameOf(5), '12a: the cookie-backed identity is the account that is signed in'); assert.doesNotMatch(await meOf(tab2), nameOf(1));
-    assert.equal(await clubState(tab2), 'ok'); assert.equal(await tab2.locator('#authlink').innerText(), 'My account'); assert.equal(await page.locator('#authlink').innerText(), 'My account', 'both tabs show the one account the server knows');
-    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
-    assert.match(await meOf(page), nameOf(5), '12a: focusing the stopped tab did not take the cookie'); assert.equal(await clubState(page), 'none');
-    await endOutcome(page, 'done', { ends: ['not captured in 12a'] }, '12a'); assert.equal((await newest(1)).state, 'REVOKED', 'the stopped tab ended its own member session'); assert.equal((await newest(5)).state, 'ACTIVE', 'the signed-in account is untouched');
-    await page.reload(); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(page), nameOf(5), '12a: after reload the page shows the server identity');
-    await assertIdentity(tab2, 5, '12a final', 1); ok('two tabs: the earlier tab, even with a delayed response, stops and agrees with the server-backed account; reload shows that account'); await ctx.close();
+    const tab2 = await ctx.newPage(); await tab2.goto(h.base + '/app'); await tab2.locator('#auth-chip').click(); await tab2.waitForTimeout(500); if (await tab2.getByRole('button', { name: 'Verify to place orders' }).count()) await tab2.getByRole('button', { name: 'Verify to place orders' }).click(); await inPageSignIn(tab2, 5);   // switching is an explicit sign-in
+    await tab2.waitForFunction(() => document.body.dataset.clubSession === 'ok');   // tab 2 is established BEFORE the held response is released: the order of the requests is fixed, not raced
+    const budget12 = await page.evaluate(() => window.FoodClubAuth.budget);   // the deadline is one bounded request plus scheduling slack, declared by the page itself
+    gT.release(); const changed = (pg) => pg.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: budget12.requestTimeoutMs + budget12.slackMs * 2 }).then(() => pg);
+    const stopped = await Promise.race([changed(page), changed(tab2)]).catch(async () => assert.fail('12a: neither tab reported the identity change: ' + JSON.stringify([await page.evaluate(() => ({ ...document.body.dataset })), await tab2.evaluate(() => ({ ...document.body.dataset }))])));
+    const kept = stopped === page ? tab2 : page, stoppedN = stopped === page ? 1 : 5, keptN = stopped === page ? 5 : 1;
+    assert.equal(await clubState(stopped), 'none', '12a: one tab stopped'); await kept.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.equal(await clubState(kept), 'ok', '12a: and the other did not');
+    assert.match(await meOf(kept), nameOf(keptN), '12a: the cookie-backed identity is the surviving account'); assert.doesNotMatch(await meOf(kept), nameOf(stoppedN));
+    assert.equal(await kept.locator('#authlink').innerText(), 'My account'); assert.equal(await stopped.locator('#authlink').innerText(), 'My account', 'both tabs show the one account the server knows');
+    await stopped.evaluate(() => window.dispatchEvent(new Event('focus'))); await stopped.waitForTimeout(1500);
+    assert.match(await meOf(stopped), nameOf(keptN), '12a: focusing the stopped tab did not take the cookie'); assert.equal(await clubState(stopped), 'none');
+    await endOutcome(stopped, 'done', { ends: ['not captured in 12a'] }, '12a'); assert.equal((await newest(stoppedN)).state, 'REVOKED', 'the stopped tab ended its own member session'); assert.equal((await newest(keptN)).state, 'ACTIVE', 'the signed-in account is untouched');
+    await stopped.reload(); await stopped.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(stopped), nameOf(keptN), '12a: after reload the stopped page shows the server identity');
+    await assertIdentity(kept, keptN, '12a final', stoppedN); ok('two tabs: one stops and the other stays, with a delayed response in between, whichever cookie lands last; the server-backed account is the survivor; reload shows that account'); await ctx.close();
 
     // 12b. plain two-tab switch: the later explicit sign-in wins, the earlier tab stops at once (no focus needed) and its account actions are refused
     ({ ctx, page } = await open()); const tabB = await ctx.newPage(); await tabB.goto(h.base + '/app');   // tab B knows of no account yet
