@@ -14,3 +14,7 @@
 | A-05 | Merge #185 and #187 under the standing merge policy | 2026-12-29 | Done (`fa03a7d`, `3c261fe`). Merging authorizes no deployment, migration, DNS change, message or payment. |
 | O-06 | Create protection for `main` (pull request, one approval, `conformance`, no force push) | open | The session's GitHub proxy refuses ruleset and branch-protection writes; owner applies it in repository settings |
 | O-07 | Set the trigger branch or disable auto-deploy on the two Live backup services | open | owner, in Railway settings |
+| O-08 | Review and merge #189 (replaces #163); then close #163 | open | independent reviewer, then merge under the standing policy |
+| O-09 | Ratify the item-credit balance rule, overpayment rule and the credit and payroll freezes | open | owner; blocks the deferred part of #163 |
+| O-10 | Disconnect the Vercel GitHub App; retire the Vercel workflows after #186 merges | open | owner (app); engineering (workflows) |
+| O-11 | Independent re-review of #186 at `19e0f4d` | requested | second reviewer |

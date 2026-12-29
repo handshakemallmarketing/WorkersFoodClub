@@ -8,11 +8,12 @@ Evidence levels: DO directly observed · HR historically reported · LV locally 
 ## Baseline (refreshed after the 2026-12-29 merges)
 | Observation | Earlier baseline | Now | Level |
 |---|---|---|---|
-| `main` | `cc03c66` | `3c261fe` (merge of #187, after #185 as `fa03a7d`) | DO |
+| `main` | `cc03c66` | `f18d565` (after #185 `fa03a7d`, #187 `3c261fe`, #188 `f18d565`); `conformance` green on each | DO, CI |
 | #185 backoffice | open | **merged** as `fa03a7d` at head `6dbaa5d`; exact-head CI green; independent exact-head approval; three outdated review threads resolved with test evidence (14 of 14 and 9 of 9 browser checks at that head) | DO, LV, CI, IR |
-| #186 integrated experience | open, draft | open, draft; head `19e0f4d`, runtime identical to hosted candidate `e8fe6ce` (docs-only difference); base retarget to `main` pending | DO |
+| #186 integrated experience | open, draft | open, draft; base now `main`; head `19e0f4d`; the three findings of the earlier CHANGES_REQUESTED review are fixed and pass at this head (44 of 44 node tests, 10 of 10 browser ordering checks); merged into current `main` it equals hosted candidate `e8fe6ce` outside `docs/` and has no migration difference; **independent re-review requested, not yet given** | DO, LV, CI |
 | #187 CAI-001A audit and 001B exposure documents | draft | **merged** as `3c261fe` | DO, CI |
-| #163 payment evidence hardening | open, draft | open, draft; not mergeable as is (see 12) | DO |
+| #163 payment evidence hardening | open, draft | open, draft, **not to be merged**; replaced by #189 (see `docs/remediation/PR-163-RECONCILIATION.md`) | DO |
+| #189 payment evidence immutability (replaces #163) | n/a | open, ready; head `9097eb6`; local conformance 1180 of 1180; `conformance` green; migration 041 not applied anywhere; independent review pending | DO, LV, CI |
 | Survey recovery branch | exists | `feat/cai-001b-survey-recovery`: Worker source, 17 tests, two repository-only defect fixes; code PR not yet opened | DO |
 | Club Worker | v42 | v42, unchanged | DO |
 | Survey Worker | v5 | v5 (16:17 UTC), unchanged; every change came from this account's own credentials | DO |
@@ -20,14 +21,14 @@ Evidence levels: DO directly observed · HR historically reported · LV locally 
 
 ## Resolved or corrected discrepancies
 - **D-01 hosted candidate vs #185 head: resolved.** `6dbaa5d` is an ancestor of `e8fe6ce`, and `e8fe6ce` is an ancestor of the #186 head. Between `6dbaa5d` and `e8fe6ce` the backoffice code (`api/backoffice.js`, `public/backoffice.js`, `lib/backoffice*`) is byte-identical, one line of `public/backoffice.html` differs, and no migration differs. The hosted run on `e8fe6ce` therefore covers #185's code by inclusion. No standalone hosted run of `6dbaa5d` exists and none is required while the code reaches production only through the #186 chain. An earlier version of this register said the branch was reset or force-pushed; the evidence does not support that.
-- **D-02 Vercel status: open.** A `Vercel` commit status still reports failure on PR heads ("Deployment was blocked"). It is not a required check. Disconnecting the Git integration is an owner action.
+- **D-02 Vercel status: open, dependencies verified.** A `Vercel` commit status still reports failure on PR heads ("Deployment was blocked"); it is not a required check. Verified 2026-12-29: the Vercel project has only its default `*.vercel.app` domain, every recent deployment is `BLOCKED`, and no integration is installed on the team. Still in the repository and therefore **not yet removable**: `vercel.json` (read by `server/index.mjs` and the test harness for route rewrites; keep, rename later), and eleven manual production workflows that call the Vercel CLI. Their Railway replacements arrive with #186, so those workflows are retired in a PR after #186 merges. Disconnecting the GitHub App is an owner action.
 - **D-03 survey source: reduced.** The recovered source is hashed and its HTML assets are verified against the deployed assets (see `docs/acquisition/CAI-001B-EXPOSURE.md`).
 
 ## Workstream status
 | ID | Workstream | Status | Next step |
 |---|---|---|---|
 | A | Repository consolidation | #185 and #187 merged; `railway-move` has nothing unique | Classify the remaining branches |
-| B | Backoffice (#185/#186) | #185 merged; #186 review and retarget in progress | Retarget #186 to `main`, verify diff and exact-head CI |
+| B | Backoffice (#185/#186) | #185 merged; #186 retargeted, findings fixed, waiting for independent re-review | Independent re-review of #186, then merge |
 | C | Survey consolidation | Source recovered on a branch; exposure assessed | Open the code PR; deployment path needs owner approval |
 | D | Identity ownership | Specification drafted (05) | Confirm crosswalk rules against the merged #185 code |
 | E | Credential remediation | Tracked privately (06); no rotation has been authorized | Owner decision |
@@ -38,3 +39,12 @@ Evidence levels: DO directly observed · HR historically reported · LV locally 
 
 ## Gates
 G01 partial · G02 partial · G03 not met · G04 not met · G05 not met · G06 not met · G07 not met (declined) · G08 not met (declined) · G09 not met · G10 not met · G11 not met · G12 not met · G13 not met · G14 not met · G15 not met.
+
+## Merge log (2026-12-29, standing merge policy)
+| PR | Merged as | Method | Head merged | Exact-head CI | Review |
+|---|---|---|---|---|---|
+| #185 | `fa03a7d` | merge commit | `6dbaa5d` | conformance success | independent approval at this head |
+| #187 | `3c261fe` | merge commit | `58a73ed` | conformance success | reviewed by the merging session after corrections; no independent approval (documents only) |
+| #188 | `f18d565` | squash | `5babca1` | conformance success | reviewed and redacted by the merging session; no independent approval (documents only) |
+
+Merging authorized no deployment, migration, DNS change, message or payment, and none occurred.
