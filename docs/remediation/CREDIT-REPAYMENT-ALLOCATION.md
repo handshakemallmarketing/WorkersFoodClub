@@ -1,6 +1,6 @@
 # Credit repayment allocation: tested behavior and proposed rule (G04)
 
-Status: **Proposed.** Nothing here is ratified by the owner. Item credit stays withheld and the repayment endpoint stays blocked in production (`ITEM_CREDIT_REPAYMENT_NOT_LIVE_AUTHORIZED`).
+Status: **Proposed; implementation prepared, not ratified.** Migration 042 (draft PR) implements the rule below. It is not to be merged or applied until the owner ratifies it. Item credit stays withheld and the repayment endpoint stays blocked in production (`ITEM_CREDIT_REPAYMENT_NOT_LIVE_AUTHORIZED`).
 
 ## Correction to an earlier statement
 
@@ -37,3 +37,9 @@ The tests run the statement read from `api/item-credit-repayment.js` against a f
 ## Smallest remediation after ratification
 
 A forward-only migration: a balance-invariant trigger on the allocation table, an obligation-lineage check in `claim_credit_payment_evidence`, and replay handled before the claim trigger so it returns 409. The unapplied-funds record depends on decision 2 and is not designed here.
+
+## Implementation prepared (migration 042, draft)
+
+Database-enforced: allocation never above principal (row-locked, so concurrent writers serialize); evidence must be the same member's, bound to this receivable, reconciled, and equal to the allocation amount; `outstanding_minor` is maintained by the database and checked at commit; `PAID` only at zero; allocations immutable; `credit_repayment_unapplied_evidence` lists received money not yet applied. The handler statement now requires the evidence to name the receivable and skips already-consumed evidence, so a replay returns 409. Tests: `tests/node/credit-allocation-integrity.test.mjs` (15 on PostgreSQL; with the migration removed, 10 of 13 original cases fail). Read-only preflight: `scripts/preflight/042-credit-repayment-integrity.sql`.
+
+Open: the refund and reversal flow and the legal treatment of unapplied funds (decision 2) are not designed; the view only keeps the money visible. Evidence for repayments must be created with `obligation_id` set to the receivable id; the code that creates such evidence was not found in the repository, so that dependency needs the owner's confirmation before live use.
