@@ -415,3 +415,31 @@ So the record shows two certifier defects (marker; J16 expectation) and one evid
 ### Local evidence at the candidate (recorded with exit status)
 
 `pnpm test:kernel` at `339fc182` (candidate `53f334dc` plus docs only): `# tests 1252`, `# pass 1252`, `# fail 0`, `# cancelled 0`, `# skipped 0`, exit status 0. `certify-hosted.test.mjs`: 9 of 9. Exact-head CI at `53f334dc`: conformance (2), falsify and enrollment-contract success.
+
+
+## Hosted certification request 9: result (FAILED in one application journey; certifier fixes confirmed)
+
+Approved for exactly `53f334dc17d4dafbbe0eb5d14cfe3bbc4a9cc517`; run in the test environment only (run label `synthetic-ce33fd2ae6`). The documentation head at approval was `853db9ad9c80e6a5e664243f532a037eeb15d9fe`; the hosted-tested code is the candidate.
+
+**Proofs before any write (passed).** Application deployment `25198ff6` and runner deployment `5794b5dc` were both built from `53f334dc…` (commit read back for each; the runner-commit isolation check passed with `commitSha` `53f334dc…`); not Live, test project and environment, `APP_ENV=preview`, same database identity `5d398508…e799be`, private host, nonce, lock.
+
+| Item | Result |
+|---|---|
+| release-verifier | exit 0, completed |
+| remote-browser | exit 0, completed: the corrected closing marker was recognised (request 8 defect fixed); its output shows every check `ok` |
+| backoffice-browser | exit 0, completed, 8 of 8 |
+| member-session-browser | **exit 1, not completed.** `page.waitForFunction: Timeout 8000ms exceeded` at `tests/e2e/member-session-browser.mjs:299`, section 12a (tab 1 is bridging as member 1 with its response held; tab 2 signs in as member 5; the held response is released; tab 1 must report `identityChange === 'other'` within 8 s). Sections before 12a had passed |
+| Database effects J11–J29 | all 15 reported checks passed, including J16 (request 8 defect fixed) |
+| Cleanup | `remaining: 0`, `injectionObjectsRemaining: 0`, `nonSyntheticRowsUnchanged: true` |
+
+**Unresolved application question.** Section 12a passed hosted in request 8 on byte-identical `public/member-auth.js` and suite code, and passes locally (26 of 26 on the current head). The product code did not change between the two runs, so this is either an intermittent hosted timing effect in the test's 8 s bound or an intermittent product race; the evidence does not distinguish them and no cause is claimed. It needs a controlled reproduction (hosted-like latency on the release of the held response and the second tab's sign-in) before another hosted request.
+
+**Rollback (found as required).** `web-pr185` re-pinned to `e90b4c44…` (deployment `5bedb400`, commit read back). Functional verification: the runner re-pointed at `e90b4c44…` ran the baseline's own certifier, `HOSTED VERIFIED`, release verifier 0, remote browser 0, `remaining: 0`, `nonSyntheticRowsUnchanged: true` (label `synthetic-ceb8655f5a`); runner deleted. Read back: source and pinned commit equal baseline, domain intact, 21 variable names unchanged, no staged changes, the ten original services.
+
+**Fault classes.** Section 13 and the failed-audit read use browser-side simulated conditions; the only server-side injected faults are the scoped database triggers for member `sj2`, all removed.
+
+## Hosted certification request 10: package (NOT APPROVED; nothing run; open item first)
+
+**Code candidate:** `9896d646113c87aba263a74d9432f329140ec06a` (merge of #185's stale-response fix `6dbaa5d9` into #186). Compared with request 9's `53f334dc`, the only non-documentation changes are `public/backoffice.js` (every read guarded by authentication and view generations, aborted when superseded; see `BACKOFFICE_STALE_RESPONSES.md`) and the new suite `tests/e2e/backoffice-stale-responses.mjs`. Local evidence on that head, each with exit status 0: stale-responses 9 of 9 (the pre-fix page fails 7 of 8 scenarios), `backoffice-browser` 14 ok lines, `backoffice-hosted-mode` 8 of 8, `member-session-browser` 26 of 26, `club-browser` 61, `employee-entry-ui` pass, `test:kernel` 1252 of 1252 with 0 failures, `certify-hosted.test.mjs` 9 of 9, typecheck, `production-authorization:check` (16 workflows). Exact-head CI at `9896d646` and at #185's `6dbaa5d9`: all checks success.
+
+**Recommendation: do not request approval for request 10 until the request 9 section 12a timeout is reproduced or explained locally.** Scope, procedure and boundaries are otherwise those of requests 8 and 9; any code change lapses an approval.
