@@ -44,7 +44,7 @@ Facts behind the diagram:
 - `survey.workersfoodclub.com` is a proxied AAAA record (`100::`) in the zone, modified 2026-12-29 04:07 UTC. That is the usual placeholder for a Worker route, and the Worker `foodclub-survey` (created 2026-12-29 04:06 UTC, last modified 2026-12-29 16:17 UTC) is the only survey Worker in the account, so the link is inferred; the route binding itself was not read. The apex and `www` carry the same kind of record, and the account has a Worker named `workersfoodclub`. There is no `outreach.workersfoodclub.com` record.
 - The survey Worker uses its own D1 database (500d5e57…, created 2026-12-29 04:05 UTC). It has no connection to the repository's PostgreSQL schema.
 - The repository contains no source for the survey Worker, no deploy workflow for it and no tests of it. The only copy of its source that this audit found is the deployed bundle. Answer to "is the live survey connected to the authoritative repository": **no**.
-- The Worker was modified at 16:17 UTC, during this session, by an actor this audit cannot identify. The audit therefore describes the bundle as read at about 17:00 UTC. Hashes of the three deployed parts, as read (SHA-256, first 16 hex characters of the part body): `index.html` 52b5c26ef4580b87 (31,836 bytes), `admin.html` 9d5eae7c35fa001c (37,603 bytes), `worker.js` d5b6739b7365dabf (78,119 bytes).
+- The Worker has five versions, all created on 2026-12-29 through `wrangler` (04:07, 11:35 twice, 15:59 and 16:17 UTC). This audit read the bundle at about 17:00 UTC, so it describes version 5. Attribution is in `CAI-001B-EXPOSURE.md` section 2: the account's own identity made every change; the log does not name the tool. Correction: the hash prefixes first printed here did not reproduce and were withdrawn. The verified hashes are in `workers/survey/PROVENANCE.json`.
 - The repository already holds a second, separate prospect surface: `offer_intent_response` and `guest_intent_lead` (migration `040_offer_intent.sql`, endpoints `api/offer-intent*.js`). Guests there are identified by a typed name and a phone number, verified by a one-time code, and every response carries `economic_classification = 'NON_COMMITMENT'`. So there are now two prospect identity stores keyed on phone: D1 `responses.phone` and Postgres `guest_intent_lead.phone_normalized`, with no crosswalk.
 
 ### Live data, as counted (aggregates only; no names or phone numbers were read)
@@ -65,7 +65,7 @@ Read in full: the `research.js` section (consent wording, option lists, `submitG
 
 - **Eligibility and incentives.** Invite code (4 to 16 characters, looked up in `codes`), one response per code and per phone in the employee campaign (unique indexes `ux_resp_code`, `ux_resp_phone_employee`), 18+ and Greater Accra checks, honeypot, minimum completion time (45 seconds for g1, 60 for v1), network choice for airtime.
 - **Referral.** Each approved invited response gets a code `R-xxxxxx`. A referral code supplied at entry is checked for existence, self-referral and a cap (`MAX_REFERRALS`, default 2). Failures set flags and send the response to review; they do not reject it.
-- **Airtime.** A `payouts` ledger with an idempotency key, a hold period (`HOLD_HOURS`, default 24), a budget cap (`BUDGET_GHS`, default 11,000), a participation amount (`PARTICIPATION_GHS`, default 10) and a referral amount (`REFERRAL_GHS`, default 4). Statuses queued, exported, sent, failed, cancelled. Payment is a CSV export that a person executes; there is no Hubtel call in the code. The actual values of these environment settings were not read.
+- **Airtime.** A `payouts` ledger with an idempotency key, a hold period (`HOLD_HOURS`, default 24), a budget cap (`BUDGET_GHS`, default 11,000), a participation amount (`PARTICIPATION_GHS`, default 10) and a referral amount (`REFERRAL_GHS`, default 4). Statuses queued, exported, sent, failed, cancelled. Payment is a CSV export that a person executes; there is no Hubtel call in the code. On 2026-12-29 the Worker's settings were read: each value equals the default named here, and `CONVERSION` is set explicitly (see `CAI-001B-EXPOSURE.md` section 3).
 - **Consent.** Four separate purposes with versioned wording (`c2`): `survey_admin` (always), `airtime` (invited only), `followup`, `marketing`, each with channels (WhatsApp, SMS, call). Stored append-only in `consents` with the wording text and version. A public opt-out page and endpoint write withdrawal rows and a `suppression` row.
 - **Non-commitment.** The survey states it is not an order or reservation, and the demand report carries the caveat "Stated quantities are what people say they might buy. They are not orders, reservations or a purchasing requirement."
 - **Demand ladder.** `demand()` reports preference, intent (a buying window other than "unsure"), offer-specific answer, recorded reconfirmation and imported orders as separate levels, groups by product, pack, quantity basis, grade, location and window, and states that people are counted as respondents, not households. Scenario figures appear only when the operator enters low, base and high rates; per-week and per-month quantities are excluded from scenarios.
@@ -75,7 +75,7 @@ Read in full: the `research.js` section (consent wording, option lists, `submitG
 
 ### Not read in section 2
 
-The complete bodies of the admin and payout handlers, `importOrders`, the matching rule that links an imported order to a response, the admin and opt-out page markup, and the Worker's runtime environment values. Statements that depend on them are marked "to verify" in `REGISTERS.md`.
+The complete bodies of the payout export and mark handlers, `importOrders`, the matching rule that links an imported order to a response, and the admin page markup beyond the two lines changed in the repository copy. The approval, budget, admin authentication and opt-out handlers were read in full for `CAI-001B-EXPOSURE.md`. Statements that depend on them are marked "to verify" in `REGISTERS.md`.
 
 ## 3. Repository inventory relevant to acquisition
 
@@ -154,9 +154,10 @@ Six dimensions stay separate and each keeps its own history: commercial lifecycl
 
 ## 6. Findings that need an owner's attention first
 
-1. The live survey has no source control, tests or deploy path, and was changed by an unidentified actor during this session (DEF-CAI-01).
+1. The live survey had no source control, tests or deploy path, and was redeployed twice during this session by the account's own identity through a tool the log does not name (DEF-CAI-01). Recovery of the source and tests is in `workers/survey`.
 2. Its data store is a second identity island keyed on phone (R-CAI-01).
 3. The `employee-pilot` campaign is live, public and reward-enabled with 1,000 codes loaded (DEC-CAI-03 asks whether that is intended).
-4. The employee summary applies a default conversion factor of 0.2 with no evidence (DEF-CAI-02).
+4. The employee summary applies a conversion factor of 0.2 with no evidence, and the live Worker sets it explicitly (DEF-CAI-02).
+5. A request that omits `survey_version` reaches the legacy path, which records no consent and still queues a reward after approval (DEF-CAI-08, found while writing tests).
 
 Details, severities and proposed handling are in `REGISTERS.md`.

@@ -71,17 +71,19 @@ Neither workstream's PRs share branches. CAI branches start from `main`. Until #
 
 ## 5. Incremental pull-request plan
 
+Sequence after WFC-CAI-001B, following the owner's priority order: (1) source recovery, (2) security and exposure, (3) canonical identity and consent, (4) survey integration, (5) qualified demand, (6) outreach foundation, (7) reward governance, (8) procurement intelligence, (9) integrated certification. The table keeps the PR names from the audit. Step 1 and the assessment part of step 2 are done in `feat/cai-001b-survey-recovery`; the order of CAI-6 moves after CAI-9 because quotes and a price book need supplier input that does not exist yet and no other step waits on them.
+
 Each PR is small, starts from `main`, passes exact-head CI, and states its evidence class (local, CI, hosted, production) separately.
 
 | PR | Content | Evidence it must carry | Blocked by |
 |---|---|---|---|
 | CAI-0 | This audit | Review by `basetrustlayer` or the owner | none |
-| CAI-1 | `workers/survey/` source, `wrangler` config without secrets, characterization tests of validation, referral cap, consent writing, opt-out, demand ladder; question set g2 (payday, switching reason, product-specific follow-up consent) behind a new version id | Unit tests; browser test at 360 px; a diff of the imported bundle against the hashes in the audit | DEC-CAI-01, DEC-CAI-07 (source publication), owner access to the Worker's current source |
+| CAI-1 (done in `feat/cai-001b-survey-recovery`) | `workers/survey/` source, `wrangler` config without secrets, characterization tests of validation, referral cap, consent writing, opt-out, demand ladder; question set g2 (payday, switching reason, product-specific follow-up consent) behind a new version id | Unit tests; browser test at 360 px; a diff of the imported bundle against the hashes in the audit | DEC-CAI-01, DEC-CAI-07 (source publication), owner access to the Worker's current source |
 | CAI-2 | Migration for prospect, contact, link, consent, suppression tables; crosswalk rules; tests for no-merge-by-name and append-only consent | Local PostgreSQL tests, CI | CAI-1 not required |
 | CAI-3 | Ingest endpoint and the D1 export script; reconciliation report | Synthetic end-to-end, counts reconcile | CAI-2; M4 restore evidence for real data |
 | CAI-4 | Lifecycle tables, transition enforcement, API | Table-driven transition tests | DEC-CAI-04 (state definitions) |
 | CAI-5 | Demand read-model, minimum-cell suppression, backoffice page behind a flag | Aggregation fixtures with duplicate and identity edge cases; privacy tests | CAI-2, CAI-4; M4 IdP for real staff |
-| CAI-6 | Price book, suppliers, quotes, price breaks, landed cost, savings, forecast with mandatory assumptions | Calculation tests with worked examples; refusal without assumptions | Supplier data; BP-002 price-book inputs |
+| CAI-6 (sequenced eighth) | Price book, suppliers, quotes, price breaks, landed cost, savings, forecast with mandatory assumptions | Calculation tests with worked examples; refusal without assumptions | Supplier data; BP-002 price-book inputs |
 | CAI-7 | Campaign drafts, approval by a second actor, frequency and suppression, handoff file; send disabled | Suppression and frequency tests; test that no outbound call exists | CAI-2; M4 for any send |
 | CAI-8 | Attribution and the thirteen metric definitions with reconciliation tests | Reconciliation fixtures: metrics equal counts from raw rows | #185/#186 merged for real orders |
 | CAI-9 | Reward ledger, viability report | Duplicate-claim and liability-versus-fulfilment tests | DEC-CAI-03; owner authorization for any fulfilment |
@@ -102,3 +104,58 @@ Each PR is small, starts from `main`, passes exact-head CI, and states its evide
 | CM10 Commercial readiness | Hosted verification of CM2 to CM9 on a test environment with labelled synthetic data and cleanup proof; owner authorizations for any live communication or payment; independent review | Hosted, then owner decision. **Not claimed by this plan.** |
 
 The commercial outcome the mandate names (turning purchasing intelligence into viable offers, orders and repeat relationships) is measured only after real orders exist. Nothing in CM1 to CM9 shows it.
+
+## 7. Lifecycle and demand definitions (proposed, pending DEC-CAI-04)
+
+These replace the state names in `CAI-001A-AUDIT.md` section 5. They are written as rules a query can test. No threshold below is a business target; where a number would be needed, the rule says "to be set" instead.
+
+| Stage | Enters when | Leaves when | Evidence kept |
+|---|---|---|---|
+| INVITED | An invitation exists for a person or a code (invite code, referral, or an outreach send). | The person opens the survey (ENGAGED) or the invitation expires or is withdrawn. | Invitation id, source, date |
+| ENGAGED | The person opened the survey or replied to an invitation. | A response passes server validation (SURVEY RESPONDENT) or the engagement lapses (period to be set). | First-seen date |
+| SURVEY RESPONDENT | One non-rejected response exists for a verified contact point. | The response meets the qualified-prospect rule, or an operator declines it. | Response id, survey version, flags |
+| QUALIFIED PROSPECT | The response names at least one product and pack, a quantity, a buying window, a location in a served area, and a granted product-specific follow-up consent, with no open review flag. A completed survey alone does not qualify. | An offer is presented, or consent is withdrawn. | The five fields, the consent event, the reviewer |
+| OFFER RECIPIENT | A specific offer (product, pack, price, fees, fulfilment date) was shown to the person, in the survey or by an approved message. | The person states intent, or declines or ignores the offer (period to be set). | Offer id, channel, time |
+| PURCHASE INTENT CONFIRMED | After the offer, the person stated acceptance of that price. Reconfirmation separates this from general interest. | The person places an order, or intent lapses. | Offer id, wording, time |
+| ORDERED | An order exists in the commerce system. A survey answer never creates one. | Payment settles or the order is cancelled. | Order id from the order system |
+| PAID | Payment is settled in the payment system. | Fulfilment completes or the order is refunded. | Payment reference |
+| FULFILLED | The order was delivered or collected. | A second fulfilled order exists (REPEAT CUSTOMER). | Fulfilment record |
+| REPEAT CUSTOMER | A second fulfilled order, on a different day. "Loyal" is not defined here; DEC-CAI-04. | Dormancy (period to be set). | Order ids |
+
+Declined, dormant and withdrawn are outcomes that can follow any stage. Withdrawal of consent blocks contact in every stage and does not erase history.
+
+### Demand levels
+
+Reports show these seven as separate columns. No total adds them together.
+
+1. **General interest**: the person likes a product category or a service idea.
+2. **Stated purchase intent**: a product, pack, quantity and window, without a price.
+3. **Price-qualified intent**: stated intent after seeing a specific price.
+4. **Non-binding reservation**: the person asked to be told when the offer opens; no obligation either side.
+5. **Confirmed order**: an order record exists.
+6. **Paid order**: payment is settled.
+7. **Fulfilled order**: delivered or collected.
+
+Levels 1 to 4 come from this system. Levels 5 to 7 come only from the order, payment and fulfilment systems, joined by attribution rows (`acq_attribution`).
+
+### Forecast rules
+
+A forecast stores its assumptions with a source and an approval status. A conversion rate with no source is rejected, not defaulted. Until measured conversion exists, a scenario run is labelled "uncalibrated" in every view and export. Downside, base and upside scenarios are three stored runs, each with its own assumptions. After offers are accepted and orders fulfilled, a comparison table shows forecast against actual per product and window.
+
+## 8. Reward ledger states
+
+The Worker's `payouts.status` has five values (queued, exported, sent, failed, cancelled). The canonical ledger uses the mandate's nine, recorded as append-only events:
+
+| Ledger state | Worker equivalent today |
+|---|---|
+| Potential eligibility | Response exists, reward-enabled campaign |
+| Pending validation | `pending` or `review` response |
+| Approved liability | Approved response with a payout row in `queued` |
+| Payment authorized | An owner authorization id recorded (none exists today) |
+| Payment attempted | `exported` (CSV handed to a person) |
+| Payment confirmed | `sent` |
+| Payment failed | `failed` |
+| Payment reconciled | No equivalent: needs a provider statement |
+| Rejected or cancelled | `declined` response or `cancelled` payout |
+
+The ledger runs in simulated mode until an owner authorization and verified provider documentation exist. Cost per valid response, per qualified prospect, per first fulfilled order, referral acquisition cost, fraud and rejection rates, liability and incremental contribution are computed from these events and from attribution, and show "not available" while a denominator is zero.
