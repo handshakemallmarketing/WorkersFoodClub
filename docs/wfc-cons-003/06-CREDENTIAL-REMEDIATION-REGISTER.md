@@ -1,17 +1,11 @@
 # Credential Remediation Register
 
-No credential values appear in this file. Exposed credentials are treated as **compromised until replaced and revoked**.
+No credential values and no credential reach appear in this public file.
 
-**Owner decision 2026-12-29: rotation and revocation NOT authorized. No credential has been rotated or revoked. This register is the plan only.**
+Several credentials appeared in chat tool output during setup work and are treated as **compromised until replaced and revoked**. Their identities, the systems each can reach and the replacement plan are held privately by the owner, not in this repository, because a public list of live, unrotated credentials with their reach helps an attacker.
 
-| ID | Credential | Exposure | Reach | Proposed replacement | Status |
-|---|---|---|---|---|---|
-| C-01 | Cloudflare token for the D1 export job | value appeared in a chat tool output (2026-12-26) | **account-wide D1 Write: can modify both the club and the survey databases** | one token per database, least privilege (the export API rejected a database-scoped token once; re-test) | OPEN, compromised, rotation declined |
-| C-02 | Cloudflare email-sending token (test alerts) | appeared in chat output | send email as `backups@workersfoodclub.com` | replace | OPEN, rotation declined |
-| C-03 | Cloudflare email-sending token (Live alerts) | appeared in chat output | same | replace | OPEN, rotation declined |
-| C-04 | Railway test-site password | appeared in chat | test web access | rotate; set only by the owner in Railway | OPEN, rotation declined |
-| C-05 | Cron authentication secret | appeared in chat | scheduled endpoints on test | rotate | OPEN, rotation declined |
+Status as recorded: no rotation or revocation has been authorized, and none has been carried out. This is the largest unresolved security risk in the register. Re-requesting rotation is a decision for the owner (see 12, A-01).
 
-Containment available without rotation: none beyond limiting where the tokens are stored (Railway variables of the backup services only).
+Earlier versions of this file, still visible in the pull request history, listed more detail. Treat that detail as already public and rotate on that basis.
 
-Other risks to verify later: in-memory rate limiting (single instance only), session revocation and account switching, cross-tab auth state, privilege escalation, preview/production isolation, SMS and email abuse, production identity-provider configuration. Simulated authentication must not be reported as identity-provider certification.
+Other risks to verify later: in-memory rate limiting (single instance only), session revocation and account switching, cross-tab auth state, privilege escalation, preview and production isolation, SMS and email abuse, production identity-provider configuration. Simulated authentication must not be reported as identity-provider certification.

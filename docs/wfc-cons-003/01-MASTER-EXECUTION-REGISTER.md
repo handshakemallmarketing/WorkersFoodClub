@@ -1,42 +1,39 @@
 # WFC-CONS-003 Master Execution Register
 
 Status: **NOT CERTIFIED — EVIDENCE OR DECISIONS OUTSTANDING**
-Baseline taken: 2026-12-29 ~18:30 UTC. Update this file as work advances. Never write credential values here.
+Baseline taken 2026-12-29 ~18:30 UTC; refreshed after the merges listed below. Update this file as work advances. Never write credential values here.
 
 Evidence levels: DO directly observed · HR historically reported · LV locally verified · CI CI verified · HV hosted verified · IR independently reviewed · PV production verified · UV unverified.
 
-## Baseline (refreshed 2026-12-29)
-| Observation | Audit said | Now | Level |
+## Baseline (refreshed after the 2026-12-29 merges)
+| Observation | Earlier baseline | Now | Level |
 |---|---|---|---|
-| `main` | `cc03c66` | `cc03c66` (#184, 2026-12-27 22:14Z) | DO |
-| #179, #183, #184 | merged | merged | DO |
-| #185 backoffice | open | open, ready; head `6dbaa5d`, 13 commits, 29 files; mergeable state "unstable" (a `Vercel` status = failure; conformance and enrollment-contract success) | DO |
-| #186 integrated experience | open | open, draft, base `feat/backoffice-foundation`; head `19e0f4d`, 40 commits, 91 files; checks success | DO |
-| #187 CAI-001A audit | not listed | new, draft, base `main`, 1 commit, 5 files | DO |
-| Survey recovery branch | exists | `feat/cai-001b-survey-recovery` tip `bf66e83` (2026-12-29 18:16Z), 5 ahead of `main`, 14 files | DO |
-| Latest hosted candidate | `e8fe6ce` | see D-01: not an ancestor-descendant match of the #185 head | DO |
-| Club Worker | v42 | v42 (`7535c8dd`), last upload 2026-12-26 23:14Z, source `api` | DO |
-| Survey Worker | v5 | v5 (`75e16c48`), uploaded 2026-12-29 16:17Z by Wrangler | DO |
-| Railway test | 7 services | 7 services | DO |
-| Railway Live | 3 services, no web | 3 services (`live-postgres`, `live-db-backup`, `live-backup-watch`), no web | DO |
-| Branches | n/a | 236 remote branches | DO |
+| `main` | `cc03c66` | `3c261fe` (merge of #187, after #185 as `fa03a7d`) | DO |
+| #185 backoffice | open | **merged** as `fa03a7d` at head `6dbaa5d`; exact-head CI green; independent exact-head approval; three outdated review threads resolved with test evidence (14 of 14 and 9 of 9 browser checks at that head) | DO, LV, CI, IR |
+| #186 integrated experience | open, draft | open, draft; head `19e0f4d`, runtime identical to hosted candidate `e8fe6ce` (docs-only difference); base retarget to `main` pending | DO |
+| #187 CAI-001A audit and 001B exposure documents | draft | **merged** as `3c261fe` | DO, CI |
+| #163 payment evidence hardening | open, draft | open, draft; not mergeable as is (see 12) | DO |
+| Survey recovery branch | exists | `feat/cai-001b-survey-recovery`: Worker source, 17 tests, two repository-only defect fixes; code PR not yet opened | DO |
+| Club Worker | v42 | v42, unchanged | DO |
+| Survey Worker | v5 | v5 (16:17 UTC), unchanged; every change came from this account's own credentials | DO |
+| Railway Live | 3 services, no web | 3 services (`live-postgres`, `live-db-backup`, `live-backup-watch`), no web service, no migration command | DO |
 
-## Unresolved discrepancies
-- **D-01 hosted candidate vs #185 head.** `e90b4c4` < `6dbaa5d` (#185 head, 11 ahead) < `e8fe6ce` (38 ahead of #185 head). Railway recorded `e8fe6ce` on `feat/backoffice-foundation` but that branch tip is `6dbaa5d`, so the branch was reset/force-pushed or `e8fe6ce` lives elsewhere. `web-pr185` currently runs `e90b4c4` (redeployed 2026-12-29 16:18Z), 11 commits behind the #185 head. **No hosted evidence exists for the exact #185 head.**
-- **D-02 Vercel status.** Vercel is retired but a `Vercel` commit status still reports on PR heads (failure on #185). Disconnect the Vercel Git integration (owner action) so it cannot mask real failures.
-- **D-03 survey source is moving.** The survey Worker and its recovery branch changed today; reconcile only against a captured, hashed snapshot (see 04).
+## Resolved or corrected discrepancies
+- **D-01 hosted candidate vs #185 head: resolved.** `6dbaa5d` is an ancestor of `e8fe6ce`, and `e8fe6ce` is an ancestor of the #186 head. Between `6dbaa5d` and `e8fe6ce` the backoffice code (`api/backoffice.js`, `public/backoffice.js`, `lib/backoffice*`) is byte-identical, one line of `public/backoffice.html` differs, and no migration differs. The hosted run on `e8fe6ce` therefore covers #185's code by inclusion. No standalone hosted run of `6dbaa5d` exists and none is required while the code reaches production only through the #186 chain. An earlier version of this register said the branch was reset or force-pushed; the evidence does not support that.
+- **D-02 Vercel status: open.** A `Vercel` commit status still reports failure on PR heads ("Deployment was blocked"). It is not a required check. Disconnecting the Git integration is an owner action.
+- **D-03 survey source: reduced.** The recovered source is hashed and its HTML assets are verified against the deployed assets (see `docs/acquisition/CAI-001B-EXPOSURE.md`).
 
 ## Workstream status
 | ID | Workstream | Status | Next step |
 |---|---|---|---|
-| A | Repository consolidation | Baseline done; `railway-move` has nothing unique (all backup/ and runbook files byte-identical on `main`; worker-app superseded by #184) | Complete the activity register (02) for the other 230+ branches |
-| B | Backoffice (#185/#186) | Not started | Pull current-head review findings; reproduce defects; decide hosted re-certification need after D-01 |
-| C | Survey consolidation | Not started | Capture survey Worker source hash; diff against recovery branch; read D1 schema read-only |
-| D | Identity ownership | Specification drafted (05); not implemented | Confirm crosswalk rules against #185 code |
-| E | Credential remediation | Register drafted (06); **owner declined rotation/revocation on 2026-12-29** | None until owner re-authorizes |
-| F | Disaster recovery | Report drafted (07); **owner declined restore exercises on 2026-12-29** | None until owner re-authorizes |
-| G | Railway readiness | Register drafted (08) | Read-only deploy-SHA verification |
-| H | Commercial readiness | Scorecard skeleton (09) | Reconcile against WFC-BP-002 and #187 once readable |
+| A | Repository consolidation | #185 and #187 merged; `railway-move` has nothing unique | Classify the remaining branches |
+| B | Backoffice (#185/#186) | #185 merged; #186 review and retarget in progress | Retarget #186 to `main`, verify diff and exact-head CI |
+| C | Survey consolidation | Source recovered on a branch; exposure assessed | Open the code PR; deployment path needs owner approval |
+| D | Identity ownership | Specification drafted (05) | Confirm crosswalk rules against the merged #185 code |
+| E | Credential remediation | Tracked privately (06); no rotation has been authorized | Owner decision |
+| F | Disaster recovery | Report drafted (07); no restore exercise authorized | Owner decision |
+| G | Railway readiness | Register updated (08) | Owner action on Live backup service trigger branch |
+| H | Commercial readiness | Scorecard skeleton (09) | Reconcile against WFC-BP-002 |
 | I | Migration / rollback | Runbook skeleton (11) | Needs D, F, G first |
 
 ## Gates
