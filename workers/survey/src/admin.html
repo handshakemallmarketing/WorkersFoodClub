@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Food Club admin</title>
+<style>
+  :root{--green:#1f6f4a;--ink:#1d2a24;--muted:#5d6b64;--line:#d9e2dc;--bg:#f6f8f5;--bad:#b3261e;--warn:#b26a00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:14px 14px 80px}
+  h1{font-size:20px;margin:6px 0 10px;color:var(--green)}
+  h2{font-size:17px;margin:18px 0 8px}
+  .tabs{display:flex;gap:6px;margin:8px 0 14px;flex-wrap:wrap}
+  .tabs button{flex:1;min-width:90px}
+  button{font:inherit;font-weight:600;min-height:44px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:0 14px;cursor:pointer}
+  button.on,button.go{background:var(--green);border-color:var(--green);color:#fff}
+  button.bad{color:var(--bad)}
+  button:disabled{opacity:.5}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1}
+  .muted{color:var(--muted);font-size:14px}
+  .chip{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:#fff3d6;color:var(--warn);margin:2px 4px 2px 0}
+  .chip.ok{background:#e4f4ea;color:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  input,textarea{font:inherit;padding:10px;border:2px solid var(--line);border-radius:10px;width:100%}
+  .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--green)}
+  .msg{padding:10px;border-radius:10px;margin:8px 0;background:#e9f5ee}
+  .msg.err{background:#fde8e6;color:var(--bad)}
+  pre{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ghs = p => "GH₵" + (p / 100).toFixed(2);
+const LABELS = {respondent_type:"Who",buy_items:"Buys",spend_band:"4-week spend",hh_size:"People",difficulty:"Hardest",motive:"Online because",barrier:"Barrier",window:"First buy",method:"Order by",fulfil:"Receive by",location:"Area",shift:"Shift (meal survey)",days:"Days on site",meals:"Meals last week",spend:"Spend",plan:"Plan (meal survey)",ceiling:"Max per meal",freq:"Wants per week",matters:"Cares about",pickup:"Pickup",startday:"Start"};
+let token = sessionStorage.getItem("fc_admin") || "";
+let tab = "review", msg = null, lastCsv = null;
+
+async function api(path, body) {
+  const r = await fetch("/api/admin" + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { sessionStorage.removeItem("fc_admin"); token = ""; draw(); throw new Error("Wrong or missing admin token."); }
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((data && data.error) || "Something went wrong.");
+  return data;
+}
+function say(text, err) { msg = { text, err }; draw(); }
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function draw() {
+  const app = $("#app");
+  if (!token) {
+    app.innerHTML = `<h1>Food Club admin</h1><div class="card"><p>Enter the admin token.</p><input id="tok" type="password" autocomplete="off"><p><button class="go" id="login">Open</button></p></div>`;
+    $("#login").onclick = () => { token = $("#tok").value.trim(); sessionStorage.setItem("fc_admin", token); draw(); };
+    return;
+  }
+  app.innerHTML = `<h1>Food Club admin</h1>
+    <div class="tabs">${["review","demand","outreach","catalog","payouts","results"].map(t => `<button data-t="${t}" class="${tab===t?"on":""}">${{review:"Review",demand:"Demand",outreach:"Outreach",catalog:"Catalog",payouts:"Payouts",results:"Results"}[t]}</button>`).join("")}<button id="out">Sign out</button></div>
+    ${msg ? `<div class="msg ${msg.err?"err":""}">${esc(msg.text)}</div>` : ""}<div id="body">Loading…</div>`;
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { tab = b.dataset.t; msg = null; draw(); });
+  $("#out").onclick = () => { sessionStorage.removeItem("fc_admin"); token = ""; draw(); };
+  try { await ({ review: drawReview, demand: drawDemand, outreach: drawOutreach, catalog: drawCatalog, payouts: drawPayouts, results: drawResults })[tab](); }
+  catch (e) { if (token) $("#body").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+async function drawReview() {
+  const [s, q] = await Promise.all([api("/summary"), api("/queue?status=awaiting")]);
+  const awaiting = (s.responses.pending || 0) + (s.responses.review || 0);
+  $("#body").innerHTML = `
+    <div class="card"><div class="row"><div class="grow"><b>${awaiting}</b> employee-pilot responses waiting for review · ${s.clean_pending} clean · ${s.responses.approved || 0} approved · ${s.responses.declined || 0} declined</div>
+      <button class="go" id="clean" ${s.clean_pending ? "" : "disabled"}>Approve all ${s.clean_pending} clean</button></div>
+      <p class="muted">Clean means no flags: valid code, enough time spent, answers agree. Flagged ones are listed below with the reason.</p></div>
+    ${q.rows.length ? "" : '<div class="card muted">Nothing waiting.</div>'}
+    ${q.rows.map(r => `<div class="card" data-id="${r.id}">
+      <div class="row"><div class="grow"><span class="chip ${r.campaign_id === "employee-pilot" ? "ok" : ""}">${esc(r.campaign_id)} ${esc(r.survey_version)}</span> <b>${esc(r.name || "(no name kept)")}</b> · ${esc(r.phone || "no phone kept")}${r.network ? " · " + esc(r.network.toUpperCase()) : ""}<br><span class="muted">${esc(r.code)}${r.workplace ? " · " + esc(r.workplace) : ""}${r.intent_score != null ? " · score " + r.intent_score : ""} · ${r.seconds_total ?? "?"}s${r.incentivized ? " · airtime offered" : " · no airtime offered"}${r.referred_by ? " · referred by " + esc(r.referred_by) : ""}</span></div></div>
+      <div>${r.flags.length ? r.flags.map(f => `<span class="chip">${esc(f)}</span>`).join("") : '<span class="chip ok">clean</span>'}</div>
+      <div class="muted">${Object.keys(LABELS).filter(k => r.answers[k]).map(k => `${LABELS[k]}: ${esc(r.answers[k])}`).join(" · ")}</div>
+      ${r.answers.idea ? `<div class="muted">“${esc(r.answers.idea)}”</div>` : ""}
+      <div class="row" style="margin-top:8px"><button class="go" data-a="approve">${r.campaign_id === "employee-pilot" ? "Approve" : "Accept (no airtime)"}</button><button class="bad" data-a="decline">${r.campaign_id === "employee-pilot" ? "Decline" : "Decline (duplicate or unusable)"}</button></div></div>`).join("")}`;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+    const id = Number(b.closest("[data-id]").dataset.id);
+    let note = ""; if (b.dataset.a === "decline") { note = prompt("Reason (optional)") ?? null; if (note === null) return; }
+    b.disabled = true;
+    try { const r = (await api("/decide", { ids: [id], decision: b.dataset.a, note })).results[0]; msg = r.ok ? null : { text: r.reason, err: true }; } catch (e) { msg = { text: e.message, err: true }; }
+    draw();
+  });
+  const cl = $("#clean");
+  if (cl) cl.onclick = async () => {
+    if (!confirm(`Approve ${s.clean_pending} clean responses? Each earns GH₵10 airtime once the review hold ends.`)) return;
+    cl.disabled = true;
+    try { const r = (await api("/approve-clean", { expect: s.clean_pending })).results; const bad = r.filter(x => !x.ok); msg = { text: `Approved ${r.length - bad.length}.` + (bad.length ? ` ${bad.length} not approved: ${bad[0].reason}` : ""), err: !!bad.length }; }
+    catch (e) { msg = { text: e.message, err: true }; }
+    draw();
+  };
+}
+
+const WIN = { thisweek: "This week", nextweek: "Next week", month: "Within 30 days", unsure: "Not sure" };
+const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+const ageTxt = d => d == null ? "–" : d < 1 ? "today" : d + " d";
+let demandCampaign = "prospect-research", rates = { low: "", base: "", high: "" };
+
+async function drawDemand() {
+  const qs = new URLSearchParams({ campaign: demandCampaign });
+  for (const k of ["low", "base", "high"]) if (rates[k] !== "" && !isNaN(Number(rates[k]))) qs.set(k, String(Number(rates[k]) / 100));
+  const [d, offers] = await Promise.all([api("/demand?" + qs), api("/offers")]);
+  const L = d.levels, has = Object.keys(d.assumptions).length > 0;
+  const sc = o => has ? Object.keys(d.assumptions).map(k => `${k} ${o[k] ?? "–"}`).join(" · ") : "–";
+  $("#body").innerHTML = `
+    <div class="card"><div class="row"><label class="grow">Campaign <select id="dc"><option value="prospect-research" ${demandCampaign === "prospect-research" ? "selected" : ""}>Prospect research</option><option value="employee-pilot" ${demandCampaign === "employee-pilot" ? "selected" : ""}>Employee pilot (airtime-incentivized)</option></select></label></div>
+      <p class="muted">The two are kept apart. Nothing on this page orders stock or sends anything.</p></div>
+    <h2>What the evidence shows so far</h2>
+    <div class="card"><p class="muted">Demand moves through stages: observed buying → preference → intent → forecast → request → reservation → qualified commitment → allocation → fulfilment. Survey answers reach <b>intent</b> only. Forecasts are your own assumptions below. Requests, reservations, commitments, allocation and fulfilment are transactions and are <b>not</b> handled or implied by this tool.</p>
+    <table>
+      <tr><td><b>Respondents counted</b></td><td><b>${L.counted_responses}</b> · ${Object.entries(d.sample.respondent_types).map(([k, v]) => esc(k) + " " + v).join(", ") || "none"} · ${d.sample.anonymous} gave no phone number · households reliably identified: not collected</td></tr>
+      <tr><td><b>Preference</b><br><span class="muted">chose at least one item</span></td><td><b>${L.preference}</b></td></tr>
+      <tr><td><b>Intent</b><br><span class="muted">stated a quantity and a buying window</span></td><td><b>${L.intent}</b></td></tr>
+      <tr><td><b>Said yes to a specific offer</b><br><span class="muted">answered about exact price, fees and date in the survey</span></td><td><b>${L.offer_yes}</b></td></tr>
+      <tr><td><b>Reconfirmed after follow-up</b><br><span class="muted">recorded against an exact offer</span></td><td><b>${L.reconfirmed}</b>${L.last_reconfirmed ? " · last " + new Date(L.last_reconfirmed * 1000).toISOString().slice(0, 10) : ""}</td></tr>
+      <tr><td><b>Actual orders</b><br><span class="muted">real orders imported from the order system</span></td><td><b>${L.orders.respondents_linked_orders}</b> people · ${L.orders.units} units${L.orders.unlinked_orders ? ` · ${L.orders.unlinked_orders} orders not linked to a survey answer` : ""}</td></tr></table>
+      <p class="muted">Not counted: ${d.exclusions.duplicates_declined} duplicates declined · ${d.exclusions.duplicates_waiting_for_review} shared-phone responses waiting for a person to look · ${d.exclusions.wfc_staff} WorkersFoodClub staff · ${d.exclusions.historical_meal_survey} responses to the old workplace-meal survey.</p></div>
+    <div class="card"><b>Read this first</b><ul>${d.caveats.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+    <h2>Conversion scenarios (your assumptions)</h2>
+    <div class="card"><p class="muted">Type the share of stated quantity you think will really be ordered, as a percentage. Leave blank to see none. This tool does not guess a rate and shows no confidence figure.</p>
+      <div class="row">${["low","base","high"].map(k => `<label class="grow">${k} %<input data-r="${k}" inputmode="decimal" value="${esc(rates[k] !== "" ? rates[k] : (d.assumptions[k] != null ? d.assumptions[k] * 100 : ""))}" placeholder="e.g. ${{low:10,base:25,high:40}[k]}"></label>`).join("")}<button class="go" id="rapply">Apply</button></div>
+      ${d.assumptions_saved ? `<p class="muted">Showing the saved assumptions from ${new Date(d.assumptions_saved.ts * 1000).toISOString().slice(0, 10)}: “${esc(d.assumptions_saved.note)}”</p>` : ""}
+      <div class="row" style="margin-top:8px"><input id="sc_note" class="grow" placeholder="Why these rates? (required to save)"><button id="sc_save">Save these assumptions</button></div></div>
+    <h2>Demand by item, area and buying window</h2>
+    ${d.rows.length ? `<div style="overflow-x:auto"><table><tr><th>Item, pack and grade</th><th>Area</th><th>When</th><th>Stage</th><th>People</th><th>Stated qty (raw)</th><th>Scenario units</th><th>Planned price: yes / maybe / no</th><th>Offer: yes of answered</th><th>Subs OK</th><th>Median age</th><th>Airtime offered</th><th>Reconfirmed (date)</th><th>Orders</th></tr>
+      ${d.rows.map(r => `<tr><td>${esc(r.product_key)}${r.grade ? " · " + esc(r.grade) : ""}<br><span class="muted">${esc(r.pack_label)} @ ${ghs(r.price_pesewas)}</span></td><td>${esc(r.location)}</td><td>${esc(WIN[r.buy_window] || r.buy_window)}</td><td>${r.state}</td><td>${r.respondents}${r.anonymous ? `<br><span class="muted">${r.anonymous} anonymous</span>` : ""}</td><td>${r.stated_qty} ${esc(r.unit)}<br><span class="muted">${{per_purchase:"per purchase",per_week:"per week",per_month:"per month"}[r.qty_basis]}</span></td><td>${esc(sc(r.scenario_units))}</td><td>${r.price_yes} / ${r.price_maybe} / ${r.price_no} (${pct(r.price_acceptance)} yes)</td><td>${r.offer_answered ? r.offer_yes + " of " + r.offer_answered : "–"}</td><td>${r.substitution_ok}${r.substitution_conditional ? " (+" + r.substitution_conditional + " if…)" : ""}</td><td>${ageTxt(r.median_age_days)}<br><span class="muted">oldest ${ageTxt(r.oldest_age_days)}</span></td><td>${r.incentivized} of ${r.respondents}</td><td>${r.reconfirmed}${r.last_reconfirmed ? "<br>" + new Date(r.last_reconfirmed * 1000).toISOString().slice(0, 10) : ""}</td><td>${r.orders}</td></tr>`).join("")}</table></div>` : '<div class="card muted">No counted responses yet.</div>'}
+    <h2>Supply inputs (for a person to review)</h2>
+    <p class="muted">Raw stated quantities are shown by basis and are <b>not</b> a purchasing requirement. Nothing here creates a purchase order.</p>
+    ${d.supply.length ? `<div style="overflow-x:auto"><table><tr><th>Item</th><th>Raw stated (intent)</th><th>Scenario units (one-purchase only)</th><th>Stock / on order</th><th>Lead</th><th>Minimum</th><th>Shelf life</th><th>Contribution</th><th>Storage / handling</th><th>Missing inputs</th></tr>
+      ${d.supply.map(p => `<tr><td>${esc(p.name)}<br><span class="muted">${esc(p.pack_label)}</span></td><td>${Object.entries(p.stated_by_basis).map(([k, v]) => v + " " + esc(p.unit) + " " + {per_purchase:"per purchase",per_week:"per week",per_month:"per month"}[k]).join("<br>")}</td><td>${esc(sc(p.scenario_units))}${p.meets_minimum ? `<br><span class="muted">meets minimum: ${Object.entries(p.meets_minimum).map(([k,v]) => k + " " + (v ? "yes" : "no")).join(", ")}</span>` : ""}</td><td>${p.stock_qty ?? "?"} / ${p.outstanding_qty ?? "?"}</td><td>${p.lead_time_days != null ? p.lead_time_days + " d" : "?"}</td><td>${p.min_order_qty ?? "?"}</td><td>${p.shelf_life_days != null ? p.shelf_life_days + " d" : "?"}</td><td>${p.contribution_pct != null ? p.contribution_pct + "%" : "?"}</td><td>${p.storage_capacity ?? "?"} / ${p.capacity_per_order ?? "?"}</td><td>${p.missing.length ? '<span class="chip">' + p.missing.map(esc).join('</span><span class="chip">') + "</span>" : "none"}</td></tr>`).join("")}</table></div>
+      <p class="muted">Enter missing inputs on the Catalog tab. A person decides what to research, quote or buy.</p>` : '<div class="card muted">Shows once someone states a quantity and a buying window.</div>'}
+    <h2>"Something else" answers to review</h2>
+    <div class="card" id="oa"><span class="muted">Loading…</span></div>
+    <p><button id="dcsv">Download demand lines (CSV, no names or phones)</button></p>
+    <h2>Exact offers and reconfirmation</h2>
+    <div class="card"><p class="muted">Level 3 needs a specific offer. Record it here, then list the phone numbers of people who said yes to it (collected outside this tool).</p>
+      <div class="row"><input id="of_p" placeholder="item key e.g. rice-25kg"><select id="of_w"><option value="">any time</option>${Object.entries(WIN).map(([k,v]) => `<option value="${k}">${v}</option>`).join("")}</select><input id="of_l" placeholder="area (optional)"></div>
+      <div class="row"><label class="grow">Fees per order GH₵<input id="of_f" inputmode="decimal" placeholder="0"></label><label class="grow">Proposed date<input id="of_d" type="date"></label><label class="grow">Pickup or delivery<select id="of_m"><option value="pickup">Pickup</option><option value="delivery">Delivery</option></select></label></div>
+      <label><input type="checkbox" id="of_s" style="width:auto;min-height:0"> Show this exact offer in the survey (needs a date)</label>
+      <p><button id="of_go">Record offer</button></p></div>
+    ${offers.rows.map(o => `<div class="card"><b>Offer ${o.id}</b> · ${esc(o.product_key)} ${esc(o.pack_label)} @ ${ghs(o.price_pesewas)} + fees ${ghs(o.fees_pesewas || 0)} ${o.fulfil_date ? "· " + esc(o.fulfil_mode) + " " + esc(o.fulfil_date) : ""} ${o.location ? "· " + esc(o.location) : ""} · ${o.in_survey ? '<span class="chip ok">shown in survey</span>' : '<span class="chip">not in survey</span>'}
+      <div class="row" style="margin-top:6px"><input class="grow" data-ph="${o.id}" placeholder="phones that said yes, separated by commas"><button data-rc="${o.id}">Record yes answers</button></div></div>`).join("")}
+    <h2>Actual orders</h2>
+    <div class="card"><p class="muted">One order per line: <code>reference, phone, item key, quantity</code>. Importing the same reference twice counts once.</p><textarea id="ord" rows="3" style="width:100%" placeholder="ORD-1, 0241234567, rice-25kg, 2"></textarea><p><button id="ord_go">Import orders</button></p></div>`;
+  api("/other-answers?campaign=" + demandCampaign).then(o => { $("#oa").innerHTML = o.rows.length ? `<p class="muted">Kept as written. A person decides whether any belongs in a new category.</p><table>${o.rows.map(r => `<tr><td>${esc(r.answer)}</td><td>${r.n}</td></tr>`).join("")}</table>` : '<span class="muted">None yet.</span>'; });
+  $("#dcsv").onclick = async () => download("foodclub-demand-lines.csv", await api("/demand.csv?campaign=" + demandCampaign));
+  $("#dc").onchange = e => { demandCampaign = e.target.value; draw(); };
+  const apply = () => { document.querySelectorAll("[data-r]").forEach(i => rates[i.dataset.r] = i.value.trim()); draw(); };
+  $("#rapply").onclick = apply;
+  $("#sc_save").onclick = async () => { const v = k => { const x = document.querySelector(`[data-r="${k}"]`).value.trim(); return x === "" ? null : Number(x) / 100; };
+    try { await api("/scenario/save", { campaign: demandCampaign, low: v("low"), base: v("base"), high: v("high"), note: $("#sc_note").value }); msg = { text: "Saved with today's date. It shows up in the audit log." }; rates = { low: "", base: "", high: "" }; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+  $("#of_go").onclick = async () => { try { await api("/offers/create", { product_key: $("#of_p").value.trim(), buy_window: $("#of_w").value || null, location: $("#of_l").value.trim(), fees_ghs: $("#of_f").value, fulfil_date: $("#of_d").value || null, fulfil_mode: $("#of_m").value, in_survey: $("#of_s").checked }); msg = { text: "Offer recorded at the catalog price." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+  document.querySelectorAll("[data-rc]").forEach(b => b.onclick = async () => {
+    const phones = document.querySelector(`[data-ph="${b.dataset.rc}"]`).value.split(/[,\s]+/).filter(Boolean);
+    try { const r = await api("/reconfirm", { offer_id: Number(b.dataset.rc), phones }); msg = { text: `${r.matched} matched.` + (r.unmatched.length ? ` ${r.unmatched.length} not found among accepted research responses.` : "") }; } catch (e) { msg = { text: e.message, err: true }; } draw();
+  });
+  $("#ord_go").onclick = async () => {
+    const rows = $("#ord").value.split("\n").map(l => l.split(",").map(x => x.trim())).filter(c => c.length >= 4).map(c => ({ external_ref: c[0], phone: c[1], product_key: c[2], quantity: Number(c[3]) }));
+    try { const r = await api("/orders/import", { rows }); msg = { text: `${r.added} added, ${r.skipped} skipped.` }; } catch (e) { msg = { text: e.message, err: true }; } draw();
+  };
+}
+
+async function drawCatalog() {
+  const [c, p] = await Promise.all([api("/campaigns"), api("/products")]);
+  $("#body").innerHTML = `
+    <h2>Surveys</h2>
+    ${c.rows.map(x => `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b> · <span class="chip ${x.status === "live" ? "ok" : ""}">${esc(x.status)}</span> · version ${esc(x.survey_version)} · ${x.responses} responses (${x.counted} counted)<br><span class="muted">${x.requires_code ? "Invite code needed. Airtime offered (existing pilot reward, GH₵10)." : "Open link, no code. No airtime."} Audience: ${esc((x.config.allowed_types || []).join(", "))}. Link: /?c=${esc(x.id)}</span></div>
+      <button data-cs="${esc(x.id)}" data-to="${x.status === "live" ? "closed" : "live"}" class="${x.status === "live" ? "bad" : "go"}">${x.status === "live" ? "Close it" : "Open it"}</button></div>
+      ${x.audience === "prospect" ? `<label>Service areas people can choose (one per line)<textarea data-loc="${esc(x.id)}" rows="3" style="width:100%">${esc((x.config.locations || []).join("\n"))}</textarea></label>
+        <label>Verified pickup points, one per line as <code>name | area</code>. List only places you have confirmed. If empty, the survey asks no pickup-point question.<textarea data-pp="${esc(x.id)}" rows="3" style="width:100%">${esc((x.config.pickup_points || []).map(p => p.name + " | " + p.area).join("\n"))}</textarea></label><button data-sl="${esc(x.id)}">Save areas and pickup points</button>` : ""}</div>`).join("")}
+    <h2>Items and prices</h2>
+    <p class="muted">One row per item <b>and pack size</b>. The price is the planned price the survey states; it is not an offer until you record an exact one on the Demand tab. Add only items you are really researching. Grades and brands add those questions for that item. The planning columns are never shown to respondents.</p>
+    ${p.rows.length ? `<div style="overflow-x:auto"><table><tr><th>Key</th><th>Item</th><th>Pack</th><th>Unit</th><th>Price</th><th>Shown</th><th>Stock</th><th>Lead (d)</th><th>Min buy</th><th>Shelf (d)</th><th>Cost</th><th>Capacity</th><th></th></tr>
+      ${p.rows.map(x => `<tr><td>${esc(x.key)}</td><td>${esc(x.name)}</td><td>${esc(x.pack_label)}</td><td>${esc(x.unit)}</td><td>${ghs(x.price_pesewas)}</td><td>${x.active ? "yes" : "no"}</td><td>${x.stock_qty ?? ""}</td><td>${x.lead_time_days ?? ""}</td><td>${x.min_order_qty ?? ""}</td><td>${x.shelf_life_days ?? ""}</td><td>${x.unit_cost_pesewas != null ? ghs(x.unit_cost_pesewas) : ""}</td><td>${x.capacity_per_order ?? ""}</td><td><button data-ed="${esc(x.key)}">Edit</button></td></tr>`).join("")}</table></div>` : '<div class="card muted">No items yet.</div>'}
+    <div class="card" id="pf"><b>Add or change an item</b>
+      <div class="row">${[["key","Key (letters, dashes)"],["name","Item name"],["category","Category"],["pack_label","Pack size"],["unit","Unit (bag, tray…)"],["price_ghs","Planned price GH₵"]].map(([k,l]) => `<label class="grow">${l}<input data-f="${k}"></label>`).join("")}</div>
+      <div class="row">${[["grades","Grades (comma list, optional)"],["brands","Brands (comma list, optional)"],["stock_qty","Stock on hand"],["outstanding_qty","Already on order"],["lead_time_days","Lead time (days)"],["min_order_qty","Minimum buy"],["shelf_life_days","Shelf life (days)"],["unit_cost_ghs","Landed unit cost GH₵"],["storage_capacity","Storage capacity"],["capacity_per_order","Delivery/pickup capacity"],["seasonality","Seasonality note"]].map(([k,l]) => `<label class="grow">${l}<input data-f="${k}" inputmode="decimal"></label>`).join("")}</div>
+      <label><input type="checkbox" data-f="active" style="width:auto;min-height:0"> Show this item in the survey</label>
+      <p><button class="go" id="psave">Save item</button></p></div>`;
+  document.querySelectorAll("[data-cs]").forEach(b => b.onclick = async () => { try { await api("/campaigns/update", { id: b.dataset.cs, status: b.dataset.to }); msg = { text: "Saved." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); });
+  document.querySelectorAll("[data-sl]").forEach(b => b.onclick = async () => { const v = document.querySelector(`[data-loc="${b.dataset.sl}"]`).value.split("\n"); const pp = document.querySelector(`[data-pp="${b.dataset.sl}"]`).value.split("\n").filter(l => l.trim()).map(l => { const [n, ar] = l.split("|"); return { name: (n || "").trim(), area: (ar || "").trim() }; }); try { await api("/campaigns/update", { id: b.dataset.sl, locations: v, pickup_points: pp }); msg = { text: "Areas saved." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); });
+  const F = k => document.querySelector(`[data-f="${k}"]`);
+  document.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const x = p.rows.find(r => r.key === b.dataset.ed);
+    const vals = { key: x.key, name: x.name, category: x.category || "", grades: JSON.parse(x.grades || "[]").join(", "), brands: JSON.parse(x.brands || "[]").join(", "), outstanding_qty: x.outstanding_qty ?? "", storage_capacity: x.storage_capacity ?? "", seasonality: x.seasonality || "", pack_label: x.pack_label, unit: x.unit, price_ghs: x.price_pesewas / 100, stock_qty: x.stock_qty ?? "", lead_time_days: x.lead_time_days ?? "", min_order_qty: x.min_order_qty ?? "", shelf_life_days: x.shelf_life_days ?? "", unit_cost_ghs: x.unit_cost_pesewas != null ? x.unit_cost_pesewas / 100 : "", capacity_per_order: x.capacity_per_order ?? "" };
+    for (const [k, v] of Object.entries(vals)) F(k).value = v; F("active").checked = !!x.active; $("#pf").scrollIntoView(); });
+  $("#psave").onclick = async () => { const body = {}; document.querySelectorAll("[data-f]").forEach(i => body[i.dataset.f] = i.type === "checkbox" ? i.checked : i.value.trim());
+    try { await api("/products/save", body); msg = { text: "Item saved." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+}
+
+let od = { name: "", purpose: "followup", channel: "whatsapp", product_key: "", location: "", buy_window: "", message: "" };
+async function drawOutreach() {
+  const [drafts, prods] = await Promise.all([api("/outreach/drafts"), api("/products")]);
+  const body = () => ({ ...od, campaign_id: "prospect-research", product_key: od.product_key || null, location: od.location || null, buy_window: od.buy_window || null });
+  const pv = od.channel && od.purpose ? await api("/outreach/preview", body()) : null;
+  const WHY = { no_phone: "no phone kept", no_consent: "did not agree to this kind of message, or withdrew", channel_not_allowed: "did not allow this channel", suppressed: "on the do-not-contact list", contacted_recently: "contacted within the frequency limit", not_in_segment: "not in this item, area or time", same_phone_again: "same phone as someone already listed" };
+  $("#body").innerHTML = `
+    <div class="card"><b>Nothing here sends a message.</b> This builds a reviewed list and a file. A person sends it from your own WhatsApp, SMS or calling tool, then marks it handed off here so the frequency limit holds.
+      <p class="muted">Order: survey → a specific offer → reconfirmed intent → order invitation → conversion. Two kinds of permission are kept apart: <b>follow-up</b> (about what the person said they want) and <b>marketing</b> (ongoing offers). Agreeing to one never allows the other.</p></div>
+    <h2>New draft</h2>
+    <div class="card">
+      <div class="row"><label class="grow">Name<input data-o="name" value="${esc(od.name)}"></label>
+        <label class="grow">Kind<select data-o="purpose"><option value="followup" ${od.purpose==="followup"?"selected":""}>Follow-up about what they asked for</option><option value="marketing" ${od.purpose==="marketing"?"selected":""}>Ongoing offers (marketing)</option></select></label>
+        <label class="grow">Channel<select data-o="channel">${["whatsapp","sms","call"].map(c => `<option ${od.channel===c?"selected":""}>${c}</option>`).join("")}</select></label></div>
+      <div class="row"><label class="grow">Item<select data-o="product_key"><option value="">any</option>${prods.rows.map(x => `<option value="${esc(x.key)}" ${od.product_key===x.key?"selected":""}>${esc(x.name)} ${esc(x.pack_label)}</option>`).join("")}</select></label>
+        <label class="grow">Area<input data-o="location" value="${esc(od.location)}" placeholder="any"></label>
+        <label class="grow">When<select data-o="buy_window"><option value="">any</option>${Object.entries(WIN).map(([k,v]) => `<option value="${k}" ${od.buy_window===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
+      <label>Message (up to 400 characters; the opt-out line is added for you)<textarea data-o="message" rows="3" style="width:100%">${esc(od.message)}</textarea></label>
+      ${pv ? `<p><b>${pv.eligible}</b> people would receive this.</p><p class="muted">Left out: ${Object.entries(pv.excluded).filter(([k, v]) => WHY[k] && v).map(([k, v]) => `${v} ${esc(WHY[k])}`).join(" · ") || "nobody"}.</p>` : ""}
+      <p><button class="go" id="mkdraft">Save draft</button></p></div>
+    <h2>Drafts</h2>
+    ${drafts.rows.length ? drafts.rows.map(d => `<div class="card"><div class="row"><div class="grow"><b>${esc(d.name)}</b> · <span class="chip ${d.status === "draft" ? "" : "ok"}">${esc(d.status)}</span> · ${esc(d.purpose)} · ${esc(d.channel)}${d.product_key ? " · " + esc(d.product_key) : ""}${d.location ? " · " + esc(d.location) : ""}${d.buy_window ? " · " + esc(WIN[d.buy_window]) : ""}</div>
+        ${d.status === "draft" ? `<button class="go" data-ap="${d.id}">Approve</button>` : ""}
+        ${d.status === "approved" ? `<button data-hf="${d.id}">Download file</button>` : ""}</div>
+      <pre>${esc(d.final_message)}</pre></div>`).join("") : '<div class="card muted">No drafts yet.</div>'}
+    <h2>Stop contacting a number</h2>
+    <div class="card"><div class="row"><input id="sp" class="grow" placeholder="phone number"><button class="bad" id="spgo">Add to do-not-contact</button></div><p class="muted">People can also do this themselves at /optout.</p></div>`;
+  document.querySelectorAll("[data-o]").forEach(i => i.onchange = () => { od[i.dataset.o] = i.value; if (i.tagName === "TEXTAREA" || i.tagName === "INPUT") { draw(); } else draw(); });
+  $("#mkdraft").onclick = async () => { try { await api("/outreach/drafts/create", body()); msg = { text: "Draft saved. Review it, then approve." }; od.name = ""; od.message = ""; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+  document.querySelectorAll("[data-ap]").forEach(b => b.onclick = async () => { if (!confirm("Approve this draft? Approving does not send anything.")) return; try { const r = await api("/outreach/drafts/approve", { id: Number(b.dataset.ap) }); msg = { text: `Approved for ${r.eligible} people.` }; } catch (e) { msg = { text: e.message, err: true }; } draw(); });
+  document.querySelectorAll("[data-hf]").forEach(b => b.onclick = async () => {
+    const t = await api("/outreach/handoff.csv?id=" + b.dataset.hf);
+    const n = t.trim().split("\n").filter(l => /^0[2-5]\d{8},/.test(l)).length;
+    download(`foodclub-outreach-${b.dataset.hf}.csv`, t);
+    if (confirm(`File downloaded with ${n} people. After you have sent it from your own tool, tap OK to record it as handed off. Tap Cancel if you did not send it.`)) {
+      try { const r = await api("/outreach/drafts/handed-off", { id: Number(b.dataset.hf), expect: n }); msg = { text: `Recorded: ${r.contacts} people contacted.` }; } catch (e) { msg = { text: e.message, err: true }; }
+    }
+    draw();
+  });
+  $("#spgo").onclick = async () => { try { await api("/suppress", { phone: $("#sp").value }); msg = { text: "Added. They are out of every audience." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+}
+
+async function drawPayouts() {
+  const [s, queued, failed, batches] = await Promise.all([api("/summary"), api("/payouts?status=queued"), api("/payouts?status=failed"), api("/batches")]);
+  const due = queued.rows.filter(r => r.due), wait = queued.rows.length - due.length;
+  const dueTotal = due.reduce((a, r) => a + r.amount_pesewas, 0);
+  const pct = Math.min(100, Math.round(s.committed_pesewas / s.budget_pesewas * 100));
+  $("#body").innerHTML = `
+    <div class="card"><b>${ghs(s.committed_pesewas)}</b> committed of ${ghs(s.budget_pesewas)} budget (${pct}%)<div class="bar"><i style="width:${pct}%"></i></div>
+      <p class="muted">Counts queued, exported, sent and failed payouts. Approvals stop at the cap.</p></div>
+    <div class="card"><div class="row"><div class="grow"><b>${due.length}</b> payouts due now (${ghs(dueTotal)})${wait ? ` · ${wait} still in the ${s.hold_hours}h review hold` : ""}</div>
+      <button class="go" id="exp" ${due.length ? "" : "disabled"}>Create batch file</button></div>
+      <p class="muted">This locks those payouts into a batch and gives you a file: one row per phone with the total airtime to send. Top the numbers up with your airtime service, then mark the batch below. A payout can only be in one batch.</p></div>
+    ${lastCsv ? `<div class="card"><b>Batch ${esc(lastCsv.batch)}</b> · ${lastCsv.phones} phones · ${ghs(lastCsv.total_pesewas)}<div class="row" style="margin:8px 0"><button class="go" id="dl">Download CSV</button></div><pre>${esc(lastCsv.csv)}</pre></div>` : ""}
+    <h2>Batches</h2>
+    ${batches.rows.length ? batches.rows.map(b => `<div class="card"><div class="row"><div class="grow"><b>${esc(b.batch_id)}</b> · ${esc(b.status)} · ${b.n} payouts · ${ghs(b.total)}</div>
+      <button data-dl="${esc(b.batch_id)}">Download</button>
+      ${b.status === "exported" ? `<button class="go" data-sent="${esc(b.batch_id)}">Mark sent</button>` : ""}</div></div>`).join("") : '<div class="card muted">No batches yet.</div>'}
+    ${failed.rows.length ? `<h2>Failed top-ups</h2>${failed.rows.map(p => `<div class="card"><div class="row"><div class="grow">${esc(p.phone)} · ${ghs(p.amount_pesewas)} · ${esc(p.kind)}</div><button data-rq="${p.id}">Try again</button></div></div>`).join("")}` : ""}`;
+  const exp = $("#exp");
+  if (exp) exp.onclick = async () => { exp.disabled = true; try { const r = await api("/payouts/export", {}); lastCsv = r.batch ? r : null; msg = r.batch ? null : { text: r.message }; } catch (e) { msg = { text: e.message, err: true }; } draw(); };
+  const dl = $("#dl"); if (dl) dl.onclick = () => download(`foodclub-${lastCsv.batch}.csv`, lastCsv.csv);
+  document.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => download(`foodclub-${b.dataset.dl}.csv`, await api("/batch.csv?id=" + encodeURIComponent(b.dataset.dl))));
+  document.querySelectorAll("[data-sent]").forEach(b => b.onclick = async () => {
+    const failedPhones = prompt("Phones that did NOT get their airtime (separate with commas), or leave blank if all were sent.", "");
+    if (failedPhones === null) return;
+    const ref = prompt("Reference from your airtime service (optional)", "") ?? "";
+    try { const r = await api("/payouts/mark", { batch_id: b.dataset.sent, failed_phones: failedPhones.split(/[,\s]+/).filter(Boolean), provider_ref: ref }); msg = { text: `Marked ${r.sent} sent` + (r.failed ? `, ${r.failed} failed.` : ".") }; lastCsv = null; } catch (e) { msg = { text: e.message, err: true }; }
+    draw();
+  });
+  document.querySelectorAll("[data-rq]").forEach(b => b.onclick = async () => { try { await api("/payouts/requeue", { ids: [Number(b.dataset.rq)] }); msg = { text: "Back in the queue." }; } catch (e) { msg = { text: e.message, err: true }; } draw(); });
+}
+
+async function drawResults() {
+  const s = await api("/summary");
+  const approved = s.responses.approved || 0;
+  $("#body").innerHTML = `
+    <div class="card"><b>${approved}</b> qualified (approved) responses. ${s.conversion === null ? "No conversion factor is set, so expected weekly orders are not estimated (uncalibrated)." : "Expected weekly orders use a conversion factor of " + s.conversion + ", entered by the operator and not validated: stated intent overstates real buying, so check it against a pilot week."}</div>
+    ${s.segments.length ? `<table><tr><th>Workplace</th><th>Shift</th><th>Qualified</th><th>Avg score</th><th>Expected weekly orders</th></tr>
+      ${s.segments.map(g => `<tr><td>${esc(g.workplace)}</td><td>${esc(g.shift)}</td><td>${g.n}</td><td>${g.avg_score}</td><td>${g.expected_weekly_orders === null ? "uncalibrated" : g.expected_weekly_orders}</td></tr>`).join("")}</table>` : '<div class="card muted">Results appear once responses are approved.</div>'}
+    <p><button id="rcsv">Download responses (CSV)</button></p>`;
+  $("#rcsv").onclick = async () => download("foodclub-responses.csv", await api("/results.csv"));
+}
+draw();
+</script>
+</body>
+</html>
