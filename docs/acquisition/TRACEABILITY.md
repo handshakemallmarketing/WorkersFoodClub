@@ -1,0 +1,79 @@
+# WFC-CAI traceability matrix
+
+Maps approved business requirements to existing and proposed capabilities. Companion to `CAI-001A-AUDIT.md`; open items are in `REGISTERS.md`.
+
+Classification values: **IMPL** implemented, **PART** partially implemented, **MISS** missing, **DEF** defective, **DEC** dependent on an unresolved decision. "Worker" means the live Cloudflare survey Worker, which is outside the authoritative repository. "Repo" means `main` at `cc03c66f`. A requirement implemented only in the Worker is still counted as PART here, because it has no tests, no source control and no connection to the canonical identity model.
+
+Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of WFC-BP-002 v2.0. `CAW` and `CAS` are the Customer Acquisition Workflow and Strategy documents, which were not available; any requirement that would come from them is absent from this matrix and listed as missing input M-1 and M-2.
+
+## Business and governance requirements
+
+| ID | Requirement | Source | Class | Where it lives today | Proposed home |
+|---|---|---|---|---|---|
+| CAI-R01 | The business is an online discount grocery; workplaces are acquisition, demand and possible distribution channels | M§1, BP§5 | DEC | Not encoded anywhere; BP§2 says government-worker households are the launch eligibility policy | DEC-CAI-01 |
+| CAI-R02 | One authoritative customer identity and relationship model | M§5, BP§14 | MISS | Postgres is canonical for members; Worker D1 and `guest_intent_lead` are separate phone-keyed stores | CAI-2 |
+| CAI-R03 | No identity merge on names or unverified contacts | M§9, BP§5 | PART | Repo verifies phones by code before guest intent counts; Worker does not verify phones | CAI-2 crosswalk rules |
+| CAI-R04 | A survey response is never an order, payment authorization or stock reservation | M§7, BP§7 | IMPL | Repo: `NON_COMMITMENT` check constraints, test `a8-survey-noncommitment`. Worker: stated caveats, no order path | Keep; add a test over the new tables |
+| CAI-R05 | Separate states: commercial lifecycle, membership, survey participation, reward eligibility, consent, orders and payments | M§8 | MISS | Membership lifecycle (019), consent (005) and reward ledger (Worker) exist separately; no prospect lifecycle | CAI-4 |
+| CAI-R06 | Owner, next action, dates and auditable transition history per prospect | M§8 | MISS | None | CAI-4 |
+| CAI-R07 | Evidence before scale: 100 qualified household responses, 50 worker interviews, 30-SKU matched price book, 2 to 3 RFQs per priority SKU | BP§4, BP§5, BP§20 (G30) | MISS | No price book, no RFQs, one rejected response | CAI-6 and field work |
+| CAI-R08 | Acquisition funnel measured per first fulfilled buyer, not per registration | BP§5 | MISS | None | CAI-8 |
+| CAI-R09 | No employer may enroll or bind a worker without consent; employer is not owner of the member relationship | BP§2, BP§5 | PART | Worker records no employer-facing view; `codes.workplace` links a code to a workplace | CAI-5 privacy rules |
+| CAI-R10 | Data Protection Act 843 controller registration, lawful basis, minimization, data-subject rights process | BP§16 | MISS | Not evidenced anywhere | M-7, DEC-CAI-06 |
+
+## Survey (M§7, WFC-CAI-001B)
+
+| ID | Requirement | Class | Evidence | Proposed home |
+|---|---|---|---|---|
+| CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Worker: 1,000 codes, unique indexes, referral cap. No historical rows beyond one rejected response. No source in repo | CAI-1 characterization tests |
+| CAI-R12 | Rationale reflects household grocery purchasing | PART | g1 copy does; legacy v1 path still reachable (DEF-CAI-08) | CAI-1 |
+| CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
+| CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
+| CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Implemented in code; no products loaded, so unusable today | CAI-6 |
+| CAI-R16 | Capture buying windows and frequency | PART | Window, per-item frequency, quantity basis | CAI-1 |
+| CAI-R17 | Capture payday-related behaviour | MISS | No question | CAI-1 (new question, versioned g2) |
+| CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART | `fulfil`, `pickup_point`, `fulfil_window`, `fee_ok`, `method` | CAI-1 |
+| CAI-R19 | Capture reasons for switching | PART | `motive` asks what would persuade, not why they leave the current seller | CAI-1 (g2) |
+| CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART | `barrier`, `difficulty` | CAI-1 |
+| CAI-R21 | Capture acceptance of specific, accurately described offers | PART | Offer card and answer implemented; no offers exist | CAI-6 |
+| CAI-R22 | Initial survey short and mobile-friendly | PART | Design suggests 3 to 4 minutes; not measured | CAI-1 browser test at 360 px width and timing |
+| CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | Four purposes stored; follow-up is generic, not per product | CAI-2, CAI-1 (g2) |
+| CAI-R24 | Preserve historical consent | PART | Wording text and version stored per consent row; no rows exist yet | CAI-3 import must carry wording and version |
+
+## Lifecycle, demand, supply (M§8 to M§10)
+
+| ID | Requirement | Class | Evidence | Proposed home |
+|---|---|---|---|---|
+| CAI-R25 | Lifecycle from identified prospect to loyal customer, plus dormant, declined, withdrawn | MISS | Diagram only (`CAI-001A-AUDIT.md` section 5); thresholds for "qualified" and "loyal" undefined | CAI-4, DEC-CAI-04 |
+| CAI-R26 | Aggregate demand by product, pack and unit, window, cluster, fulfilment preference, campaign, maturity | PART | `demand()` groups by product, pack, basis, grade, location, window; maturity = preference or intent only; no cluster, fulfilment or campaign grouping beyond a filter | CAI-5 |
+| CAI-R27 | Keep general interest, stated quantity, reconfirmed acceptance and actual orders separate | PART | Worker ladder does; repo adds payment-backed qualified demand above it | CAI-5 reuses both |
+| CAI-R28 | Prevent duplicate counting | PART | Respondents, not households; phone uniqueness only in the employee campaign; prospect campaign flags repeats for review | CAI-5 dedupe rules, DEC-CAI-02 |
+| CAI-R29 | Do not expose individual purchasing behaviour to employers or coordinators without an authorized purpose | PART | No employer role exists; admin is one shared token | CAI-5 minimum cell size, role design with M4 |
+| CAI-R30 | Supplier price comparison, minimum quantities, volume discounts, landed cost, lead time | PART | Worker `products` has min order, lead time, unit cost; no supplier or quote tables; no discounts or landed-cost components | CAI-6 |
+| CAI-R31 | Shelf life, existing stock, committed quantities, expected contribution margin | PART | Worker `products` fields and contribution percent; repo inventory exists separately | CAI-6 |
+| CAI-R32 | Customer savings against comparable market prices; downside inventory exposure | MISS | BP§4 defines weighted savings; nothing computes it | CAI-6 |
+| CAI-R33 | Transparent forecasting assumptions; forecast separate from confirmed orders | PART | Scenarios table with a note; no default rates in `demand()` | CAI-6 |
+| CAI-R34 | Never initiate procurement from survey responses | IMPL | No procurement path exists | Keep; add a test |
+
+## Outreach, metrics, rewards (M§11 to M§13)
+
+| ID | Requirement | Class | Evidence | Proposed home |
+|---|---|---|---|---|
+| CAI-R35 | Consent-aware segmentation and campaign drafts for nine communication types | PART | Worker drafts have `purpose`; types not enumerated; repo has member-keyed consent and outbox only | CAI-7 |
+| CAI-R36 | Approval, suppression, frequency and authorization controls | PART | Worker: approval, suppression, 14-day gap, shared token. Repo: operator broadcast POST contained | CAI-7, M4 |
+| CAI-R37 | Campaign attribution through to actual orders | PART | Worker `orders` import with `response_id`; matching rule not read | CAI-8 |
+| CAI-R38 | No live sends, airtime or paid services without authorization | IMPL | Worker sends nothing; payouts are CSV exports; repo broadcast contained | Keep; enforce by tests |
+| CAI-R39 | Definitions and reports for completion rate, qualified demand, offer acceptance, first-order conversion, CAC, reward-only CAC, repeat rate, contribution margin, payback, sell-through, demand realization, customer savings, referral conversion | MISS | None computed; employee summary shows a default conversion (DEF-CAI-02) | CAI-8 |
+| CAI-R40 | Distinguish incentivized and non-incentivized cohorts | PART | `responses.incentivized` flag; counts shown in `demand()` | CAI-8 |
+| CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | Default `CONVERSION` 0.2 in the employee summary | DEF-CAI-02 |
+| CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | `PARTICIPATION_GHS` default 10; no payouts exist; actual env value not read | DEC-CAI-03 |
+| CAI-R43 | Separate reward eligibility from feedback, purchase intent and marketing consent | IMPL | Worker states airtime does not depend on answers or consents | Keep; add a test |
+| CAI-R44 | Prevent duplicate or fraudulent claims | PART | Code and phone uniqueness, idempotency key per payout, speed and consistency flags, review queue | CAI-9 |
+| CAI-R45 | Record reward liability and fulfilment independently | PART | `payouts` statuses; no liability journal | CAI-9 |
+| CAI-R46 | Evaluate whether the incentive gives economically viable acquisition | MISS | See the arithmetic in `REGISTERS.md`, R-CAI-03 | CAI-9 |
+| CAI-R47 | No Hubtel transactions or reward expansion without authorization | IMPL | No Hubtel code in either codebase | Keep |
+| CAI-R48 | Referral reward of GH₵4 up to two per referrer | DEC | Worker default `REFERRAL_GHS` 4, `MAX_REFERRALS` 2; mandate approves only GH₵10 | DEC-CAI-03 |
+
+## Test requirements (M§14)
+
+None of the fourteen listed test areas has automated or browser coverage today for the Worker, because its source is not in the repository. In the repository, non-commitment (CAI-R04, `business-logic-v2-a8-survey-noncommitment`) and member communication consent and outbox behaviour (`sw1-rc2-member-communications`, `sw1-rc2-communications-durability`, `sw1-rc2-canonical-communications`) have tests; prospect lifecycle, aggregation, forecast, suppression, workplace privacy, supplier calculations, attribution and metric reconciliation have none. Test ownership by milestone is in `DESIGN.md` section 4.
