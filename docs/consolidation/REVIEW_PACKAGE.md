@@ -1,16 +1,20 @@
 # Independent review package: PR #185 and PR #186
 
-## Handoff state (2026-12-28, after the review)
+## Handoff state (current; earlier states are in the sections below)
 
 | | PR #185 | PR #186 |
 |---|---|---|
-| Branch / base | `feat/backoffice-foundation` into `main` | `feat/integrated-public-experience` into `feat/backoffice-foundation` (stacked) |
-| Reviewed head | `9a4f2d1e47e5fe6e5f497e89aaf112999088a551`; code changed afterwards at `692a0c9a481b5c86bfcf4692e9677a4946f0d170` (the three automated findings) | `ea1aa199ee6e74170716cc0f08ae67c737283636` |
-| Review by `basetrustlayer` (GitHub reviews) | APPROVED, "no actionable findings", 25/25 targeted tests | CHANGES_REQUESTED, three P2 findings |
-| Code candidate after the review | `692a0c9a481b5c86bfcf4692e9677a4946f0d170` | `c8aea798573fa28bbe8db40eeafcb1867840baf1` |
-| State | draft, unmerged | draft, unmerged |
-| Hosted | verified earlier at `e90b4c44`, an ancestor | `c0b28891` was verified (request 6); **the candidate is not hosted-verified**: request 7 is prepared and not approved |
-| Re-review | requested again from `basetrustlayer` because the code changed after the approval | requested after the fixes; the findings stay open until the reviewer confirms them |
+| Branch / base | `feat/backoffice-foundation` into `main` (`cc03c66f`, which already contains #184) | `feat/integrated-public-experience` into `feat/backoffice-foundation` (stacked) |
+| Head to review | `6dbaa5d90ca772f41b2c6eac1e9d8ffcb8297f27` | runtime candidate `e8fe6ce3237a1444e250e88d4c534a5576d468ed`, plus documentation commits after it |
+| Review history | `basetrustlayer` APPROVED at `9a4f2d1e` ("no actionable findings"); code changed afterwards (`692a0c9a`, `287634a6`), so that approval does not cover the current head | `basetrustlayer` CHANGES_REQUESTED at `ea1aa199` (three P2); fixed across later commits; findings stay open until the reviewer confirms |
+| Re-review | requested from `basetrustlayer` on the current head; not yet given | requested on the current head after #185; not yet given |
+| Automated review | Codex left three inline comments at `9a4f2d1e`, resolved at `692a0c9a`; automated review is not independent human approval | none recorded at the candidate |
+| Hosted | the backoffice foundation was verified at `e90b4c44` (an ancestor) | **not hosted-verified at the candidate.** Request 9 (`53f334dc`) failed at member-session 12a; request 10 is proposed and not approved |
+| State | draft or unmerged | draft, unmerged |
+
+Review order: #185 first. #186 is reviewed on that foundation. After a separately authorized #185 merge, #186 is retargeted to `main` and its diff, checks and the certification's applicability are reassessed. No merge is authorized by anything here.
+
+What changed for review since the earlier handoff: `public/member-auth.js` (bounded requests, a declared retry budget, end confirmed only by the server's own 200 `{"ok":true}`, one end per credential at a time, a lost-announcement fix), the 12a test, `tests/e2e/member-session-ordering.mjs`, the hosted backoffice stale-response suite, and the certifier's fifth required suite. Start with the member-auth diff and `SESSION_TRANSITIONS.md`.
 
 Automated review: the Codex GitHub integration left three inline comments on #185 (`public/backoffice.js`: wire the page into the sign-in lifecycle (P1); show an audit-load failure instead of "No administrative events recorded" (P2); show each grant's target scope (P2)). They are automated suggestions, not human review, and the human reviewer reported no actionable findings at the earlier head. All three were reproduced and fixed (table below); the review history on #185 is preserved (no force-push, no dismissal), and a renewed review is requested.
 

@@ -438,8 +438,34 @@ Approved for exactly `53f334dc17d4dafbbe0eb5d14cfe3bbc4a9cc517`; run in the test
 
 **Fault classes.** Section 13 and the failed-audit read use browser-side simulated conditions; the only server-side injected faults are the scoped database triggers for member `sj2`, all removed.
 
-## Hosted certification request 10: package (NOT APPROVED; nothing run; open item first)
+## Hosted certification request 10: package (NOT APPROVED; nothing run)
 
-**Code candidate:** `9896d646113c87aba263a74d9432f329140ec06a` (merge of #185's stale-response fix `6dbaa5d9` into #186). Compared with request 9's `53f334dc`, the only non-documentation changes are `public/backoffice.js` (every read guarded by authentication and view generations, aborted when superseded; see `BACKOFFICE_STALE_RESPONSES.md`) and the new suite `tests/e2e/backoffice-stale-responses.mjs`. Local evidence on that head, each with exit status 0: stale-responses 9 of 9 (the pre-fix page fails 7 of 8 scenarios), `backoffice-browser` 14 ok lines, `backoffice-hosted-mode` 8 of 8, `member-session-browser` 26 of 26, `club-browser` 61, `employee-entry-ui` pass, `test:kernel` 1252 of 1252 with 0 failures, `certify-hosted.test.mjs` 9 of 9, typecheck, `production-authorization:check` (16 workflows). Exact-head CI at `9896d646` and at #185's `6dbaa5d9`: all checks success.
+Replaces the earlier draft of this section. It is a proposal for the owner; no hosted action has been or will be taken until it is approved in writing for exactly these SHAs. Any candidate change lapses it.
 
-**Recommendation: do not request approval for request 10 until the request 9 section 12a timeout is reproduced or explained locally.** Scope, procedure and boundaries are otherwise those of requests 8 and 9; any code change lapses an approval.
+**Candidate (application and runner, both built from the same commit):** `e8fe6ce3237a1444e250e88d4c534a5576d468ed` on `feat/integrated-public-experience`. Compared with request 9's `53f334dc` the runtime changes are `public/member-auth.js` (bounded requests, declared budget, explicit end confirmation, one end per credential, owed reconcile) and `public/backoffice.js` (stale-response guards, via #185). Test changes: 12a asserts either valid cookie order; `member-session-ordering.mjs` (local only, needs the harness, not in the image); `backoffice-stale-responses.mjs` now also runs against the hosted UI; the certifier requires it. Docs-only commits after it do not change the candidate; the runner is built from the named `commitSha`.
+
+**Target and baseline:** existing service `web-pr185` (`73da2c5f-c983-4239-aa41-077bf37ef127`) in the Railway test environment `ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a`; verified baseline source branch `feat/backoffice-foundation`, commit `e90b4c44b5cdb4bf4fafecc39b66aa7bc82fe7b`, 21 variable names, 10 services. The live environment `ab38df72…` is never touched.
+
+**Procedure (unchanged from requests 8 and 9):** re-pin `web-pr185` to the candidate and read back `meta.commitHash`; create the temporary `cert-runner-pr185` from `ops/certify-runner/Dockerfile` at the candidate (restart policy NEVER, variables by reference to `web-pr185`, idle until armed); arm and run once; read the report from its logs; roll `web-pr185` back to `e90b4c44`; run the baseline functional certifier (`HOSTED VERIFIED`, `remaining 0`, `nonSyntheticRowsUnchanged true`); delete the runner and confirm the original 10 services.
+
+**Isolation proof before any write (the certifier refuses otherwise):** not the Live environment; test project and environment ids; `APP_ENV=preview`; application commit equals `EXPECTED_COMMIT_SHA`; runner commit equals the same; database identity hash `5d398508…e799be`; private database host; nonce; exclusive lock (one run at a time).
+
+**Fixtures and injection:** `synthetic-<10hex>` rows only (members `sj1..sj11`, backoffice participants `P-bo-grantor` and `P-bo-grantee` with a global catalog grant and a `catalog/`-scoped support grant), two scope-limited preview-API credentials minted per run and passed only in child environments. Scoped failure injection as in `FAILURE_INJECTION.md`; interrupted-run cleanup deletes by label.
+
+**Required suites; each needs exit 0 and its closing line (the certifier rejects a silent exit 0):**
+
+| Suite | Expected closing line |
+|---|---|
+| release-verifier | `"ok":true` |
+| remote-browser | `N remote browser checks passed against https://…` |
+| member-session-browser (includes two-tab 12a and retry journeys) | `all 25 checks passed` (hosted; 26 locally) |
+| backoffice-browser | `(hosted): all 8 checks passed` |
+| backoffice-stale-responses (**controlled-response tests against the hosted UI**: the browser holds real hosted answers and releases them after sign-out, account switch or a newer request) | `(hosted): all 9 checks passed` |
+
+Then database effects J11 to J29, cleanup (`remaining 0`, `injectionObjectsRemaining 0`), and the non-synthetic content-digest comparison (`nonSyntheticRowsUnchanged true`).
+
+**Image check:** `ops/certify-runner/Dockerfile` copies `lib/`, `scripts/{certify-hosted,verify-railway-release,failure-injection}.mjs` and the four hosted suites in `tests/e2e/`, and `certify-hosted.test.mjs` builds that tree and loads every invoked script (the test that caught request 8's gap). `member-session-ordering.mjs` and the harness are intentionally absent: they are local-only.
+
+**Limits to state when reading a pass:** preview authentication stands in for the identity provider (`MEMBER_AUTH_PREVIEW_*`, `PREVIEW_API_AUTH_SECRET`); no real employee identity provider, email, payment or R2 path is exercised; the hosted run proves the candidate on the test database, not production.
+
+**Approval requested:** run this package once for the exact SHA above and report the result, whatever it is. Not requested: any merge, DNS, scheduler, production or live-environment action.

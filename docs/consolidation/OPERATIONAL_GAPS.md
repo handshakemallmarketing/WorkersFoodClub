@@ -59,3 +59,20 @@ Scope: restore the newest dump from the **test** backup bucket into a throwaway 
 | Cleanup | Scratch database dropped; isolated service deleted. |
 
 Only after this passes on the test bucket would the same exercise be proposed for Live dumps, and only after Live has a daily schedule. Until then rollback is not described as proven.
+
+## Production-readiness register (next milestone; not part of the certification PRs)
+
+Railway is the application host; Cloudflare provides DNS, protection and approved storage; Vercel is retired legacy cleanup (`LEGACY_VERCEL.md`), not a hosting option. Live payments, credit expansion and draft #163's unresolved economic scope are outside this register.
+
+| Gate | State | Needed before cutover |
+|---|---|---|
+| Real employee identity-provider verification | preview authentication only; no real employee grant exists | verify the real provider end to end, then a separately approved grant |
+| Backups and isolated restore | backup services exist in the test project; no restore exercised | an isolated restore with row-count and digest comparison |
+| Railway renewal and purge jobs, single scheduler ownership | jobs implemented; not scheduled | exactly one scheduler owner (not Vercel cron, not the legacy Worker); owner-approved activation |
+| Email and R2 validation | simulated mail; storage not exercised on Railway | one approved sender and bucket check with synthetic data |
+| Migration reconciliation and incoming writes | tooling and crosswalk exist; counts not reconciled against a frozen source | a reconciliation on the final snapshot and a write-freeze or delta plan |
+| Privacy and operator approval | wording drafted (`PRIVACY_WORDING.md`) | owner and operator sign-off |
+| Domain cutover and legacy Worker retirement | not started; the Worker stays untouched | `CUTOVER.md` steps, one at a time, each separately approved |
+| Rollback after Railway accepts writes | functional rollback proven; production rollback after new writes is not | a reconciliation procedure; treat cutover as one-way until it exists |
+
+**Survey and outreach inventory (read-only; no feature work here).** `api/product-request-survey.js` exists (member product-request survey, table `member_product_request_survey`, listed in `docs/governance/GO_LIVE_REGISTER.md`). No outreach sender or campaign tooling is present in `api/`, `lib/` or `public/`; outreach would be member communication and needs its own approval. It is not changed by #185 or #186.
