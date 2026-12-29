@@ -16,7 +16,7 @@ if (HOSTED) {
   assert.match(String(P), /^synthetic-[0-9a-f]{10}$/, 'hosted mode needs the run label'); GATE = process.env.SITE_PASSWORD || '';
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   h = { base: process.env.BASE_URL.replace(/\/$/, ''), db, close: async () => { await db.end(); } }; mid = (n) => `${P}-sj${n}-m`; numberOf = (n) => fx['sj' + n];
-  for (let n = 1; n <= 6; n++) assert.ok(numberOf(n), `fixture sj${n} missing`);
+  for (let n = 1; n <= 11; n++) assert.ok(numberOf(n), `fixture sj${n} missing`);
 } else {
   // loaded only locally: the hosted runner image carries neither the harness nor the server code
   const { startHarness } = await import('../node/club-harness.mjs');
@@ -24,15 +24,15 @@ if (HOSTED) {
   process.env.PREVIEW_API_AUTH_SECRET = 'p'.repeat(48);
   process.env.MEMBER_AUTH_PREVIEW_EXPOSE_CODE = 'true'; process.env.MEMBER_AUTH_PREVIEW_FIXED_OTP = '123456';
   h = await startHarness({ employeeMode: 'canonical', appEnv: 'preview', selfOrigin: true }); mid = (n) => 'm' + n; numberOf = (n) => '30000000000' + n;
-  for (const n of [1, 2, 5, 6]) fixtureToken[n] = await h.membership(n);
+  for (const n of [1, 2, 5, 6, 7, 8, 9, 10, 11]) fixtureToken[n] = await h.membership(n);
   await h.membership(3, { state: 'INACTIVE', standing: 'INITIAL_FEE_DUE' }); await h.membership(4, { email: 'shared4@example.test' });
   await h.db.query(`INSERT INTO club.users (name,email,party_size,pw_hash,pw_salt,email_verified,unsub_key) VALUES ('Someone Else','shared4@example.test',1,'!x','s',1,'k4')`);
-  for (const n of [1, 2, 3, 4, 5, 6]) await h.db.query(`UPDATE membership_application SET phone=$2 WHERE resulting_membership_id=$1`, ['m' + n, '+23355500000' + n]);
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) await h.db.query(`UPDATE membership_application SET phone=$2 WHERE resulting_membership_id=$1`, ['m' + n, '+2335550' + String(n).padStart(4, '0')]);
 }
 const nameOf = (n) => new RegExp(HOSTED ? `Synthetic sj${n}\\b` : `Person ${n}\\b`);
 let completed = 0; const ok = (m) => { completed += 1; console.log('ok - ' + m); };
 // Expected versus completed: section 10 (employee entry) runs locally only. The certifier requires the closing line below, which names this number.
-const EXPECTED_CHECKS = HOSTED ? 21 : 22;
+const EXPECTED_CHECKS = HOSTED ? 25 : 26;
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const browser = await chromium.launch();
 const open = async () => {
@@ -219,6 +219,26 @@ try {
     const clubRows = async (n) => { const r = await newest(n); return (await h.db.query(`SELECT count(*)::int n FROM club.sessions WHERE member_session_id=$1`, [r.session_id])).rows[0].n; };
     const reload = async (pg, n, why) => { await pg.reload(); await pg.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(pg), nameOf(n), why + ': after reload'); };
 
+    // Ending the old session is asynchronous by contract (see public/member-auth.js): the stopped tab drops its credential at once, and the server-side end follows. These helpers watch the
+    // end request itself and wait for the page's own reported outcome, so a harmless delay is told apart from a real failure and a failure is never hidden by a sleep or a lenient read.
+    const watchEnd = (pg) => { const log = { bearerPaths: [], ends: [] };
+      pg.on('request', (r) => { const a = r.headers().authorization || ''; if (/^Bearer wfc_/.test(a)) log.bearerPaths.push(new URL(r.url()).pathname); });
+      pg.on('response', (r) => { if (r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/club-session-end') log.ends.push(r.status()); });
+      pg.on('requestfailed', (r) => { if (new URL(r.url()).pathname === '/api/club-session-end') log.ends.push('failed'); }); return log; };
+    // each POST /api/club-session-end takes the next scripted step: 'pass', 503, 'abort', or { hold: gate } (held before it reaches the server); after the steps, ctl.then applies
+    const endScript = async (pg, steps, then = 'pass') => { const ctl = { then, held: 0 }; await pg.route('**/api/club-session-end', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue(); const step = steps.length ? steps.shift() : ctl.then;
+      if (step === 'pass') return route.continue(); if (step === 'abort') return route.abort('connectionfailed');
+      if (step === 503) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"CLUB_SESSION_END_FAILED"}' });
+      ctl.held += 1; await step.hold.wait; return route.continue(); }); return ctl; };
+    const END_TERMINAL = ['done', 'failed'];
+    const endOutcome = async (pg, want, log, why) => {
+      try { await pg.waitForFunction((t) => t.includes(document.body.dataset.sessionEnd), END_TERMINAL, { timeout: 20000 }); }
+      catch { assert.fail(`${why}: the session end never reached a final outcome (page reports '${await pg.evaluate(() => document.body.dataset.sessionEnd)}'); end requests: ${JSON.stringify(log.ends)}`); }
+      const got = await pg.evaluate(() => document.body.dataset.sessionEnd); assert.equal(got, want, `${why}: the page reports '${got}', expected '${want}'; end requests: ${JSON.stringify(log.ends)}`); };
+    const onlyEndsWithOldCredential = (log, why) => { const i = log.bearerPaths.indexOf('/api/club-session-end'); assert.ok(i >= 0, why + ': an end request carried the old credential');
+      assert.deepEqual([...new Set(log.bearerPaths.slice(i))], ['/api/club-session-end'], why + ': after the change the old credential is used for nothing but ending its own session; ' + JSON.stringify(log.bearerPaths)); };
+
     // 11a. the reviewer's ordering: A is bridging, the person signs out of A and in as B on the same page, B is established, THEN A's response arrives and applies its Set-Cookie
     ({ ctx, page } = await open()); const gA = gate(); const heldA = await script(page, [{ hold: gA }, 'pass']);
     await signIn(page, 1); await waitHeld(heldA, 1); assert.equal(await clubState(page), 'pending', 'A is still bridging');
@@ -281,7 +301,7 @@ try {
     assert.equal(await clubState(tab2), 'ok'); assert.equal(await tab2.locator('#authlink').innerText(), 'My account'); assert.equal(await page.locator('#authlink').innerText(), 'My account', 'both tabs show the one account the server knows');
     await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
     assert.match(await meOf(page), nameOf(5), '12a: focusing the stopped tab did not take the cookie'); assert.equal(await clubState(page), 'none');
-    assert.equal((await newest(1)).state, 'REVOKED', 'the stopped tab ended its own member session'); assert.equal((await newest(5)).state, 'ACTIVE', 'the signed-in account is untouched');
+    await endOutcome(page, 'done', { ends: ['not captured in 12a'] }, '12a'); assert.equal((await newest(1)).state, 'REVOKED', 'the stopped tab ended its own member session'); assert.equal((await newest(5)).state, 'ACTIVE', 'the signed-in account is untouched');
     await page.reload(); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); assert.match(await meOf(page), nameOf(5), '12a: after reload the page shows the server identity');
     await assertIdentity(tab2, 5, '12a final', 1); ok('two tabs: the earlier tab, even with a delayed response, stops and agrees with the server-backed account; reload shows that account'); await ctx.close();
 
@@ -291,8 +311,47 @@ try {
     await tabB.locator('#auth-chip').click(); await inPageSignIn(tabB, 6); await tabB.waitForFunction(() => document.body.dataset.clubSession === 'ok');
     await page.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: 8000 });
     assert.equal(await clubState(page), 'none'); assert.notEqual(await page.evaluate(async () => (await fetch('/api/member-orders', { cache: 'no-store' })).status), 200, '12b: the stopped tab cannot act as member 5');
-    assert.equal((await newest(5)).state, 'REVOKED'); assert.equal((await newest(6)).state, 'ACTIVE'); assert.match(await meOf(tabB), nameOf(6)); assert.match(await meOf(page), nameOf(6), '12b: the stopped tab reads the same server identity');
+    await endOutcome(page, 'done', { ends: ['not captured in 12b'] }, '12b'); assert.equal((await newest(5)).state, 'REVOKED', '12b: the stopped tab ended its own member session'); assert.equal((await newest(6)).state, 'ACTIVE'); assert.match(await meOf(tabB), nameOf(6)); assert.match(await meOf(page), nameOf(6), '12b: the stopped tab reads the same server identity');
     await page.locator('#auth-chip').click(); await page.getByText(/Another account is now signed in in this browser/).waitFor(); ok('plain two-tab switch: later sign-in wins, the earlier tab stops at once and says why'); await ctx.close();
+
+    // ---- 13. the session-end contract under controlled latency and failure. Member 8 is the account that signs in second in every scenario; A is a different member each time.
+    // The old tab must stop acting at once whatever the server-side end is doing; the end must complete, be retried, or fail visibly, and a failure must stay retryable.
+    const switchedTabs = async (A, steps, then) => {
+      ({ ctx, page } = await open()); const log = watchEnd(page); const ctl = await endScript(page, steps, then);
+      const tabB = await ctx.newPage(); await tabB.goto(h.base + '/app');   // tab B knows of no account yet
+      await signIn(page, A); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok'); await assertIdentity(page, A, `13 member ${A} alone`, 8);
+      await tabB.locator('#auth-chip').click(); await inPageSignIn(tabB, 8); await tabB.waitForFunction(() => document.body.dataset.clubSession === 'ok');
+      await page.waitForFunction(() => document.body.dataset.identityChange === 'other', null, { timeout: 8000 });
+      return { tabB, log, ctl }; };
+    const stoppedAtOnce = async (pg, tabB, A, why) => {
+      assert.equal(await clubState(pg), 'none', why + ': the old tab stopped'); assert.notEqual(await pg.evaluate(async () => (await fetch('/api/member-orders', { cache: 'no-store' })).status), 200, why + ': the old tab cannot act as member ' + A);
+      assert.match(await meOf(pg), nameOf(8), why + ': the cookie-backed identity is the account that signed in second'); assert.match(await meOf(tabB), nameOf(8)); };
+    // 13a. slow end: the request is held before it reaches the server. This is the harmless scheduling delay: the old tab is already blocked, the server still shows ACTIVE, and the
+    // page reports 'pending' (not 'done'); when the request is released it succeeds and the final state is REVOKED.
+    { const g = gate(); const { tabB, log, ctl } = await switchedTabs(7, [{ hold: g }]);
+      await stoppedAtOnce(page, tabB, 7, '13a');
+      for (let i = 0; i < 100 && ctl.held < 1; i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(ctl.held, 1, '13a: the end request started');
+      assert.equal(await page.evaluate(() => document.body.dataset.sessionEnd), 'pending', '13a: while the end request is slow the page reports pending, not done');
+      assert.equal((await newest(7)).state, 'ACTIVE', '13a: the server has not been asked yet, so the old session is still ACTIVE: that is the delay window, and the old tab is blocked inside it'); assert.deepEqual(log.ends, [], '13a: no end response yet');
+      g.release(); await endOutcome(page, 'done', log, '13a'); assert.deepEqual(log.ends, [200], '13a: the end request succeeded'); assert.equal((await newest(7)).state, 'REVOKED', '13a: the final state is REVOKED');
+      assert.equal((await newest(8)).state, 'ACTIVE', '13a: the signed-in account is untouched'); onlyEndsWithOldCredential(log, '13a');
+      ok('slow session end: the old tab is blocked at once, the server end is pending then completes, final state REVOKED'); await ctx.close(); }
+    // 13b. refused twice, then succeeds: bounded retries, final state REVOKED
+    { const { tabB, log } = await switchedTabs(9, [503, 503]); await stoppedAtOnce(page, tabB, 9, '13b');
+      await endOutcome(page, 'done', log, '13b'); assert.deepEqual(log.ends, [503, 503, 200], '13b: two refusals, then success'); assert.equal((await newest(9)).state, 'REVOKED', '13b: the retry revoked the session'); onlyEndsWithOldCredential(log, '13b');
+      ok('failed session end: retried with bounded attempts until the server confirms; final state REVOKED'); await ctx.close(); }
+    // 13c. every attempt fails: the page says so (never 'done'), the old session is honestly still ACTIVE, the old tab stays blocked, and one explicit retry is offered that completes once the server answers
+    { const { tabB, log, ctl } = await switchedTabs(10, [], 503); await stoppedAtOnce(page, tabB, 10, '13c');
+      await endOutcome(page, 'failed', log, '13c'); assert.deepEqual(log.ends, [503, 503, 503, 503], '13c: exactly the bounded number of attempts, all refused');
+      assert.equal((await newest(10)).state, 'ACTIVE', '13c: the failure is real, so the session is still ACTIVE and the page does not claim otherwise'); await stoppedAtOnce(page, tabB, 10, '13c after failure');
+      await page.locator('#auth-chip').click(); await page.getByText(/could not be confirmed as ended on the server/).waitFor(); const retry = page.locator('#session-end-retry'); await retry.waitFor();
+      ctl.then = 'pass'; await retry.click(); await endOutcome(page, 'done', log, '13c retry'); assert.deepEqual(log.ends, [503, 503, 503, 503, 200], '13c: the explicit retry succeeded');
+      assert.equal((await newest(10)).state, 'REVOKED', '13c: final state REVOKED'); assert.equal(await page.locator('#session-end-retry').count(), 0, '13c: nothing left to retry'); onlyEndsWithOldCredential(log, '13c');
+      ok('session end that keeps failing: reported as failed, not hidden; old tab stays blocked; explicit retry completes and revokes'); await ctx.close(); }
+    // 13d. interrupted request (connection lost before any response), then success
+    { const { tabB, log } = await switchedTabs(11, ['abort']); await stoppedAtOnce(page, tabB, 11, '13d');
+      await endOutcome(page, 'done', log, '13d'); assert.deepEqual(log.ends, ['failed', 200], '13d: the interrupted request was retried'); assert.equal((await newest(11)).state, 'REVOKED', '13d: final state REVOKED'); onlyEndsWithOldCredential(log, '13d');
+      ok('interrupted session end: the lost request is retried and the session ends REVOKED'); await ctx.close(); }
   }
 } finally { await browser.close(); await h.close(); }
 assert.equal(completed, EXPECTED_CHECKS, `expected ${EXPECTED_CHECKS} checks, ${completed} completed`);

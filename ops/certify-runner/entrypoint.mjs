@@ -15,7 +15,7 @@ if (process.env.RUNNER_MODE === 'cleanup') {
   catch (e) { console.log('CLEANUP_FAILED ' + String(e.message).split('\n')[0]); await db.end().catch(() => {}); process.exit(1); }
 }
 if (process.env.RUNNER_MODE !== 'certify') {
-  console.log('cert-runner is idle: RUNNER_MODE is not "certify"; nothing was run and nothing was written.');
+  console.log(`cert-runner is idle: RUNNER_MODE is not "certify"; nothing was run and nothing was written. source commit ${process.env.RAILWAY_GIT_COMMIT_SHA || 'unknown'}`);
   process.exit(0);
 }
 let report;

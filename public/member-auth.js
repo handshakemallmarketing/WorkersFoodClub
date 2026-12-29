@@ -32,7 +32,26 @@
   function exclusive(task) { const run = queue.then(task, task); queue = run.then(() => {}, () => {}); return run; }
   function abortBridge() { try { bridgeCtl?.abort(); } catch { /* already settled */ } bridgeCtl = null; }
   // Ends the club sessions opened by one specific member session, and that member session. The server clears the cookie only when the cookie was that session's.
-  function endClubFor(bearer) { return exclusive(async () => { try { await upstream('/api/club-session-end', { method: 'POST', headers: { Authorization: `Bearer ${bearer}` }, credentials: 'same-origin', cache: 'no-store' }); } catch { /* best effort: the member session also ends on its own, and a club session of a revoked member session is refused on its next use */ } }); }
+  // Ending is asynchronous by design: the page stops acting as the old account at once (its credential is dropped from the request path), and the server-side end follows. That end is
+  // never silently lost: a failed or interrupted request is retried a bounded number of times, the outcome is visible in document.body.dataset.sessionEnd (pending | retrying | done | failed),
+  // and after the last attempt the page says so and offers one explicit retry. The credential kept for this is held only in this queue; it is attached to no request except the end request
+  // that names it, and it is dropped as soon as the server confirms (or says it is already gone).
+  const ending = new Map(), END_DELAYS = [500, 1500, 4000];
+  const END_FAILED = 'Your previous session could not be confirmed as ended on the server. It ends on its own at its expiry time; you can try ending it now.';
+  const endExhausted = () => [...ending.values()].some(e => e.tries > END_DELAYS.length);
+  function endClubFor(bearer) { if (!bearer) return Promise.resolve(); if (!ending.has(bearer)) ending.set(bearer, { tries: 0, timer: null }); return attemptEnd(bearer); }
+  function attemptEnd(bearer) {
+    const entry = ending.get(bearer); if (!entry) return Promise.resolve();
+    clearTimeout(entry.timer); entry.tries += 1; document.body.dataset.sessionEnd = entry.tries === 1 ? 'pending' : 'retrying';
+    return exclusive(async () => {
+      let confirmed = false;
+      try { const r = await upstream('/api/club-session-end', { method: 'POST', headers: { Authorization: `Bearer ${bearer}` }, credentials: 'same-origin', cache: 'no-store', keepalive: true }); confirmed = r.ok || r.status === 401 || r.status === 404; } catch { confirmed = false; }
+      if (confirmed) { ending.delete(bearer); document.body.dataset.sessionEnd = endExhausted() ? 'failed' : ending.size ? 'retrying' : 'done'; if (!endExhausted() && notice === END_FAILED) notice = null; render(); return; }
+      if (entry.tries <= END_DELAYS.length) { entry.timer = setTimeout(() => attemptEnd(bearer), END_DELAYS[entry.tries - 1]); return; }
+      document.body.dataset.sessionEnd = 'failed'; if (!token) notice = END_FAILED; render();
+    });
+  }
+  function retryEnds() { for (const [bearer, entry] of ending) { if (entry.tries > END_DELAYS.length) { entry.tries = 0; attemptEnd(bearer); } } }
   // The server no longer accepts this member session (expired, revoked, signed out elsewhere): the page must not keep showing a signed-in state.
   function sessionEnded() { const ended = token; generation += 1; abortBridge(); inflight = null; token = null; memberAccess = false; status = null; club = 'none'; notice = 'Your session has ended. Sign in again to continue.'; if (ended) endClubFor(ended); emit(); render(); }
   function emit() {
@@ -203,6 +222,7 @@
     if (token && !memberAccess) return renderRestricted(body, title, subtitle);
     title.textContent = 'Member sign in';
     if (notice) { const n = document.createElement('p'); n.setAttribute('role', 'status'); n.textContent = notice; body.appendChild(n); }
+    if (!token && endExhausted()) { const retry = document.createElement('button'); retry.id = 'session-end-retry'; retry.className = 'secondary'; retry.textContent = 'Try ending the previous session again'; retry.onclick = retryEnds; body.appendChild(retry); }
     if (!token && clubHint) { subtitle.textContent = 'Your account pages are signed in. To place orders, verify your Member Number and phone again.'; const out = document.createElement('button'); out.className = 'secondary'; out.textContent = 'Sign out'; out.onclick = signOut; const again = document.createElement('button'); again.className = 'primary'; again.textContent = 'Verify to place orders'; again.onclick = () => { clubHint = false; render(); }; body.append(again, out); return; }
     if (memberAccess) { subtitle.textContent = 'You are signed in with your WorkersFoodClub member session.'; const out = document.createElement('button'); out.className = 'secondary'; out.textContent = 'Sign out'; out.onclick = signOut; body.appendChild(out); return; }
     subtitle.textContent = 'Use your WorkersFoodClub Member Number and registered phone. Google is not required.';

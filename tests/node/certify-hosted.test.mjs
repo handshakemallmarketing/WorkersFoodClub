@@ -15,12 +15,12 @@ before(async () => {
 after(async () => { process.env.DATABASE_URL = rootDb; await h?.close(); for (const k of ['PREVIEW_API_AUTH_SECRET', 'RAILWAY_PROJECT_ID', 'RAILWAY_ENVIRONMENT_ID', 'RAILWAY_SERVICE_ID', 'RAILWAY_GIT_COMMIT_SHA']) delete process.env[k]; });
 
 const toLocal = (url, init) => fetch(String(url).replace(APP, h.base), init);   // https://rehearsal.test -> the local scratch server
-const baseEnv = (extra = {}) => ({ APP_URL: APP, EXPECTED_COMMIT_SHA: SHA, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, PREVIEW_API_AUTH_SECRET: SECRET, RAILWAY_PROJECT_ID: TEST_PROJECT_ID, RAILWAY_ENVIRONMENT_ID: TEST_ENVIRONMENT_ID, ...extra });
+const baseEnv = (extra = {}) => ({ APP_URL: APP, EXPECTED_COMMIT_SHA: SHA, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, PREVIEW_API_AUTH_SECRET: SECRET, RAILWAY_PROJECT_ID: TEST_PROJECT_ID, RAILWAY_ENVIRONMENT_ID: TEST_ENVIRONMENT_ID, RAILWAY_GIT_COMMIT_SHA: SHA, ...extra });
 const count = async (sql) => (await h.db.query(sql)).rows[0].n;
 
 /** Stand-in for the browser suite: drives the real endpoints of the local server the way the hosted journeys do. */
 // the closing line each real suite prints only after its last check; the certifier refuses a suite that exits 0 without it
-const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 browser checks passed', 'member-session-browser': 'member-session-browser: all 21 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
+const DONE = { 'release-verifier': '{"ok":true}', 'remote-browser': '13 browser checks passed', 'member-session-browser': 'member-session-browser: all 25 checks passed', 'backoffice-browser': 'backoffice-browser (hosted): all 8 checks passed' };
 const fakeRun = (calls) => async ({ script, env, label }) => {
   calls.push({ label, script, envKeys: Object.keys(env) });
   if (label === 'release-verifier') return { label, exitCode: 0, output: [DONE[label]] };
@@ -29,9 +29,9 @@ const fakeRun = (calls) => async ({ script, env, label }) => {
     const g = (await h.db.query(`SELECT target_prefix FROM application_authority_grant WHERE actor_id=$1 ORDER BY grant_id`, [env.BACKOFFICE_GRANTEE])).rows.map((r) => r.target_prefix); assert.deepEqual(g, [null, 'catalog/']);
     return { label, exitCode: 0, output: [DONE[label]] };
   }
-  if (label === 'member-session-browser') {   // the real suite drives Chromium; here only its inputs are checked: six labelled, phone-verifiable synthetic members and the run label
-    assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); const fx = JSON.parse(env.SESSION_JOURNEY_FIXTURES); assert.deepEqual(Object.keys(fx).sort(), ['sj1', 'sj2', 'sj3', 'sj4', 'sj5', 'sj6']);
-    const rows = (await h.db.query(`SELECT count(*)::int n FROM membership_application WHERE application_id LIKE $1 AND phone IS NOT NULL`, [env.SESSION_JOURNEY_LABEL + '-sj%'])).rows[0].n; assert.equal(rows, 6);
+  if (label === 'member-session-browser') {   // the real suite drives Chromium; here only its inputs are checked: eleven labelled, phone-verifiable synthetic members and the run label
+    assert.match(env.SESSION_JOURNEY_LABEL, /^synthetic-[0-9a-f]{10}$/); const fx = JSON.parse(env.SESSION_JOURNEY_FIXTURES); assert.deepEqual(Object.keys(fx).sort(), ['sj1', 'sj10', 'sj11', 'sj2', 'sj3', 'sj4', 'sj5', 'sj6', 'sj7', 'sj8', 'sj9']);
+    const rows = (await h.db.query(`SELECT count(*)::int n FROM membership_application WHERE application_id LIKE $1 AND phone IS NOT NULL`, [env.SESSION_JOURNEY_LABEL + '-sj%'])).rows[0].n; assert.equal(rows, 11);
     return { label, exitCode: 0, output: [DONE[label]] };
   }
   const fx = JSON.parse(env.CROSSWALK_FIXTURES); const V = fx.valid;
@@ -65,6 +65,8 @@ test('isolation fails closed: wrong project, Live environment, wrong commit, a d
   const blocked = async (env, why, over = {}, fetchImpl = toLocal) => { const r = await certify({ expected: { ...LOCAL, ...over }, env, fetchImpl, run: async () => { throw new Error('must not run'); } }); assert.match(r.verdict, /^BLOCKED/, r.verdict); assert.equal(r.seeded, null, 'nothing is seeded'); assert.match(r.error, why, r.error); return r; };
   process.env.RAILWAY_PROJECT_ID = 'other-project'; await blocked(baseEnv(), /hosted project is the expected project/); process.env.RAILWAY_PROJECT_ID = TEST_PROJECT_ID;   // hosted reports another project
   await blocked(baseEnv({ RAILWAY_ENVIRONMENT_ID: LIVE_ENVIRONMENT_ID }), /not Live/, { environmentId: LIVE_ENVIRONMENT_ID });
+  // the runner itself must be the expected commit (a runner redeployed from the branch tip is refused before any write), and an unknown runner commit is refused too
+  await blocked(baseEnv({ RAILWAY_GIT_COMMIT_SHA: 'c'.repeat(40) }), /this runner was built from the expected commit/); const unknownRunner = baseEnv(); delete unknownRunner.RAILWAY_GIT_COMMIT_SHA; await blocked(unknownRunner, /this runner was built from the expected commit/, { requireRailwayContext: true });   // hosted (strict) mode refuses a runner whose commit is unknown
   await blocked(baseEnv({ EXPECTED_COMMIT_SHA: 'b'.repeat(40) }), /expected commit/);
   const admin = new pg.Pool({ connectionString: dbUrl, max: 1 }); const other = 'cert_other_' + Date.now(); await admin.query(`CREATE DATABASE ${other}`);
   const u = new URL(dbUrl); u.pathname = '/' + other; try { await blocked(baseEnv({ DATABASE_URL: u.toString() }), /database held here/); } finally { await admin.query(`DROP DATABASE ${other}`); await admin.end(); }

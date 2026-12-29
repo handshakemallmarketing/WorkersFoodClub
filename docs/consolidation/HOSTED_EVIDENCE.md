@@ -161,6 +161,24 @@ Authorized by the owner for exact SHA `fe82f2c9cc55b28af386489f6202c75c1c1496a2`
 
 Cause and fix: the runner image was never rebuilt for the new certifier imports, and no test loaded the image's file set. Fixed in the next candidate (Dockerfile copies the two files; `member-session-browser.mjs` loads the harness only in local mode; a test builds the image tree from the COPY lines and loads every script a hosted run starts, and fails on the old Dockerfile). A code change lapses the approval, so a new package follows; the result above is evidence about `fe82f2c9`, not about the new head.
 
+## Investigation of the request 7 member-session failure (local, controlled latency; no hosted execution)
+
+Local evidence only. The question: was section 12b a test race, or was server-side revocation actually failing?
+
+**Method.** The old client (`c8aea798`) against the real server on a scratch database, two tabs of one browser profile (the second tab signs in as another member), with `POST /api/club-session-end` delayed, refused (503) or aborted at the network, and the old member session's state read from the database right after the page reported the identity change and again at +1 s and +10 s.
+
+| Case (old client) | End request | Old session after the flag, +1 s, +10 s | Reading |
+|---|---|---|---|
+| slow (2.5 s) | started 7 ms before the flag, answered 200 at 3.3 s | ACTIVE, ACTIVE, REVOKED | **scheduling delay.** An immediate read sees ACTIVE; this is exactly what section 12b did hosted |
+| refused (503) | one request, 503 | ACTIVE, ACTIVE, ACTIVE | **real defect.** The failure was swallowed, never retried, and the session stayed ACTIVE until expiry with nothing on the page |
+| interrupted (connection lost) | one request, failed | ACTIVE, ACTIVE, ACTIVE | **real defect**, same cause |
+
+**Conclusion.** Both were true. The hosted failure is explained by the delay case (the hosted network is slower than the local one; the database read happened before the request completed), so the immediate read was a test race. The refused and interrupted cases show a genuine product defect that the old test could not have caught: a failed end was lost. Whether the hosted end request failed or was merely slow was not captured in request 7 and cannot be known now; the fix covers both.
+
+**Fix and contract.** See `SESSION_TRANSITIONS.md`, "Ending the old session (contract)". In short: the old tab is blocked at once whatever the server is doing; the end is retried with a bound; its outcome is on the page (`pending`, `retrying`, `done`, `failed`); a final failure is shown, never reported as done, and one explicit retry remains; the old credential is attached to nothing but the end request. The tests wait for that reported outcome (a bounded wait with an explicit failure message that includes the request log), then assert the request statuses and the final database state. They do not sleep and they do not accept ACTIVE as a final state.
+
+**Regression evidence.** `member-session-browser` section 13 (four scenarios) and the changed sections 12a/12b; a client without retries fails 13b explicitly; the old client fails the sections for lack of any outcome.
+
 ## Hosted certification request 7: result (APPROVED AND RUN FOR `c8aea798573fa28bbe8db40eeafcb1867840baf1`: **FAILED**; cleanup and rollback verified)
 
 Hosted evidence only (preview authentication; not a production identity provider). Documentation head `a47fe8117997002ec6b5a7d6524b73fcb8ce018a` is recorded as the documentation head, not the hosted-tested SHA (`git diff c8aea798 a47fe811` is three files under `docs/`).
@@ -183,7 +201,7 @@ Hosted evidence only (preview authentication; not a production identity provider
 | Post-rollback functional check | **not run as a certifier run**: the current certifier requires the backoffice page and the two-tab suite, which `e90b4c44` does not contain, so it would fail by design. Verified instead: the deployment is SUCCESS at `e90b4c44` with the baseline configuration. A functional run needs a certifier that matches that commit |
 | Tooling | `cert-runner-pr185` deleted; no other service touched; `web-pr185` and its domain retained |
 
-**Analysis (not hosted-proven).** The failing line asserts the canonical member-session state immediately after the stopped tab sets its `identityChange` flag. In `public/member-auth.js` `identityChanged` sets that flag first and then ends the tab's own member session with a request (`endClubFor`), so the database state becomes `REVOKED` a moment later. The local runs were fast enough to pass; the hosted network latency exposes the order. The most likely cause is a race in the test (a one-shot database read where a bounded wait is needed), but whether the end request ever completed hosted was not captured, so a product defect is not excluded. The next step is to poll the state with a bounded timeout, capture the end request's outcome in the failure message, and reproduce the ordering locally with a delayed response. This needs a code change and therefore a renewed approval; nothing was rerun.
+**Analysis (superseded by the investigation above, which found both a test race and a real defect).** The failing line asserts the canonical member-session state immediately after the stopped tab sets its `identityChange` flag. In `public/member-auth.js` `identityChanged` sets that flag first and then ends the tab's own member session with a request (`endClubFor`), so the database state becomes `REVOKED` a moment later. The local runs were fast enough to pass; the hosted network latency exposes the order. The most likely cause is a race in the test (a one-shot database read where a bounded wait is needed), but whether the end request ever completed hosted was not captured, so a product defect is not excluded. The next step is to poll the state with a bounded timeout, capture the end request's outcome in the failure message, and reproduce the ordering locally with a delayed response. This needs a code change and therefore a renewed approval; nothing was rerun.
 
 ## Hosted certification request 7: approval package (approved and run; result above)
 

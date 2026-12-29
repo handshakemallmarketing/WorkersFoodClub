@@ -75,6 +75,8 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
   const strict = expected.requireRailwayContext !== false;
   need('local variables name the test environment', strict ? env.RAILWAY_ENVIRONMENT_ID === expected.environmentId : !env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_ENVIRONMENT_ID === expected.environmentId, 'RAILWAY_ENVIRONMENT_ID absent or differs');
   need('local variables name the expected project', strict ? env.RAILWAY_PROJECT_ID === expected.projectId : !env.RAILWAY_PROJECT_ID || env.RAILWAY_PROJECT_ID === expected.projectId, 'RAILWAY_PROJECT_ID absent or differs');
+  // The runner is itself code that writes to the test database, so its own source commit is proven too, not assumed from how it was deployed: a redeploy of the runner can build the branch tip instead of the pinned commit.
+  need('this runner was built from the expected commit', strict ? env.RAILWAY_GIT_COMMIT_SHA === expected.commitSha : !env.RAILWAY_GIT_COMMIT_SHA || env.RAILWAY_GIT_COMMIT_SHA === expected.commitSha, `runner built from ${env.RAILWAY_GIT_COMMIT_SHA || 'an unknown commit'}`);
   need('this process reaches the database by the private test host', (expected.databaseHosts || TEST_DATABASE_HOSTS).includes(localHost), `host ${localHost}`);
   need('a liveness nonce is held', /^[0-9a-f]{32}$/.test(nonce || ''), 'nonce missing');
   const r = await fetchImpl(new URL('/api/db-health?probe=isolation-evidence&nonce=' + nonce, appUrl), { headers: { cookie }, redirect: 'error', signal: AbortSignal.timeout(15000) });
@@ -89,7 +91,7 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
   need('the database held here is the hosted service\'s database', local === h.databaseIdentitySha256, 'database identity differs');
   need('the hosted service reaches the same private database host', h.databaseHost === localHost, `hosted host ${h.databaseHost}`);
   need('the hosted service observed the lock this process holds (one live database instance)', h.nonceHeld === true, 'nonce not observed');
-  return { checks, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256, databaseHost: h.databaseHost, nonceHeld: h.nonceHeld } };
+  return { checks, runner: { commitSha: env.RAILWAY_GIT_COMMIT_SHA || null }, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256, databaseHost: h.databaseHost, nonceHeld: h.nonceHeld } };
 }
 
 /** Creates the synthetic identities. Every id carries the run label, so cleanup can only ever match what this run created. */
@@ -123,7 +125,7 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   out.holderAccountId = other;
   // members for the browser sign-in and session-lifecycle journey (tests/e2e/member-session-browser.mjs): phone-verifiable; sj3 restricted; sj4 shares its email with an existing club account
   out.sessionJourney = {};
-  for (const n of [1, 2, 3, 4, 5, 6]) { const k = 'sj' + n; await mem(k, { memberState: n === 3 ? 'INACTIVE' : 'ACTIVE', standing: n === 3 ? 'INITIAL_FEE_DUE' : 'ACTIVE', email: `${P}-${k}@example.invalid`, phone: `+2335590${String(n).padStart(4, '0')}` }); out.sessionJourney[k] = out.memberNumbers[k]; }
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) { const k = 'sj' + n; await mem(k, { memberState: n === 3 ? 'INACTIVE' : 'ACTIVE', standing: n === 3 ? 'INITIAL_FEE_DUE' : 'ACTIVE', email: `${P}-${k}@example.invalid`, phone: `+2335590${String(n).padStart(4, '0')}` }); out.sessionJourney[k] = out.memberNumbers[k]; }
   await db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt,email_verified) VALUES('Synthetic sj4 holder',$1,'x','y',1)`, [`${P}-sj4@example.invalid`]);
   const canon = await mem('member', { email: `${P}-member@example.invalid` }); out.member = canon;
   const memberToken = 'wfc_' + randomBytes(24).toString('base64url'); out.memberSessionId = 'member-session:' + sha(memberToken);
@@ -187,7 +189,7 @@ export async function cleanupRun({ db, seed }) {
 export const REQUIRED_SUITES = [
   { label: 'release-verifier', marker: /"ok":\s*true/, expected: null },
   { label: 'remote-browser', marker: /\b\d+ browser checks passed/, expected: null },
-  { label: 'member-session-browser', marker: /member-session-browser: all 21 checks passed/, expected: 21 },
+  { label: 'member-session-browser', marker: /member-session-browser: all 25 checks passed/, expected: 25 },
   { label: 'backoffice-browser', marker: /backoffice-browser \(hosted\): all 8 checks passed/, expected: 8 },
 ];
 export const completeness = (children) => REQUIRED_SUITES.map((r) => {

@@ -18,7 +18,7 @@ import pg from 'pg';
 export const RUN_LOCK_KEY = 7204099;
 
 export const LABEL_RE = /^synthetic-[0-9a-f]{10}$/;
-const MEMBERSHIP_RE = /^synthetic-[0-9a-f]{10}-sj[1-6]-m$/;
+const MEMBERSHIP_RE = /^synthetic-[0-9a-f]{10}-sj(?:[1-9]|1[01])-m$/;
 const SESSION_RE = /^member-session:[0-9a-f]{64}$/;
 export const TIMEOUTS = Object.freeze({ lock: '2s', statement: '5s', idle: '10s' });
 export const DEFAULT_TTL_MS = 10 * 60 * 1000;
