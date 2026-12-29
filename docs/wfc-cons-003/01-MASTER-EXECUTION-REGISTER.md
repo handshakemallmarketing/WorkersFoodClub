@@ -47,4 +47,18 @@ G01 partial · G02 partial · G03 not met · G04 not met · G05 not met · G06 n
 | #187 | `3c261fe` | merge commit | `58a73ed` | conformance success | reviewed by the merging session after corrections; no independent approval (documents only) |
 | #188 | `f18d565` | squash | `5babca1` | conformance success | reviewed and redacted by the merging session; no independent approval (documents only) |
 
+| #192 | `28bec54` | squash | `d2730fd` | conformance success (earlier heads were red on a test assertion about bigint type, fixed) | automated review only; superseded in part by #194 |
+| #193 | `3440ae9` | squash | `c88b55d` | conformance success | automated review only; source is not deployed or wired into any build |
+
 Merging authorized no deployment, migration, DNS change, message or payment, and none occurred.
+
+### Open work after `3440ae9`
+| PR | State | Gate |
+|---|---|---|
+| #186 | green; waiting for independent re-review of `19e0f4d` | G01 |
+| #189 | green at `804ba71`; waiting for independent review; includes the 041 preflight | G02 |
+| #194 | draft, stacked on #189: migration 042 credit repayment integrity, 16 PostgreSQL tests; needs owner ratification, not to be applied | G04 |
+| #163 | open; obligations tracked in `docs/remediation/PR-163-RECONCILIATION.md` | G03 |
+
+### Survey reconciliation (read-only, 2026-12-29)
+The live `foodclub-survey` Worker was last modified at `2026-12-29T16:17:42Z`, the time of version 5 recorded in `workers/survey/PROVENANCE.json`. No change since recovery. The deployed script is not byte-identical to the repository copy: the two import lines differ (hashed asset names), and the repository carries two fixes the live Worker lacks (legacy path, conversion default). Not yet done: a fresh content hash of the deployed script, the live campaign status and survey D1 backup coverage.
