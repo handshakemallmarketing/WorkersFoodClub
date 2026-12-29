@@ -26,7 +26,7 @@ Requirements, decisions, defects, risks, missing inputs and authorizations for T
 | # | Question | Why it matters |
 |---|---|---|
 | 1 | Approve the containment steps in `CAI-001B-EXPOSURE.md` §6, or say the campaign is meant to run as it is | The live legacy path can queue a reward with no consent record |
-| 2 | Allow `survey.workersfoodclub.com` in this session's network | Live checks of the public routes |
+| 2 | Done: `survey.workersfoodclub.com` was allowed and the public routes checked (`CAI-001B-EXPOSURE.md` §5). Remove the host from the Default environment if you want it closed again | Live checks |
 | 3 | Which assistant or script used the Cloudflare account today | Settles change attribution (DEF-CAI-01) |
 | 4 | Were the 1,000 invite codes given to anyone, and who authorized the campaign | M-6 |
 | 5 | Provide the Workflow document (and any Strategy and financial model files) | Traceability completeness |

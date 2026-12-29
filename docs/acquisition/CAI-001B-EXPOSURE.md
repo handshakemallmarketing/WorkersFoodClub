@@ -1,6 +1,6 @@
 # CAI-001B: survey Worker recovery, change attribution and exposure assessment
 
-Evidence date: 2026-12-29 (UTC). Evidence classes: **API read** (Cloudflare API, read-only), **code read** (the deployed script), **local test** (`tests/node/cai-survey-worker-characterization.test.mjs`). No live request was sent to `survey.workersfoodclub.com`: this session's network does not allow that host. Nothing in the live Worker, its D1 database, its settings or DNS was changed.
+Evidence date: 2026-12-29 (UTC). Evidence classes: **API read** (Cloudflare API, read-only), **code read** (the deployed script), **local test** (`tests/node/cai-survey-worker-characterization.test.mjs`), **live read** (eight GET requests to `survey.workersfoodclub.com`, one of them to an admin route without credentials, after the owner allowed the host). No POST was sent to the survey. Nothing in the live Worker, its D1 database, its settings or DNS was changed.
 
 ## 1. Source recovery
 
@@ -64,11 +64,11 @@ Codes: all 1,000 are 9 characters in the accepted character set, each on its own
 
 | Question | Finding | Evidence |
 |---|---|---|
-| Public accessibility | The survey page, `/api/config`, `/api/submit`, `/optout` and the admin page shell are served to anyone. Admin data calls need the token. Live HTTP checks were not possible. | Code read; API read |
+| Public accessibility | Confirmed live. `/` and `/admin` return 200 and their bodies are byte-identical to the recovered assets (SHA-256 match). `/api/config?c=employee-pilot` returns 200 with status `live`, reward on and no products, locations or pickup points. `/optout` returns 200, `GET /api/submit` returns 405, an unknown path returns 404, and an unknown campaign returns 404. `/api/admin/summary` without a token returns 401. | Live read |
 | Invitation-code validation | Server-side: format check, lookup in `codes`, one use per code. An unknown code and a used code get different replies, so codes can be probed (DEF-CAI-09). Randomness of the 1,000 codes was not assessed. | Code read; local test |
 | Reward eligibility | A payout row exists only after an authenticated admin approval, as `queued`, with an idempotency key and a hold. Submission alone creates none. | Local test |
 | Gap in that control | A request that omits `survey_version` took the legacy path: no consent rows, none of the g1 checks, and a reward after approval (DEF-CAI-08). Fixed in the repository copy; **the live Worker still has it.** | Local test |
-| Submission limits | Body at most 20,000 characters. No per-client throttling or bot challenge in the code. Whether the zone has rate-limit or firewall rules was not inspected. | Code read |
+| Submission limits | Body at most 20,000 characters. No per-client throttling or bot challenge in the code, and no rate-limit headers on any response. The zone has no Worker routes; its firewall and rate-limit rules were not inspected. The pages send HSTS and `nosniff`, but no content-security-policy or frame restriction, so the admin shell can be framed. | Code read; live read |
 | Duplicate detection | One response per code and per phone in this campaign (unique indexes). Short completions are flagged for review. | Code read; local test |
 | Referral configuration | Entry flags unknown, self and over-cap codes and sends them to review. Referral payouts arise at approval, capped per referrer. | Code read; local test |
 | Existing reward liabilities | None: 0 payout rows, 0 approved responses. | API read |
@@ -93,6 +93,10 @@ Step 1 or step 2 alone removes the financial exposure. Because nothing has been 
 
 ## 7. Open items
 
-- Allow `survey.workersfoodclub.com` in this session's network so the public routes can be checked live (a GET of `/api/config` and a request to `/api/admin/summary` without a token, which should return 401).
 - Inspect the zone's firewall and rate-limit rules.
-- Owner: who has used Cloudflare access today, whether the codes were distributed, and whether the campaign was meant to be live.
+- Owner: which assistant or script has used the Cloudflare account today, whether the codes were distributed, and whether the campaign was meant to be live.
+- Add a content-security-policy and a frame restriction to the admin page when the Worker is next deployed.
+
+## 8. State at the end of this assessment
+
+A last read of the live resources showed five deployments (latest 16:17:42 UTC, unchanged), the same nine binding names, one response, no payouts, no consents and the `employee-pilot` campaign `live`. Nothing changed while this work ran.
