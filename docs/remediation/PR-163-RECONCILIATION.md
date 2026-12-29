@@ -35,7 +35,7 @@ Observed in the code on `main`:
 - A repayment inserts an allocation row and sets `outstanding_minor = GREATEST(0, outstanding_minor - amount)`; the state becomes `PAID` when the result is zero or less.
 - Interest is fixed at zero and the receivable is not transferable (`CHECK` constraints).
 
-**Defect observed (P1, open):** because of the `GREATEST(0, ...)`, a repayment larger than the outstanding amount is accepted and silently clamped. The allocations then add up to more than the principal while the balance reads zero, so `outstanding_minor` cannot be derived from the allocation rows, and the overpayment has no recorded treatment (refund, credit, or rejection).
+**Correction and tested behavior.** The repayment endpoint refuses a repayment larger than the outstanding amount (`amount_minor <= outstanding_minor` in its statement), so the `GREATEST(0, ...)` clamp is not reachable through it. The open gap is in the database: it has no balance rule of its own, so allocations can exceed principal if the endpoint's guard is bypassed, and obligation lineage of repayment evidence is not compared. Details, tests and the proposed rule: `docs/remediation/CREDIT-REPAYMENT-ALLOCATION.md` (separate PR).
 
 **Proposed, not ratified.** These are candidates for the owner to confirm or change:
 
