@@ -60,6 +60,10 @@ Unresolved: production-path behaviour with a real identity provider (see limits)
 - Evidence levels: the API tests use preview tokens (permission shape) and, for authority, a bound canonical principal through the same SQL rule used in production with the OIDC verifier stubbed; none uses a real identity provider. Hosted evidence for the earlier head is in HOSTED_EVIDENCE.md.
 - Limits: a fake principal or preview token does not certify production OIDC. The `/api/backoffice` production path through a real provider has not been run. Only `e90b4c44` was hosted-verified.
 
+## Stale responses (review finding, fixed)
+
+Every backoffice read is guarded by authentication and view generations, aborted when superseded and inert once stale; sign-out and identity change clear protected state first. Details, the regression suite and the failing-before/passing-after output: `BACKOFFICE_STALE_RESPONSES.md`.
+
 ## Next focused increment (not part of #185)
 
 Goal: let a support or catalog operator carry out concrete management tasks from the page, reusing existing workflows, with the read-only foundation as the entry point. Each task keeps its own approval, validation and audit; there is no generic "edit anything" form and no super-admin bypass.
