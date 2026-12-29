@@ -1,0 +1,55 @@
+{
+  "worker": "foodclub-survey",
+  "recovered_at_utc": "2026-12-29",
+  "method": "Cloudflare workers content API (read-only), saved multipart response split into its three parts.",
+  "deployed_version_read": {
+    "version_number": 5,
+    "created_utc": "2026-12-29T16:17:42Z",
+    "deployment_source": "wrangler",
+    "note": "Versions 1 to 5 were all created on 2026-12-29 by the account's own identity. The audit log carries no client or tool name."
+  },
+  "deployed_parts": {
+    "index.html": {
+      "bytes": 31835,
+      "sha256": "bd8b9748fa1901024ae00916692e9b3dcc18132026ed7268168492d4f1edbb6d",
+      "sha1": "236eb24f55e2c09bd78a26f3599e216cc6ced88c",
+      "verified_by": "The deployed bundle names this asset by the SHA-1 of its content (./236eb24f...-index.html). The extracted bytes reproduce that SHA-1."
+    },
+    "admin.html": {
+      "bytes": 37602,
+      "sha256": "fcbac84895b3c668f9e5fe96e9c68a077c8eaba210229f111781c216641f7b04",
+      "sha1": "5e3ff6f7090836afb74bb1b56d462acd48b5e741",
+      "verified_by": "Same method as index.html."
+    },
+    "worker.js": {
+      "bytes": 78118,
+      "sha256": "41fae98aa0edf15b3edd4cd2c3b926454a9b16b5f4b1284a2642f4705072c365",
+      "verified_by": "No content hash is embedded for the script. The size and text come from the same response as the two assets above."
+    }
+  },
+  "repository_copy": {
+    "recovered_baseline": {
+      "commit": "0090bea",
+      "src/index.html": "bd8b9748fa1901024ae00916692e9b3dcc18132026ed7268168492d4f1edbb6d",
+      "src/admin.html": "fcbac84895b3c668f9e5fe96e9c68a077c8eaba210229f111781c216641f7b04",
+      "src/worker.js": "2aad6568d6153ac9cfca65c9adcea08c7d598a13c4d2a266325a5bd4f92e9109",
+      "differences_from_deployed": "worker.js lines 5 and 6 only: the two import paths were shortened from the hashed asset names to ./index.html and ./admin.html."
+    },
+    "current": {
+      "src/index.html": "bd8b9748fa1901024ae00916692e9b3dcc18132026ed7268168492d4f1edbb6d",
+      "src/admin.html": "b69cabfda33fce1053f134b50514d37f7e52e16e509c32b28a205e94f01297b3",
+      "src/worker.js": "0041a438cd84b0d99f6618c2b13b4eaa5c25d86184fb1206dc50aa57ef6b9bf0"
+    },
+    "changes_since_baseline": [
+      "DEF-CAI-08: a submission without survey_version is refused for any campaign whose survey_version is not v1.",
+      "DEF-CAI-02: CONVERSION has no default (null). The legacy segment table shows 'uncalibrated' until an operator sets a value. admin.html text and table cell updated to match."
+    ],
+    "deployed_state": "The live Worker still runs the recovered baseline, not the current files. These changes are not deployed."
+  },
+  "not_recoverable": [
+    "The original pre-bundle sources (src/worker.js, src/planning.js and any other modules). The deployed script is the esbuild output, so the repository holds the bundle.",
+    "A byte-identical rebuild is therefore not claimed. Behaviour is pinned by tests/node/cai-survey-worker-characterization.test.mjs.",
+    "Runtime settings values and the ADMIN_TOKEN secret. They stay in Cloudflare."
+  ],
+  "earlier_audit_hashes": "CAI-001A-AUDIT.md first listed sha256 prefixes (52b5c26e, 9d5eae7c, d5b6739b) that do not reproduce from these bytes. The sizes there were one byte larger. Treat the values in this file as the record."
+}
