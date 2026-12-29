@@ -25,7 +25,7 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 
 | ID | Requirement | Class | Evidence | Proposed home |
 |---|---|---|---|---|
-| CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Worker: 1,000 codes, unique indexes, referral cap. No historical rows beyond one rejected response. No source in repo | CAI-1 characterization tests |
+| CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Worker: 1,000 codes, unique indexes, referral cap. No historical rows beyond one rejected response. Source and tests now in `workers/survey` | CAI-1 characterization tests |
 | CAI-R12 | Rationale reflects household grocery purchasing | PART | g1 copy does; legacy v1 path still reachable (DEF-CAI-08) | CAI-1 |
 | CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
 | CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
@@ -65,8 +65,8 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R38 | No live sends, airtime or paid services without authorization | IMPL | Worker sends nothing; payouts are CSV exports; repo broadcast contained | Keep; enforce by tests |
 | CAI-R39 | Definitions and reports for completion rate, qualified demand, offer acceptance, first-order conversion, CAC, reward-only CAC, repeat rate, contribution margin, payback, sell-through, demand realization, customer savings, referral conversion | MISS | None computed; employee summary shows a default conversion (DEF-CAI-02) | CAI-8 |
 | CAI-R40 | Distinguish incentivized and non-incentivized cohorts | PART | `responses.incentivized` flag; counts shown in `demand()` | CAI-8 |
-| CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | Default `CONVERSION` 0.2 in the employee summary | DEF-CAI-02 |
-| CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | `PARTICIPATION_GHS` default 10; no payouts exist; actual env value not read | DEC-CAI-03 |
+| CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | The live Worker sets `CONVERSION` to 0.2; the repository copy has no default | DEF-CAI-02 |
+| CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | Live `PARTICIPATION_GHS` equals the code default (read 2026-12-29); no payouts exist | DEC-CAI-03 |
 | CAI-R43 | Separate reward eligibility from feedback, purchase intent and marketing consent | IMPL | Worker states airtime does not depend on answers or consents | Keep; add a test |
 | CAI-R44 | Prevent duplicate or fraudulent claims | PART | Code and phone uniqueness, idempotency key per payout, speed and consistency flags, review queue | CAI-9 |
 | CAI-R45 | Record reward liability and fulfilment independently | PART | `payouts` statuses; no liability journal | CAI-9 |
@@ -76,4 +76,4 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 
 ## Test requirements (M§14)
 
-None of the fourteen listed test areas has automated or browser coverage today for the Worker, because its source is not in the repository. In the repository, non-commitment (CAI-R04, `business-logic-v2-a8-survey-noncommitment`) and member communication consent and outbox behaviour (`sw1-rc2-member-communications`, `sw1-rc2-communications-durability`, `sw1-rc2-canonical-communications`) have tests; prospect lifecycle, aggregation, forecast, suppression, workplace privacy, supplier calculations, attribution and metric reconciliation have none. Test ownership by milestone is in `DESIGN.md` section 4.
+The Worker's source is now in the repository with 17 local characterization tests (public routes, admin authentication, submission rules, consent rows, reward gating, the budget cap, opt-out, and no outbound calls). Mobile completion, invitation and referral attribution across campaigns, historical consent import, lifecycle, aggregation, forecast and supplier calculations, outreach suppression, workplace privacy, order attribution and metric reconciliation have no coverage yet. In the repository, non-commitment (CAI-R04, `business-logic-v2-a8-survey-noncommitment`) and member communication consent and outbox behaviour (`sw1-rc2-member-communications`, `sw1-rc2-communications-durability`, `sw1-rc2-canonical-communications`) have tests; prospect lifecycle, aggregation, forecast, suppression, workplace privacy, supplier calculations, attribution and metric reconciliation have none. Test ownership by milestone is in `DESIGN.md` section 4.
