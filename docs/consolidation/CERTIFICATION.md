@@ -1,5 +1,7 @@
 # WFC-184 certification record
 
+> **Status update after the merge (squash commit `cc03c66f`).** PR #184 was merged on the owner's explicit approval at head `bcb8b4cb`, "for integration and supervised UAT, accepting the documented provisional rollback evidence". That approval is an **owner-approved exception** to gate G14. It is not evidence that an independent review took place, and no independent human review is recorded. G17 remains **PROVISIONAL**: the rollback was exercised on the test environment, but the hosted functional check of the rolled-back candidate has not been run. Production deployment, DNS cutover, real authentication activation, live transactions and customer communications were not authorized by that approval.
+
 **Certification state: HOSTED VERIFIED — AWAITING INDEPENDENT (HUMAN) APPROVAL.** Not "CERTIFIED — READY FOR MERGE": gate G14 (an independent reviewer's approval on the PR) is not met, and G17 is provisional (see below). PR #184 is not merged.
 
 - Deployed web candidate: `37853561c62103b010e789ed062a8c9f6bd428ae` on Railway `test` (project `985c07e4-…`, environment `ba7d32c1-…`, service `bfbb43cb-…`). Hosted certification ran against deployment `c3e27a72-d4f4-4b72-9433-541c8ad4d491`; after the rollback exercise the same commit was redeployed as `22746c3b-d0a2-45c7-800e-7813106c4180` (SUCCESS). The hosted suite was not re-run against `22746c3b`: same commit, and the rollback exercise changed no data.

@@ -72,3 +72,39 @@ Limits stated plainly: employee authentication is the **preview** token mechanis
 ## Synthetic cleanup (J30)
 
 Label `synthetic-8bbbb1e31c`. After the run the orchestrator revoked the synthetic member sessions, deleted every labelled row (accounts, crosswalk rows, votes, login events, club sessions, employee access rows, items, **confirmation audit rows**, memberships, participants, applications, member sessions) and re-counted: `remaining: 0`. It also compared row counts of everything outside the label before and after: `nonSyntheticRowsUnchanged: true`. A pre-existing check covers the same for runs 1 and 2.
+
+
+## PR #185 (backoffice foundation): hosted run, 2026-12-27
+
+Authorized by the owner ("Approve the hosted certification run for PR 185"). Existing certifier reused; no second certifier.
+
+| Item | Value |
+|---|---|
+| Candidate | temporary service `web-pr185` (`73da2c5f-c983-4239-aa41-077bf37ef127`), `test` environment, pinned to `e90b4c446b5cdb4bf4fafecc39b66aa7bc82fe7b` (PR head at run time), deployment `fa7cfa53`; variables by reference to `web`, `PUBLIC_ORIGIN` its own domain |
+| Runner | temporary `cert-runner-pr185` (`459e0ef0-cfd2-4ea7-afd2-0f9b8dca6a6d`), same source commit, deployment `30d335eb`, restart NEVER, no domain; **deleted after the run** |
+| Result | **HOSTED VERIFIED (preview authentication; not a production identity provider)**, one run, no failures |
+| Isolation | all checks passed: not Live, test environment, same database identity hash `5d398508...e799be`, private host `postgres.railway.internal`, liveness nonce held, commit equals `e90b4c44` |
+| Release verifier / remote browser suite | exit 0 / exit 0; includes 9 new backoffice checks (401 without credential, member token refused, catalog authority sees things only and is denied people, support authority sees people and is denied things, POST refused 405, people list carries no contact or credential data) plus all earlier journeys |
+| Cleanup | `remaining: 0`, `nonSyntheticRowsUnchanged: true` |
+
+Not changed: Railway service `web` (still `4feef567`, `bcb8b4cb`), Live environment, Cloudflare, DNS, Vercel.
+
+Limits: preview-token authentication stands in for the employee identity provider, so the production OIDC path for `/api/backoffice` is still unexercised. The browser UI page itself was driven in Chromium locally only; hosted checks hit the API. `web-pr185` remains running (shares the test database) until the owner says to remove it. This run exercised commit `e90b4c44`; later commits to the PR (docs only) are not re-certified.
+
+
+## Request: hosted run 2 for the corrected backoffice (NOT YET APPROVED, nothing done)
+
+Why: the authority and read-model fixes changed runtime files after the run at `e90b4c44`, so the hosted result above does not cover them.
+
+| Item | Proposal |
+|---|---|
+| Candidate | Re-pin the existing temporary service `web-pr185` (`73da2c5f-c983-4239-aa41-077bf37ef127`, test environment) to the final head of PR #185 by a staged source change with the exact commit, then accept it. `web` stays on `4feef567`. Live, Cloudflare, DNS and Vercel are untouched. |
+| Baseline | Current `web-pr185` deployment `fa7cfa53` (`e90b4c44`). Its read-only snapshot (counts and content digests: memberships with member numbers, grants, bindings, employee sessions, club tables) is taken by the certifier before seeding. |
+| Run | One temporary `cert-runner-pr185` service from the existing `ops/certify-runner`, `RUNNER_MODE=certify`, restart never, no domain. It proves isolation (project, environment, commit, database identity hash, private host, liveness nonce), seeds run-labelled synthetic identities, runs the release verifier and the remote browser suite including the backoffice checks, cleans up, and compares the before and after snapshots. |
+| Rollback | Redeploy `fa7cfa53` on `web-pr185`. |
+| Post-rollback functional check | Run the release verifier and the backoffice API checks once against the rolled-back deployment (expecting the older behaviour: for example a future-dated grant labelled ACTIVE). This is the functional rollback scenario that G17 still lacks for `web`; `web` itself is not rolled back. |
+| Cleanup | Delete the runner, then (on the owner's word) delete `web-pr185`. |
+| Writes | Synthetic rows in the **test** database only, all carrying the run label, removed by the run; no production data. |
+| Limits | Preview tokens stand in for the identity provider; the production OIDC path remains unexercised; the UI page is driven in Chromium inside the runner only if the existing remote suite covers it (it covers API checks). |
+
+Certifier review for this request: backoffice tokens are stateless, 15-minute, in-memory and scrubbed from logs, so they create no database rows and nothing to revoke; fixtures carry the `synthetic-<10 hex>` label and are deleted by label, including a partial seed; the `finally` block always runs cleanup and fails the run on `remaining != 0`; the snapshot previously compared row counts only and now also compares content digests of canonical rows, so a read-only journey that altered a member number, a grant or a binding fails the run. If the runner process is killed before `finally`, labelled rows (including a member session until its expiry) remain and can be removed by running the same label-based cleanup.

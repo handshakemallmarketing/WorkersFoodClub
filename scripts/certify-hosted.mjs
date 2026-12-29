@@ -38,6 +38,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { mintPreviewApiToken } from '../lib/preview-api-auth.js';
+import { OPERATOR_ADMIN_ACTOR_ID } from '../lib/operator-tiers.js';
 
 export const TEST_PROJECT_ID = '985c07e4-05ae-4f4d-80cb-3f5d58f2ff97';
 export const TEST_ENVIRONMENT_ID = 'ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a';
@@ -128,16 +129,24 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   const a = out.accounts.valid; const vp = (await db.query('SELECT participant_id FROM application_membership WHERE membership_id=$1', [a.membershipId])).rows[0].participant_id;
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')`, ['member-session:' + sha(validToken), a.membershipId, vp]);
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at,revoked_at,state) VALUES($1,$2,$3,now()+interval '1 hour',now(),'REVOKED')`, ['member-session:' + sha(revokedToken), canon.membershipId, canon.participantId]);
-  out.secrets = { validToken, revokedToken, memberToken, catalog: tok(['operator:catalog.manage']), broadcast: tok(['operator:broadcast.manage']), support: tok(['operator:support.manage']), owner: tok(['authority:owner']), expired: tok(['operator:support.manage'], -7200, 60) };
+  // the backoffice, like catalog administration, admits only the preview admin operator actor: synthetic scope-limited credentials for it
+  const tokAdmin = (scopes) => mintPreviewApiToken({ secret, subject: `${P}-bo`, actorId: OPERATOR_ADMIN_ACTOR_ID, scopes, issuedAt: sec, expiresAt: sec + 900 });
+  out.secrets = { boCatalog: tokAdmin(['operator:catalog.manage']), boSupport: tokAdmin(['operator:support.manage']), validToken, revokedToken, memberToken, catalog: tok(['operator:catalog.manage']), broadcast: tok(['operator:broadcast.manage']), support: tok(['operator:support.manage']), owner: tok(['authority:owner']), expired: tok(['operator:support.manage'], -7200, 60) };
   return out;
 }
 
 const assertLabel = (P) => { if (!/^synthetic-[0-9a-f]{10}$/.test(String(P))) throw new Error('refusing to use a label that is not a generated synthetic run label'); return P; };
-const snapshot = async (db, P) => { assertLabel(P); return Object.fromEntries(await Promise.all([
+export const snapshot = async (db, P) => { assertLabel(P); return Object.fromEntries(await Promise.all([
   ['participants', `SELECT count(*)::int n FROM application_participant WHERE participant_id NOT LIKE '${P}%'`], ['memberships', `SELECT count(*)::int n FROM application_membership WHERE membership_id NOT LIKE '${P}%'`],
   ['grants', 'SELECT count(*)::int n FROM application_authority_grant'], ['member_sessions', `SELECT count(*)::int n FROM member_session WHERE membership_id NOT LIKE '${P}%'`],
   ['club_users', `SELECT count(*)::int n FROM club.users WHERE email NOT LIKE '${P}%'`], ['crosswalk', `SELECT count(*)::int n FROM club.identity_crosswalk x WHERE NOT EXISTS (SELECT 1 FROM club.users u WHERE u.id=x.account_id AND u.email LIKE '${P}%')`],
   ['audit_log', `SELECT count(*)::int n FROM club.audit_log WHERE actor_email NOT LIKE 'employee:${P}-%'`], ['items', `SELECT count(*)::int n FROM club.items WHERE name NOT LIKE '${P}-%'`], ['employee_access', `SELECT count(*)::int n FROM club.employee_access WHERE subject NOT LIKE '${P}-%'`],
+  // Content digests, not only counts: a read-only journey (the backoffice views especially) must leave canonical rows byte-for-byte unchanged,
+  // including immutable member numbers, grant validity/revocation, identity bindings and employee sessions.
+  ['membership_digest', `SELECT coalesce(md5(string_agg(membership_id||':'||coalesce(public_member_id,'')||':'||state||':'||standing, '|' ORDER BY membership_id)), '') n FROM application_membership WHERE membership_id NOT LIKE '${P}%'`],
+  ['grant_digest', `SELECT coalesce(md5(string_agg(grant_id||':'||actor_id||':'||array_to_string(actions, ',')||':'||valid_from::text||':'||coalesce(valid_until::text,'')||':'||coalesce(revoked_at::text,'')||':'||coalesce(target_prefix,''), '|' ORDER BY grant_id)), '') n FROM application_authority_grant`],
+  ['binding_digest', `SELECT coalesce(md5(string_agg(binding_id||':'||participant_id||':'||state, '|' ORDER BY binding_id)), '') n FROM application_identity_binding`],
+  ['employee_sessions', `SELECT count(*)::int n FROM employee_session WHERE participant_id NOT LIKE '${P}%'`],
 ].map(async ([k, q]) => [k, (await db.query(q)).rows[0].n]))); };
 
 export async function cleanupRun({ db, seed }) {
@@ -196,7 +205,7 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     const common = { APP_URL: appUrl, BASE_URL: appUrl, EXPECTED_COMMIT_SHA: sha40, SITE_PASSWORD: password };
     report.children.push(await run({ script: fileURLToPath(new URL('./verify-railway-release.mjs', import.meta.url)), env: { ...common, EXPECTED_APP_ENV: 'preview' }, secrets, label: 'release-verifier' }));
     const fixtures = JSON.stringify(Object.fromEntries(Object.entries(seed.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }])));
-    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
     report.database = await databaseEffects({ db, seed });
     const childrenOk = report.children.every((c) => c.exitCode === 0), dbOk = report.database.every((c) => c.pass);
     report.verdict = childrenOk && dbOk ? 'HOSTED VERIFIED (preview authentication; not a production identity provider)' : 'FAILED';

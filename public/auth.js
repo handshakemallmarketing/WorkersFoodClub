@@ -6,6 +6,7 @@
     '/api/operator-orders',
     '/api/catalog-admin',
     '/api/catalog-offers',
+    '/api/backoffice',
   ]);
   const previewMemberPaths = new Set([
     '/api/member-orders',
@@ -22,6 +23,7 @@
     '/api/complete-refund',
     '/api/catalog-admin',
     '/api/catalog-offers',
+    '/api/backoffice',
     '/api/fulfillment-release-redeem',
   ]);
   const OPERATOR_TIER_ROLES = new Set(['fulfillment', 'finance', 'admin']);

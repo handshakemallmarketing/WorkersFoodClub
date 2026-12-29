@@ -32,3 +32,39 @@ Enable these in the repository's rulesets page. Suggested order: create the rule
 ## Needed from the owner
 
 One decision: authorize applying the ruleset above (or tell us which settings to change). An independent human reviewer must also be named, because the ruleset cannot approve a PR on anyone's behalf.
+
+## Main protection status (verified 2026-12-27): NOT ACTIVE
+
+Read back from GitHub: `main` is unprotected (`protected:false`), `rulesets` returns 0, `rules/branches/main` returns 0. The `main` head is `cc03c66f`.
+
+**Why the first proposal was wrong.** The earlier proposal required one approval plus approval of the latest push by someone other than the pusher. Dropping last-push approval alone does not fix that for a sole author: GitHub never lets an author approve their own pull request, so any rule that requires one approval still has no qualifying approver until a second eligible account exists. The proposal was withdrawn as the interim configuration and kept only as configuration B.
+
+**Why nothing was applied.** This session can read rulesets but cannot write them: `POST /repos/handshakemallmarketing/WorkersFoodClub/rulesets` returned HTTP 403, "Write access to this GitHub API path is not permitted through this proxy". The owner has admin rights on the repository, so the owner (or a session with that path allowed) can apply it with one command. No other endpoint was tried to get around the refusal.
+
+Check contexts as they exist: the `conformance` job (workflow `constitutional-conformance`, `on: [push, pull_request]`, no path filter, GitHub Actions app id 15368) runs on every pull request and every push. `falsify` (job of `Production Access v2 CI`) is path-filtered, so it is not required (below).
+
+### Configuration A: achievable interim protection (no mandatory review count)
+File: `docs/consolidation/main-ruleset.interim.json`. Pull request required (0 required approvals), `conformance` required from the GitHub Actions app, force pushes blocked, deletion blocked, no bypass actors. A sole author can still merge once `conformance` is green. This is a merge-hygiene control, not independent review; it must not be described as such.
+
+Apply, then verify by reading back:
+```
+gh api -X POST repos/handshakemallmarketing/WorkersFoodClub/rulesets --input docs/consolidation/main-ruleset.interim.json
+gh api repos/handshakemallmarketing/WorkersFoodClub/rulesets
+gh api repos/handshakemallmarketing/WorkersFoodClub/rules/branches/main
+```
+Protection counts as active only when the second and third commands list the four rule types (`deletion`, `non_fast_forward`, `pull_request`, `required_status_checks`) and `bypass_actors` is empty.
+
+Effect to expect: the owner can no longer push straight to `main`; every change goes through a pull request with a green `conformance`. No workflow in this repository pushes to `main` (checked: no `git push`, no `contents: write`), so none is broken by it.
+
+### Configuration B: stronger protection once an independent reviewer exists
+File: `docs/consolidation/main-ruleset.stronger.json`. Adds one required approval, dismissal of stale approvals, approval of the latest push by someone other than its author, and resolved review threads. Apply it (update the existing ruleset instead of creating a second) only after a second GitHub account with write access exists and has agreed to review. Until then it would block every merge.
+
+### `falsify`
+Kept conditional. It runs only for the paths its workflow lists, and requiring a path-filtered check blocks pull requests that never trigger it. If it should become required, add an always-running wrapper job that runs the same tests when the paths match and reports "not applicable" otherwise; that is a separate change to `production-access-v2-ci.yml` and is not part of this one. Records must not say `falsify` passed on a commit where it did not run.
+
+### Record of governance claims
+| Item | State |
+|---|---|
+| G14 independent human approval | Owner-approved exception for the #184 merge. It is not proof that an independent review took place. |
+| G17 rollback | PROVISIONAL until the documented functional rollback scenario is exercised against restored data. |
+| Main protection | NOT ACTIVE (this section). |

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const REMOTE = Boolean(process.env.BASE_URL);
-let SUPPORT = process.env.SUPPORT_TEST_TOKEN || '', BROADCAST = process.env.BROADCAST_TEST_TOKEN || '', EXPIRED = process.env.EXPIRED_TEST_TOKEN || '', VALID_MEMBER = process.env.VALID_MEMBER_TOKEN || '', REVOKED_MEMBER = process.env.REVOKED_MEMBER_TOKEN || '';
+let BO_CATALOG = process.env.BACKOFFICE_CATALOG_TOKEN || '', BO_SUPPORT = process.env.BACKOFFICE_SUPPORT_TOKEN || '', SUPPORT = process.env.SUPPORT_TEST_TOKEN || '', BROADCAST = process.env.BROADCAST_TEST_TOKEN || '', EXPIRED = process.env.EXPIRED_TEST_TOKEN || '', VALID_MEMBER = process.env.VALID_MEMBER_TOKEN || '', REVOKED_MEMBER = process.env.REVOKED_MEMBER_TOKEN || '';
 let FIX = process.env.CROSSWALK_FIXTURES ? JSON.parse(process.env.CROSSWALK_FIXTURES) : null;
 const PASSWORD = process.env.SITE_PASSWORD || '', TOKEN = process.env.MEMBER_TEST_TOKEN || '', EMP_TOKEN = process.env.EMPLOYEE_TEST_TOKEN || '', EXPECTED_SHA = process.env.EXPECTED_COMMIT_SHA || '';
 const FORBIDDEN_HOSTS = new Set(['workersfoodclub.com', 'www.workersfoodclub.com']);
@@ -78,6 +78,23 @@ async function journey({ ORIGIN, password, token, employeeToken, expectedSha, re
       await ec.close();
     }
 
+    if (BO_CATALOG) {
+      // PR 185 backoffice: permission scoping and data minimisation through the real hosted endpoint (read-only API, preview credentials)
+      const bc = await browser.newContext(); await bc.addCookies((await ctx.cookies()).filter((c) => c.name === 'wfc_site_gate')); const bp = await bc.newPage(); await bp.goto(ORIGIN + '/join');
+      const bo = (q, tok, method = 'GET') => bp.evaluate(async ([u, t, m]) => { const x = await fetch(u, { method: m, headers: t ? { Authorization: 'Bearer ' + t } : {} }); return { s: x.status, b: await x.text() }; }, ['/api/backoffice?' + q, tok, method]);
+      assert.equal((await bo('view=people')).s, 401); ok('backoffice: no credential, no data');
+      assert.equal((await bo('view=people', token || 'wfc_x')).s, 401); ok('backoffice: a member token is not employee authority');
+      const cat = await bo('view=capabilities', BO_CATALOG); assert.equal(cat.s, 200); assert.deepEqual(JSON.parse(cat.b).can, { people: false, things: true, audit: true, roles: false }); ok('backoffice: catalog authority sees things only');
+      assert.equal((await bo('view=people', BO_CATALOG)).s, 403); assert.equal((await bo('view=person&id=anyone', BO_CATALOG)).s, 403); ok('backoffice: catalog authority is denied people, server side');
+      assert.equal((await bo('view=things', BO_CATALOG)).s, 200); ok('backoffice: things list opens for catalog authority');
+      assert.equal((await bo('view=people', BO_CATALOG, 'POST')).s, 405); ok('backoffice: no write verb');
+      if (BO_SUPPORT) {
+        const sc = await bo('view=capabilities', BO_SUPPORT); assert.equal(sc.s, 200); const can = JSON.parse(sc.b).can; assert.equal(can.people, true); assert.equal(can.things, false); ok('backoffice: support authority sees people, not things');
+        assert.equal((await bo('view=things', BO_SUPPORT)).s, 403); ok('backoffice: support authority is denied things');
+        const ppl = await bo('view=people&limit=100', BO_SUPPORT); assert.equal(ppl.s, 200); assert.ok(!/\bemail|password|subject|pw_hash/i.test(ppl.b), 'no email, subject or password material'); ok('backoffice: people list carries no contact or credential data');
+      }
+      await bc.close();
+    }
     if (FIX && SUPPORT && employeeToken && EXPIRED) {
       // J06-J29: migrated-account confirmation, driven through the real hosted endpoints with browser contexts that share only the site gate
       const gateCookies = (await ctx.cookies()).filter((c) => c.name === 'wfc_site_gate');
@@ -134,7 +151,7 @@ if (REMOTE) {
   try {
     const port = 38000 + Math.floor(Math.random() * 1000), ORIGIN = `http://127.0.0.1:${port}`; process.env.PUBLIC_ORIGIN = ORIGIN;
     const env = { APP_ENV: 'preview', SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: u.toString(), CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, MAIL_MODE: 'log', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' };
-    process.env.PREVIEW_API_AUTH_SECRET = 'b'.repeat(40); process.env.APP_ENV = 'preview';
+    process.env.PREVIEW_API_AUTH_SECRET = 'b'.repeat(40); process.env.APP_ENV = 'preview'; process.env.DATABASE_URL = u.toString();   /* API handlers read process.env */
     ext = await mountClub(env); server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, extension: ext });
     await new Promise((r) => server.listen(port, '127.0.0.1', r));
     await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES('p1','PERSON')`);
@@ -153,10 +170,10 @@ if (REMOTE) {
       assert.equal((await db.query('SELECT count(*)::int n FROM club.sessions')).rows[0].n, 0); ok('no club session rows remain');
       // fixtures for the migrated-account confirmation journeys (J06-J29): the same synthetic identities the hosted orchestrator seeds
       const { seedRun } = await import('../../scripts/certify-hosted.mjs'); const sd = await seedRun({ db, runId: 'local' + randomBytes(2).toString('hex'), secret: process.env.PREVIEW_API_AUTH_SECRET });
-      SUPPORT = sd.secrets.support; BROADCAST = sd.secrets.broadcast; EXPIRED = sd.secrets.expired; VALID_MEMBER = sd.secrets.validToken; REVOKED_MEMBER = sd.secrets.revokedToken;
+      BO_CATALOG = sd.secrets.boCatalog; BO_SUPPORT = sd.secrets.boSupport; SUPPORT = sd.secrets.support; BROADCAST = sd.secrets.broadcast; EXPIRED = sd.secrets.expired; VALID_MEMBER = sd.secrets.validToken; REVOKED_MEMBER = sd.secrets.revokedToken;
       FIX = Object.fromEntries(Object.entries(sd.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }]));
     } });
     console.log(`\n${results.length} browser checks passed`);
   } catch (e) { console.error('FAILED:', e.message); process.exitCode = 1; }
-  finally { server?.closeAllConnections(); server?.close(); await ext?.close(); await db.end(); await admin.query(`DROP DATABASE IF EXISTS ${NAME}`); await admin.end(); }
+  finally { server?.closeAllConnections(); server?.close(); await ext?.close(); await db.end(); await admin.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`); await admin.end(); }
 }
