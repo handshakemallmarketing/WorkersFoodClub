@@ -278,9 +278,9 @@ async function drawResults() {
   const s = await api("/summary");
   const approved = s.responses.approved || 0;
   $("#body").innerHTML = `
-    <div class="card"><b>${approved}</b> qualified (approved) responses. Expected weekly orders use a conversion factor of ${s.conversion}: stated intent overstates real buying, so check it against a pilot week.</div>
+    <div class="card"><b>${approved}</b> qualified (approved) responses. ${s.conversion === null ? "No conversion factor is set, so expected weekly orders are not estimated (uncalibrated)." : "Expected weekly orders use a conversion factor of " + s.conversion + ", entered by the operator and not validated: stated intent overstates real buying, so check it against a pilot week."}</div>
     ${s.segments.length ? `<table><tr><th>Workplace</th><th>Shift</th><th>Qualified</th><th>Avg score</th><th>Expected weekly orders</th></tr>
-      ${s.segments.map(g => `<tr><td>${esc(g.workplace)}</td><td>${esc(g.shift)}</td><td>${g.n}</td><td>${g.avg_score}</td><td>${g.expected_weekly_orders}</td></tr>`).join("")}</table>` : '<div class="card muted">Results appear once responses are approved.</div>'}
+      ${s.segments.map(g => `<tr><td>${esc(g.workplace)}</td><td>${esc(g.shift)}</td><td>${g.n}</td><td>${g.avg_score}</td><td>${g.expected_weekly_orders === null ? "uncalibrated" : g.expected_weekly_orders}</td></tr>`).join("")}</table>` : '<div class="card muted">Results appear once responses are approved.</div>'}
     <p><button id="rcsv">Download responses (CSV)</button></p>`;
   $("#rcsv").onclick = async () => download("foodclub-responses.csv", await api("/results.csv"));
 }

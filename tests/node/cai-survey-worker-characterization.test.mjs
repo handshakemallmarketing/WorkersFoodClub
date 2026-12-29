@@ -335,10 +335,11 @@ test('opt-out: suppresses the number, withdraws follow-up and marketing, and ans
   assert.equal((await call(env, '/api/optout')).status, 405);
 });
 
-// ---- known defects, pinned as they behave today ---------------------------
-// These assert the deployed behaviour so a later change is deliberate.
+// ---- defects ---------------------------------------------------------------
+// DEF-CAI-02 and DEF-CAI-08 are fixed in this source and not yet in the live Worker.
+// DEF-CAI-09 is pinned as it behaves today; changing it waits on a decision.
 
-test('KNOWN DEFECT DEF-CAI-08: a request without survey_version takes the legacy path, which records no consent and still earns a reward', async () => {
+test('DEF-CAI-08 fixed: a request without survey_version is refused for a campaign past v1, so no reward is earned without consent', async () => {
   const { env, db } = freshEnv();
   const legacy = {
     campaign_id: 'employee-pilot',
@@ -346,18 +347,39 @@ test('KNOWN DEFECT DEF-CAI-08: a request without survey_version takes the legacy
     answers: { adult: 'yes', code: CODE, phone_norm: PHONE, network: 'mtn', plan: 'A', freq: '3-4' }
   };
   const res = await call(env, '/api/submit', { method: 'POST', body: legacy });
-  assert.equal(res.json.status, 'pending');
-  assert.equal(db.prepare('SELECT survey_version FROM responses').get().survey_version, 'v1');
-  assert.equal(count(db, 'consents'), 0, 'no consent is recorded on this path');
-  const ok = await call(env, '/api/admin/decide', { method: 'POST', token: TOKEN, body: { ids: [1], decision: 'approve' } });
-  assert.equal(ok.json.results[0].ok, true);
-  assert.equal(count(db, 'payouts'), 1, 'a reward is queued for a response with no consent record');
+  assert.equal(res.json.status, 'rejected');
+  assert.match(res.json.reason, /survey was updated/);
+  assert.equal(count(db, 'responses'), 0);
+  assert.equal(count(db, 'consents'), 0);
+  assert.equal(count(db, 'payouts'), 0);
+  // the same request with the current version still goes through the full rules
+  const current = await call(env, '/api/submit', { method: 'POST', body: g1Payload() });
+  assert.equal(current.json.status, 'pending');
 });
 
-test('KNOWN DEFECT DEF-CAI-02: the summary applies a default conversion factor of 0.2 when none is configured', async () => {
-  const { env } = freshEnv();
-  const s = await call(env, '/api/admin/summary', { token: TOKEN });
-  assert.equal(s.json.conversion, 0.2);
+test('a campaign that is itself still on v1 keeps the legacy path', async () => {
+  const { env, db } = freshEnv();
+  db.prepare("UPDATE campaigns SET survey_version='v1' WHERE id='employee-pilot'").run();
+  const legacy = {
+    campaign_id: 'employee-pilot',
+    seconds_total: 120,
+    answers: { adult: 'yes', code: CODE, phone_norm: PHONE, network: 'mtn', plan: 'A', freq: '3-4' }
+  };
+  assert.equal((await call(env, '/api/submit', { method: 'POST', body: legacy })).json.status, 'pending');
+});
+
+test('DEF-CAI-02 fixed: no conversion factor unless the operator sets one; the segment table then shows "not estimated"', async () => {
+  const { env, db } = freshEnv();
+  db.prepare("INSERT INTO responses (ts,status,code,phone,answers,intent_score,campaign_id,survey_version) VALUES (?,?,?,?,?,?,?,?)")
+    .run(1, 'approved', 'SYN-LEGACY', PHONE, '{"shift":"day"}', 80, 'employee-pilot', 'v1');
+  const unset = (await call(env, '/api/admin/summary', { token: TOKEN })).json;
+  assert.equal(unset.conversion, null);
+  assert.equal(unset.segments[0].expected_weekly_orders, null);
+  const set = (await call({ ...env, CONVERSION: '0.5' }, '/api/admin/summary', { token: TOKEN })).json;
+  assert.equal(set.conversion, 0.5);
+  assert.equal(set.segments[0].expected_weekly_orders, 0.4);
+  const adminPage = readFileSync(join(SRC, 'admin.html'), 'utf8');
+  assert.match(adminPage, /uncalibrated/);
 });
 
 test('KNOWN DEFECT DEF-CAI-09: an unknown invite code and a used invite code get different replies', async () => {

@@ -781,7 +781,7 @@ function config(env) {
     part: Math.round(num2(env.PARTICIPATION_GHS, 10) * 100),
     ref: Math.round(num2(env.REFERRAL_GHS, 4) * 100),
     maxRef: num2(env.MAX_REFERRALS, 2),
-    conversion: num2(env.CONVERSION, 0.2)
+    conversion: num2(env.CONVERSION, null)
   };
 }
 __name(config, "config");
@@ -880,7 +880,7 @@ async function summary(env, c) {
   const committed = pay.filter((p) => p.status !== "cancelled").reduce((a, p) => a + p.total, 0);
   const seg = (await env.DB.prepare(`SELECT COALESCE(NULLIF(c.workplace,''),'(none)') AS workplace, COALESCE(json_extract(r.answers,'$.shift'),'?') AS shift,
       COUNT(*) AS n, ROUND(AVG(r.intent_score),1) AS avg_score
-    FROM responses r LEFT JOIN codes c ON c.code = r.code WHERE r.status = 'approved' AND r.campaign_id = 'employee-pilot' AND r.survey_version = 'v1' GROUP BY 1, 2 ORDER BY n DESC`).all()).results.map((s) => ({ ...s, expected_weekly_orders: Math.round(s.n * (s.avg_score / 100) * c.conversion * 10) / 10 }));
+    FROM responses r LEFT JOIN codes c ON c.code = r.code WHERE r.status = 'approved' AND r.campaign_id = 'employee-pilot' AND r.survey_version = 'v1' GROUP BY 1, 2 ORDER BY n DESC`).all()).results.map((s) => ({ ...s, expected_weekly_orders: c.conversion === null ? null : Math.round(s.n * (s.avg_score / 100) * c.conversion * 10) / 10 }));
   const byCampaign = (await env.DB.prepare("SELECT campaign_id, survey_version, status, COUNT(*) AS n FROM responses GROUP BY 1,2,3 ORDER BY 1,2,3").all()).results;
   return J({
     by_campaign: byCampaign,
@@ -1131,6 +1131,7 @@ var worker_default = {
     }
     const campaign = await getCampaign(env, String(body.campaign_id || "employee-pilot"));
     if (!campaign) return reply({ status: "rejected", reason: "This survey link is not valid." });
+    if (body.survey_version === void 0 && campaign.survey_version !== "v1") return reply({ status: "rejected", reason: "This survey was updated. Please reload the page and start again." });
     if (campaign.audience === "prospect" || body.survey_version !== void 0) return submitGrocery(env, body, campaign);
     if (campaign.status !== "live") return reply({ status: "rejected", reason: "This survey is not open." });
     const [status, reason, flags] = await decide2(env, body);
