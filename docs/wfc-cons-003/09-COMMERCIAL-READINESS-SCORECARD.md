@@ -1,14 +1,51 @@
-# Commercial Readiness Scorecard (skeleton)
+# Commercial Readiness Scorecard
 
-Application certification does not establish commercial readiness. No live payment, credit, settlement or incentive operation is authorized here.
+Application certification does not establish commercial readiness. No live payment, credit, settlement or incentive operation is authorized here. Evidence date 2026-12-29, `main` fcc8d88.
 
-| Area | Demonstrable now | Incomplete | Needs a commercial decision |
-|---|---|---|---|
-| Customer acquisition | UV | survey integration (workstream C) | incentive/airtime budget |
-| Grocery catalog, discount pricing | club price list and candidate-item voting exist | UV | pricing policy |
-| Inventory and demand forecasting | not started | yes | supplier terms |
-| Onboarding, checkout, payment verification | UV | payments not authorized | provider and fees |
-| Order management, fulfillment, support | UV | UV | operating model |
-| Membership governance, financial reconciliation | UV | UV | policy |
+**Basis.** `docs/business-logic-v2/master-journey-truth-matrix.yaml` classifies 30 use cases: 0 PROVEN, 21 PARTIAL, 2 UNPROVEN, 7 MISSING. That matrix was written before several endpoints below existed (for example it lists no API for UC-13, and `api/fulfillment-release-code.js` now exists), so its counts are an upper bound on the gaps, not a current measure. Reconciling it is open work.
 
-To fill in by reading WFC-BP-002 and the financial model and testing each journey on test only.
+**How the tests prove things.** The J16 to J20 launch-journey test file reads source files and matches text patterns; it does not run the handlers. Behavioural evidence on PostgreSQL exists for membership, session, credit allocation and payment evidence (the `club-harness` suites), not for the order chain.
+
+## Journey chain, from prospect to repeat purchase
+
+| # | Step | Interface or API | Records | Test evidence | Status |
+|---|---|---|---|---|---|
+| 1 | Prospect to invitation | none in the application; outreach drafts live in the survey Worker | survey `outreach_drafts`, `contact_log` (both empty) | survey characterization tests (17) | Missing in the app; Worker only |
+| 2 | Survey | survey Worker (`foodclub-survey`), source in `workers/survey` | survey `responses`, `codes`, `campaigns` | 17 characterization tests; live script equals recorded v5 | Partial; live defects open (register 01) |
+| 3 | Demand intelligence | `/api/product-request-survey`, `/api/offer-intent*`, `/api/qualified-demand` (UC-14, UC-10) | `preview_member_commitment`, intent tables | tests exist per endpoint; no link from survey data into the application | Partial; no survey-to-application path |
+| 4 | Customer onboarding | `/api/membership-apply`, `-application-decide`, `enrollment-verify-*`, `member-auth-*` (UC-01, UC-02) | membership, identity, session tables | PostgreSQL suites; real-browser sign-in suites; independent review of #185 | Partial; the strongest area |
+| 5 | Grocery discovery | `/api/member-offers`, `/api/catalog-offers`, `/api/offer-view` (UC-05, UC-06) | offers, catalog | unit tests; club price-list in the club Worker | Partial |
+| 6 | Order | `/api/commit-sandbox` (UC-07, UC-09); preview-only, fixed preview participant | `preview_member_commitment` | route-boundary tests; J16 text-pattern test | Partial; preview only |
+| 7 | Payment | `/api/pay-sandbox` (UC-08); membership fee `membership-subscription-pay-sandbox` | `preview_sandbox_payment`, `electronic_payment_evidence` | unit tests; no provider path | Unproven; no real provider callback |
+| 8 | Fulfillment | `/api/fulfillment-ready`, `-release-code`, `-release-redeem`, `accept-fulfillment` (UC-24, UC-13) | `preview_fulfillment`, release codes | race-safety test; operator-tier test | Partial; no stock or supplier side (UC-19 to UC-21 MISSING) |
+| 9 | Customer support | `/api/support-case`, `-transition`, refunds `authorize-refund`, `complete-refund` (UC-28, UC-26) | `support_case`, `preview_refund_remedy` | endpoint tests | Partial |
+| 10 | Repeat purchase | a new commitment can follow a closed one; renewals by `membership-renewal-*` | invoices, commitments | renewal concurrency test | Partial; no reorder or retention flow |
+
+Not covered by any endpoint: referral reward (UC-15), delivery notification (UC-18), supplier quote and procurement (UC-19, UC-20), grower supply (UC-21), item credit (UC-11 and UC-12 partly built in #194 and #163, not live).
+
+## Shortest legitimate path to one simulated grocery order (WFC-PILOT-001 preparation)
+
+All steps use synthetic data in the isolated test environment, simulated payment only, no real customer and no live money.
+
+1. Seed one synthetic member and one operator (the existing `scripts/seed-test-credentials.mjs`).
+2. Member applies, operator decides, member signs in (UC-01, UC-02).
+3. Operator publishes one offer with a minimum order quantity and capacity (UC-06).
+4. Member commits to the offer (`commit-sandbox`) and pays with `pay-sandbox` (UC-07, UC-08).
+5. Operator closes the demand pool (`qualified-demand`, UC-10).
+6. Operator marks the order ready; the member requests a release code; the operator redeems it; the member accepts (UC-24, UC-13).
+7. Member opens a support case about a shortfall; operator authorizes and completes a refund (UC-28, UC-26).
+8. Member places a second order (repeat).
+
+**What is missing for step 6:** a stock lot. UC-22 and UC-23 are PARTIAL, so a synthetic lot would be created by test setup, not by a supplier flow.
+**What does not exist:** one test that runs steps 2 to 8 in order against a real PostgreSQL database. Building it on `tests/node/club-harness.mjs` is the next engineering step; it would convert eight PARTIAL rows into demonstrated behaviour and expose any break between endpoints.
+**Not included, by design:** real payment provider, survey data feeding the application, referral reward, supplier procurement.
+
+## Decisions that block commercial use
+
+| Area | Decision needed |
+|---|---|
+| Customer acquisition | referral reward and budget cap (live Worker already carries GH₵4 and GH₵11,000), airtime procedure |
+| Pricing | discount policy and margin |
+| Payment | provider, rails, fees, who receives webhooks |
+| Credit | repayment rule ratification, refund and unapplied-funds treatment |
+| Operations | pickup versus delivery, supplier terms |
