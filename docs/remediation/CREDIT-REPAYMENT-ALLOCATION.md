@@ -43,3 +43,23 @@ A forward-only migration: a balance-invariant trigger on the allocation table, a
 Database-enforced: allocation never above principal (row-locked, so concurrent writers serialize); evidence must be the same member's, bound to this receivable, reconciled, and equal to the allocation amount; `outstanding_minor` is maintained by the database and checked at commit; `PAID` only at zero; allocations immutable; `credit_repayment_unapplied_evidence` lists received money not yet applied. The handler statement now requires the evidence to name the receivable and skips already-consumed evidence, so a replay returns 409. Tests: `tests/node/credit-allocation-integrity.test.mjs` (15 on PostgreSQL; with the migration removed, 10 of 13 original cases fail). Read-only preflight: `scripts/preflight/042-credit-repayment-integrity.sql`.
 
 Open: the refund and reversal flow and the legal treatment of unapplied funds (decision 2) are not designed; the view only keeps the money visible. Evidence for repayments must be created with `obligation_id` set to the receivable id; the code that creates such evidence was not found in the repository, so that dependency needs the owner's confirmation before live use.
+
+## Repayment evidence lifecycle (traced on `main` at `fcc8d88`)
+
+| Step | What exists | Status |
+|---|---|---|
+| Payment initiation for a credit repayment | none | Missing |
+| Provider callback or webhook that writes PostgreSQL evidence | none; `packages/pilot-payments` (intent, webhook verifier, evidence record) keeps its records in memory, and `api/paystack-rehearsal.js` is preview-only and writes no evidence row | Missing |
+| Evidence creation in `electronic_payment_evidence` | one path only: `api/membership-subscription-pay-sandbox.js`, for subscription invoices, preview-only | Exists for subscriptions only |
+| Credit deposit evidence | `api/item-credit-receivables.js` reads evidence by id; nothing creates it | Missing |
+| Reconciliation to `RECONCILED` | set at insert by the sandbox; no reconciliation job | Simulated |
+| Obligation binding | not set by any credit path | Missing, now supplied for repayments (below) |
+| Allocation | `api/item-credit-repayment.js`, blocked in production | Exists, hardened by migration 042 |
+| Duplicate protection | consumption primary key plus handler guard | Exists; replay now returns 409 |
+
+**Added in migration 042:** `record_credit_repayment_evidence(...)` derives the obligation from a receivable the member owns, so the caller cannot name an obligation, and is idempotent per request id (a reused id with different content is refused). `api/item-credit-repayment-sandbox.js` is its only caller, preview-only, and allocates nothing. Receipt and allocation stay separate steps: a receipt above the balance is recorded, refused for allocation, and listed in `credit_repayment_unapplied_evidence`. The lifecycle tests cover receipt, allocation, payoff, unapplied receipts, cross-member refusal, request-id reuse and the production block.
+
+**Still missing for real money:** a verified provider callback that creates reconciled evidence bound to the receivable (and a deposit-evidence equivalent). This cannot be built without provider decisions (rails, reference format, webhook ownership) and stays out of scope. The database requirement is not weakened to accommodate that gap; until that pathway exists, repayments cannot proceed in any environment but preview, and the endpoint is production-blocked anyway.
+
+## Refunds, reversals and unapplied funds (not built; needs decisions)
+Because allocations are now immutable, a refund or reversal must be a new compensating entry. Open decisions for the owner: whether an unapplied receipt is refunded or held for the member (it is never treated as available credit automatically); who authorizes a refund; the ledger shape (a separate reversal table that references the allocation and the evidence); and the effect on balance and state (a reversal that reopens a PAID receivable). Design and tests follow once those rules are fixed.

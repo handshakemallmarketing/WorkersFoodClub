@@ -110,4 +110,36 @@ WHERE e.state = 'RECONCILED'
   AND EXISTS (SELECT 1 FROM item_credit_receivable r WHERE r.receivable_id = e.obligation_id)
   AND NOT EXISTS (SELECT 1 FROM electronic_payment_evidence_consumption c WHERE c.evidence_id = e.evidence_id);
 
+-- The only sanctioned way to create repayment evidence for a receivable (preview-only caller: api/item-credit-repayment-sandbox.js).
+-- The obligation is derived from the receivable the member owns; a caller cannot name an obligation. Receipt is recorded
+-- here and allocation stays a separate step: an amount above the balance is a receipt that allocation will refuse, and it
+-- then shows up in credit_repayment_unapplied_evidence. No verified-provider pathway exists yet (see the remediation document).
+CREATE OR REPLACE FUNCTION record_credit_repayment_evidence(
+  requested_membership_id text, requested_receivable_id text, requested_rail text,
+  requested_amount bigint, requested_request_id text
+) RETURNS TABLE(evidence_id text, created boolean)
+LANGUAGE plpgsql AS $$
+DECLARE rec item_credit_receivable%ROWTYPE; eid text; inserted integer; found_row electronic_payment_evidence%ROWTYPE;
+BEGIN
+  IF requested_membership_id IS NULL OR requested_receivable_id IS NULL OR requested_request_id IS NULL
+     OR length(btrim(requested_request_id)) = 0 OR requested_amount IS NULL OR requested_amount <= 0
+     OR requested_rail NOT IN ('MOBILE_MONEY','BANK_TRANSFER','CAGD_PAYROLL') THEN RETURN; END IF;
+  SELECT * INTO rec FROM item_credit_receivable
+    WHERE receivable_id = requested_receivable_id AND membership_id = requested_membership_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  eid := 'evidence:credit-repayment:' || md5(requested_membership_id || '|' || requested_request_id);
+  INSERT INTO electronic_payment_evidence(evidence_id, membership_id, obligation_id, rail, state, amount_minor, currency, provider_reference, reconciled_at)
+  VALUES (eid, rec.membership_id, rec.receivable_id, requested_rail, 'RECONCILED', requested_amount, 'GHS', 'sandbox-credit-repayment:' || md5(requested_membership_id || '|' || requested_request_id), now())
+  ON CONFLICT ON CONSTRAINT electronic_payment_evidence_pkey DO NOTHING;
+  GET DIAGNOSTICS inserted = ROW_COUNT;
+  IF inserted = 0 THEN
+    SELECT * INTO found_row FROM electronic_payment_evidence e WHERE e.evidence_id = eid;
+    IF found_row.membership_id <> rec.membership_id OR found_row.obligation_id IS DISTINCT FROM rec.receivable_id
+       OR found_row.amount_minor <> requested_amount OR found_row.rail <> requested_rail THEN
+      RAISE EXCEPTION 'request id was already used with different content';
+    END IF;
+  END IF;
+  RETURN QUERY SELECT eid, inserted = 1;
+END $$;
+
 COMMIT;

@@ -18,6 +18,14 @@ await h.membership(1); await h.membership(2);
 await h.db.query(`INSERT INTO cag_deduction_enrollment(enrollment_id,membership_id,state,mandate_reference) VALUES('en1','m1','ACTIVE','mand-1')`);
 const url = h.db.options.connectionString;
 
+const { createHash } = await import('node:crypto');
+const sandbox = (await import('../../api/item-credit-repayment-sandbox.js')).default;
+const tagged = (db) => async (strings, ...values) => (await db.query(strings.reduce((a, s, i) => a + '$' + i + s), values)).rows;
+const mkRes = () => { const r = { code: null, body: null }; return { r, setHeader() { return this; }, status(c) { r.code = c; return this; }, json(b) { r.body = b; return this; } }; };
+const call = async (token, body, requestId) => { const o = mkRes(); await sandbox({ method: 'POST', headers: { authorization: `Bearer ${token}`, 'x-request-id': requestId }, body }, o, { env: { APP_ENV: 'preview', DATABASE_URL: 'x' }, sql: tagged(h.db) }); return o.r; };
+const token1 = 'wfc_sandbox_token_member_1';
+await h.db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,'m1','p1',now()+interval '2 hours')`, ['member-session:' + createHash('sha256').update(token1).digest('hex')]);
+
 let n = 0;
 const receivable = async (principal) => {
   const id = 'rc' + (++n);
@@ -152,4 +160,43 @@ test('the 042 preflight is read-only and runs on a migrated database', async () 
     await c.query('BEGIN READ ONLY');
     for (const s of code.replace(/^\s*BEGIN READ ONLY;\s*$/m, '').replace(/^\s*ROLLBACK;\s*$/m, '').split(';').map((x) => x.trim()).filter(Boolean)) await c.query(s);
   } finally { await c.query('ROLLBACK'); c.release(); }
+});
+
+// ---- end-to-end lifecycle through the sandbox evidence endpoint (no real provider exists yet) ----
+const uuid = (k) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`;
+
+test('lifecycle: receipt through the sandbox endpoint, then allocation, ends with a paid receivable and no unapplied money', async () => {
+  const r = await receivable(300);
+  const a = await call(token1, { receivableId: r, amountMinor: 100 }, uuid(1));
+  assert.equal(a.code, 201);
+  const again = await call(token1, { receivableId: r, amountMinor: 100 }, uuid(1));
+  assert.equal(again.code, 200); assert.equal(again.body.evidenceId, a.body.evidenceId); assert.equal(again.body.created, false);
+  assert.ok(await repay(h.db, r, a.body.evidenceId));
+  const b = await call(token1, { receivableId: r, amountMinor: 200 }, uuid(2));
+  assert.ok(await repay(h.db, r, b.body.evidenceId));
+  assert.deepEqual(await sums(r), { o: 0, state: 'PAID', allocated: 300, consumed: 2 });
+  assert.equal((await h.db.query(`SELECT count(*)::int AS n FROM credit_repayment_unapplied_evidence WHERE obligation_id=$1`, [r])).rows[0].n, 0);
+});
+
+test('lifecycle: a receipt above the balance is recorded, refused for allocation, and stays visible as unapplied', async () => {
+  const r = await receivable(300);
+  const a = await call(token1, { receivableId: r, amountMinor: 500 }, uuid(3));
+  assert.equal(a.code, 201);
+  assert.equal(await repay(h.db, r, a.body.evidenceId), null);
+  const u = (await h.db.query(`SELECT amount_minor::int AS amount FROM credit_repayment_unapplied_evidence WHERE evidence_id=$1`, [a.body.evidenceId])).rows;
+  assert.deepEqual(u, [{ amount: 500 }]);
+  assert.deepEqual(await sums(r), { o: 300, state: 'ACTIVE', allocated: 0, consumed: 0 });
+});
+
+test('the sandbox endpoint cannot bind evidence to another member\'s receivable, reuse a request id differently, or run outside preview', async () => {
+  const r = await receivable(300);
+  await h.db.query(`INSERT INTO item_credit_receivable(receivable_id,membership_id,offer_id,principal_minor,outstanding_minor,deposit_minor,state,enrollment_id) SELECT 'rc-other','m1','o',100,100,0,'ACTIVE','en1' WHERE NOT EXISTS (SELECT 1 FROM item_credit_receivable WHERE receivable_id='rc-other')`);
+  const token2 = 'wfc_sandbox_token_member_2';
+  await h.db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,'m2','p2',now()+interval '2 hours')`, ['member-session:' + createHash('sha256').update(token2).digest('hex')]);
+  assert.equal((await call(token2, { receivableId: r, amountMinor: 100 }, uuid(4))).code, 404);          // m2 does not own it
+  assert.equal((await call(token1, { receivableId: r, amountMinor: 100, obligationId: 'x' }, uuid(5))).code, 201);
+  assert.equal((await h.db.query(`SELECT obligation_id FROM electronic_payment_evidence WHERE evidence_id LIKE 'evidence:credit-repayment:%' ORDER BY created_at DESC LIMIT 1`)).rows[0].obligation_id, r); // body field ignored
+  assert.equal((await call(token1, { receivableId: r, amountMinor: 999 }, uuid(5))).code, 409);          // same request id, different amount
+  const o = mkRes(); await sandbox({ method: 'POST', headers: { authorization: 'Bearer t', 'x-request-id': uuid(6) }, body: { receivableId: r, amountMinor: 1 } }, o, { env: { APP_ENV: 'production' } });
+  assert.equal(o.r.code, 403);
 });
