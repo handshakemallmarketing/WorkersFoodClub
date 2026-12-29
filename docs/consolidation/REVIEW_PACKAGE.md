@@ -73,3 +73,7 @@ The first request 7 draft (for `3b8b9d30`) was not run because the certifier nev
 ## Hosted request 7 result (candidate `c8aea798573fa28bbe8db40eeafcb1867840baf1`)
 
 FAILED (hosted evidence, preview authentication). The new hosted backoffice journey passed 8 of 8 (the audit-error check is a simulated API failure against the hosted UI). Member-session browser: 20 of 21, failing section 12b (assertion that the stopped tab's member session is REVOKED, read once right after the tab reports the change). Remote browser, release verifier and database effects (J11-J29) passed; cleanup `remaining: 0`, injection objects 0, non-synthetic rows unchanged; `web-pr185` restored to `e90b4c44`; runner deleted. Documentation head `a47fe811` is not the tested SHA. Details and analysis: `HOSTED_EVIDENCE.md`.
+
+## After hosted request 7: session-end fix (candidate `1ba7eb6aab67e90cb5184154c82bcd01ade31759`)
+
+The code under review changed in `public/member-auth.js` (the old tab's session end is queued, retried with a bound, reported in `data-session-end`, with one explicit retry), `scripts/certify-hosted.mjs` (the runner proves its own commit) and the member-session browser suite (section 13; 25 checks hosted). Reviewers should read `SESSION_TRANSITIONS.md` ("Ending the old session") and the investigation in `HOSTED_EVIDENCE.md`. Hosted request 8 is prepared and not approved.
