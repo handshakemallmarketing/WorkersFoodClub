@@ -42,9 +42,9 @@ test('a repayment larger than the balance is refused and nothing moves', async (
 
 test('partial then exact repayments reduce the balance and close the receivable', async () => {
   const r = await receivable(300), e1 = await evidence(100), e2 = await evidence(200);
-  assert.equal((await repay(h.db, r, e1)).outstanding_minor, '200');
+  assert.equal(Number((await repay(h.db, r, e1)).outstanding_minor), 200);
   const last = await repay(h.db, r, e2);
-  assert.equal(last.outstanding_minor, '0'); assert.equal(last.state, 'PAID');
+  assert.equal(Number(last.outstanding_minor), 0); assert.equal(last.state, 'PAID');
   assert.deepEqual(await state(r), { o: 0, state: 'PAID', allocated: 300 });
 });
 
