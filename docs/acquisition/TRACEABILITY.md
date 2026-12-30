@@ -16,6 +16,17 @@ is unresolved and must be reconciled by the decision owner.
 Engineering and data ownership for individual surfaces remains unresolved
 unless evidenced in the disposition register.
 
+**Row-review status: UNREVIEWED for complete current-head reconciliation.**
+This pass refreshed selected Worker evidence notes (CAI-R11, R12, R15, R21,
+R23, R24, R33, R41-R43 and R48) against tracked source and characterization
+tests. Their classifications remain historical and unchanged. All other row
+evidence and the full 48-row classification set remain UNREVIEWED as a complete
+current-head reconciliation. Historical operational observations require
+separate private revalidation and are not asserted in these row edits. Tracked
+Worker source and local tests do not establish which version is live, deployment
+parity, or a named accountable engineering/data owner. Do not treat this table
+as newly certified or as resolving any open owner decision.
+
 Maps approved business requirements to existing and proposed capabilities. Companion to `CAI-001A-AUDIT.md`; open items are in `REGISTERS.md`.
 
 Classification values: **IMPL** implemented, **PART** partially implemented, **MISS** missing, **DEF** defective, **DEC** dependent on an unresolved decision. Historical rows use "Worker" for the separately operated survey Worker and "Repo" for `main` at `cc03c66f`. The recovered Worker source is now tracked and locally characterized; those facts do not establish deployment parity or canonical identity integration.
@@ -41,20 +52,20 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 
 | ID | Requirement | Class | Evidence | Proposed home |
 |---|---|---|---|---|
-| CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Worker: 1,000 codes, unique indexes, referral cap. No historical rows beyond one rejected response. Source and tests now in `workers/survey` | CAI-1 characterization tests |
-| CAI-R12 | Rationale reflects household grocery purchasing | PART | g1 copy does; the historical live finding DEF-CAI-08 is fixed only in the repository copy | CAI-1; separately authorized deployment and fresh verification remain open |
+| CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Tracked `workers/survey` source defines code/phone uniqueness and referral-cap handling; local characterization tests cover reuse and referral cases. This code evidence does not establish historical obligations or deployed behavior | CAI-1 characterization tests |
+| CAI-R12 | Rationale reflects household grocery purchasing | PART | Tracked g1 survey copy uses household grocery wording. DEF-CAI-08 concerns missing-`survey_version` handling, not the rationale; the tracked copy and its characterization test cover that separate legacy-path guard | CAI-1; deployment parity remains unverified |
 | CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
 | CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
-| CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Implemented in code; no products loaded, so unusable today | CAI-6 |
+| CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Product, pack and quantity questions exist in tracked survey code; available product/offer content is data-dependent and is not established by this code evidence | CAI-6 |
 | CAI-R16 | Capture buying windows and frequency | PART | Window, per-item frequency, quantity basis | CAI-1 |
 | CAI-R17 | Capture payday-related behaviour | MISS | No question | CAI-1 (new question, versioned g2) |
 | CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART | `fulfil`, `pickup_point`, `fulfil_window`, `fee_ok`, `method` | CAI-1 |
 | CAI-R19 | Capture reasons for switching | PART | `motive` asks what would persuade, not why they leave the current seller | CAI-1 (g2) |
 | CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART | `barrier`, `difficulty` | CAI-1 |
-| CAI-R21 | Capture acceptance of specific, accurately described offers | PART | Offer card and answer implemented; no offers exist | CAI-6 |
+| CAI-R21 | Capture acceptance of specific, accurately described offers | PART | Offer card and answer exist in tracked code; this does not establish that any offer is currently configured or available | CAI-6 |
 | CAI-R22 | Initial survey short and mobile-friendly | PART | Design suggests 3 to 4 minutes; not measured | CAI-1 browser test at 360 px width and timing |
-| CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | Four purposes stored; follow-up is generic, not per product | CAI-2, CAI-1 (g2) |
-| CAI-R24 | Preserve historical consent | PART | Wording text and version stored per consent row; no rows exist yet | CAI-3 import must carry wording and version |
+| CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | Tracked code and local test exercise distinct consent purposes; follow-up wording remains generic, not product-specific. This does not establish deployed consent records or consent-history import | CAI-2, CAI-1 (g2) |
+| CAI-R24 | Preserve historical consent | PART | Tracked schema stores wording text and version per row; the local characterization test creates synthetic rows. Historical consent import and preservation remain unverified | CAI-3 import must carry wording and version |
 
 ## Lifecycle, demand, supply (M§8 to M§10)
 
@@ -68,7 +79,7 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R30 | Supplier price comparison, minimum quantities, volume discounts, landed cost, lead time | PART | Worker `products` has min order, lead time, unit cost; no supplier or quote tables; no discounts or landed-cost components | CAI-6 |
 | CAI-R31 | Shelf life, existing stock, committed quantities, expected contribution margin | PART | Worker `products` fields and contribution percent; repo inventory exists separately | CAI-6 |
 | CAI-R32 | Customer savings against comparable market prices; downside inventory exposure | MISS | BP§4 defines weighted savings; nothing computes it | CAI-6 |
-| CAI-R33 | Transparent forecasting assumptions; forecast separate from confirmed orders | PART | Scenarios table with a note; no default rates in `demand()` | CAI-6 |
+| CAI-R33 | Transparent forecasting assumptions; forecast separate from confirmed orders | PART | Tracked Worker stores low/base/high scenarios with a note and shows no scenario figures without assumptions. Its default conversion factor was removed in the repository copy; deployed settings and forecast use require separate validation | CAI-6 |
 | CAI-R34 | Never initiate procurement from survey responses | IMPL | No procurement path exists | Keep; add a test |
 
 ## Outreach, metrics, rewards (M§11 to M§13)
@@ -81,14 +92,14 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R38 | No live sends, airtime or paid services without authorization | IMPL | Worker sends nothing; payouts are CSV exports; repo broadcast contained | Keep; enforce by tests |
 | CAI-R39 | Definitions and reports for completion rate, qualified demand, offer acceptance, first-order conversion, CAC, reward-only CAC, repeat rate, contribution margin, payback, sell-through, demand realization, customer savings, referral conversion | MISS | None computed; employee summary shows a default conversion (DEF-CAI-02) | CAI-8 |
 | CAI-R40 | Distinguish incentivized and non-incentivized cohorts | PART | `responses.incentivized` flag; counts shown in `demand()` | CAI-8 |
-| CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | The live Worker sets `CONVERSION` to 0.2; the repository copy has no default | DEF-CAI-02 |
-| CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | Live `PARTICIPATION_GHS` equals the code default (read 2026-12-29); no payouts exist | DEC-CAI-03 |
-| CAI-R43 | Separate reward eligibility from feedback, purchase intent and marketing consent | IMPL | Worker states airtime does not depend on answers or consents | Keep; add a test |
+| CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | Tracked repository copy has no default `CONVERSION`; its characterization test confirms output remains unestimated until an operator sets a value. Historical deployed settings require separate private revalidation | DEF-CAI-02 |
+| CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | Tracked Worker has configurable participation rewards; local tests create a synthetic payout only after approval. These tests do not establish deployed settings, live payment, or historical liability; validate operational state separately | DEC-CAI-03 |
+| CAI-R43 | Separate reward eligibility from feedback, purchase intent and marketing consent | IMPL | Tracked survey copy says airtime does not depend on answers or optional follow-up/marketing consent; local tests cover approval gating and the versioned survey path. Deployed behavior and historical liabilities require separate validation | Keep repository behavior; deployment remains unverified |
 | CAI-R44 | Prevent duplicate or fraudulent claims | PART | Code and phone uniqueness, idempotency key per payout, speed and consistency flags, review queue | CAI-9 |
 | CAI-R45 | Record reward liability and fulfilment independently | PART | `payouts` statuses; no liability journal | CAI-9 |
 | CAI-R46 | Evaluate whether the incentive gives economically viable acquisition | MISS | See the arithmetic in `REGISTERS.md`, R-CAI-03 | CAI-9 |
 | CAI-R47 | No Hubtel transactions or reward expansion without authorization | IMPL | No Hubtel code in either codebase | Keep |
-| CAI-R48 | Referral reward of GH₵4 up to two per referrer | DEC | Worker default `REFERRAL_GHS` 4, `MAX_REFERRALS` 2; mandate approves only GH₵10 | DEC-CAI-03 |
+| CAI-R48 | Referral reward of GH₵4 up to two per referrer | DEC | Tracked Worker defines and uses referral reward/cap configuration; local characterization tests exercise referral handling. Code defaults are not authorization, and deployed settings require separate validation | DEC-CAI-03 |
 
 ## Test requirements (M§14)
 

@@ -13,6 +13,37 @@ following open heads are candidates, not part of this main baseline:
 | #199 | `f412642372402aa3db5071888d0addc302e96a02` | Draft master-register and certification reconciliation; avoid duplicating its edits. |
 | #163 | `d0cf4754491886f8aa8c14900f043eb481717789` | Superseded draft; residual obligations still require explicit disposition. |
 
+### Related Stage 1 plans, refreshed 2026-12-30
+
+| Draft | Reviewed head | Source-backed observation; not an authority decision |
+|---|---|---|
+| #215 | `54f6a2f3ec22644aa191f590314b27d223765dfe` | `workers/survey/PROVENANCE.json` and `workers/survey/wrangler.jsonc` record recovered source and intentionally incomplete deployment configuration; the plan's prior deployment comparison is historical, not current equivalence. |
+| #216 | `75e3f2ddd3f7e31663ee978f45b4984ac9144c51` | `server/app.mjs` discovers handler filenames; `config/routes.json` defines rewrites. The proposed capability manifest is not an implemented authorization registry. |
+| #217 | `483fe7c5d9416af440ec0bce572a03754355d191` | `scripts/railway-release-control.mjs` and `scripts/verify-railway-release.mjs` are tracked release-control surfaces. Provider retirement and equivalent controls are not certified by the plan. |
+
+These are separate draft plans. Source presence and historic reports do not
+establish deployment, operational ownership or authorization. All three remain
+gated on independent acceptance of #201; none authorizes a live operation.
+
+### Whole-tree working inventory, 2026-12-30
+
+At the current working tree, `features:report` counted **778 tracked paths**:
+13 registered, 0 excluded, and 765 without entries or exclusions. Nine of the
+13 entries have an explicitly unmapped requirement; a further entry has
+unresolved requirement authority. All 13 have unresolved system and data
+owners. The register also records seven non-file capabilities,
+all unresolved; six have unmapped requirements. The scanner reports 40
+unresolved API review candidates. Its conservative call detection differs from
+the earlier literal-reference scan, so neither that count nor this whole-tree
+denominator is comparable to the prior 506-path figure. These seven capabilities
+are the recorded set, not proof that the non-file universe is complete.
+
+The strict gate remains failing: independent capability and integration
+inventories are absent, ownership and requirement decisions remain unresolved,
+and most tracked files lack review. Completeness requires independent evidence,
+not a self-declared status. No gate has been added to conformance while the
+register remains incomplete.
+
 The working file-level register is `feature-disposition-register.json`. It is
 **incomplete**, not an operational-readiness or retirement decision. Run
 `npm run features:report` for the whole tracked-file universe, changes from the
@@ -22,14 +53,21 @@ Tracked files include documents and tests; they are not all executable. The API
 queue is a heuristic, not evidence that an operational consumer exists or does
 not exist. No candidate is a deletion decision.
 
-`npm run features:check` deliberately fails while non-file integration coverage
-and independent assertion review cannot be established by this checker. It is
-not yet part of conformance. The inventory, documents, external integrations,
+`npm run features:check` fails while completeness and independent evidence
+requirements are not met. It is not yet part of conformance. The inventory,
+documents, external integrations,
 policies, environment ownership and runtime activity still need individual
 review. `Unresolved` denotes unknown ownership, not an assignment.
 Requirement status, code presence, local tests and historical observations
 must not be confused with ratification or exact-head hosted proof. No live
 operation is authorized.
+
+The checker supports independently approved evidence records through an
+injected trusted verifier, exercised only by synthetic test fixtures. The CLI
+has no configured verifier or trust root; a prior commit or a named reviewer is
+not proof of independence. Thus a real complete register still cannot pass
+until an authorized verification mechanism is integrated and independently
+reviewed. Do not treat the synthetic positive fixture as acceptance evidence.
 
 ### Direct-reference candidates reviewed against the repository
 
