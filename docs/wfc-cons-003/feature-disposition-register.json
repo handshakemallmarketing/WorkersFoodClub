@@ -3,6 +3,61 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/agents/README.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Defines a development control plane and authority hierarchy; technical capability does not create business or production authority.",
+      "actor": "Orchestrator and bounded domain reviewers; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical development baseline; current application and process execution unverified.",
+      "consumer": "Reviewers coordinating bounded work orders, evidence and independent falsification.",
+      "effects": "Documentation only; no agent execution, merge or live operation.", "disposition": "KEEP",
+      "rationale": "Retain the documented boundaries without equating its active-development label with current authorization or independent review.",
+      "evidence": ["docs/agents/README.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/agents/reviews/A4-payments-contract-gap-register-wave1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes obligation, payment intent and authoritative settlement; the recorded minimum-commitment policy gate remains open.",
+      "actor": "Payments reviewer and human policy decision maker; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical wave-one contract and gap review.",
+      "consumer": "Payments and commerce reviewers tracing settlement, credit and refund boundaries.",
+      "effects": "Documentation only; no payment, credit or payroll mutation.", "disposition": "KEEP",
+      "rationale": "The historical closure claims and cited earlier PRs do not independently establish current-head conformance or live-provider authority.",
+      "evidence": ["docs/agents/reviews/A4-payments-contract-gap-register-wave1.md", "docs/agents/README.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/agents/work-orders/A3-commerce-wave1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Requires explicit offer and commitment controls; a basket is not authoritative demand and an unspecified economic threshold must not be invented.",
+      "actor": "Commerce implementer and policy decision maker; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated wave-one work order and earlier parent baseline.",
+      "consumer": "Commerce implementers and independent journey reviewers.",
+      "effects": "Documentation only; no offer, commitment or financial mutation.", "disposition": "KEEP",
+      "rationale": "Retain the scoped work order and required evidence without interpreting its active status as current completion.",
+      "evidence": ["docs/agents/work-orders/A3-commerce-wave1.md", "docs/agents/README.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/agents/work-orders/A4-payment-evidence-boundary-remediation-clean.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Membership settlement requires bound verified persisted evidence; excess is separately accounted shipping credit, not an unrestricted refund.",
+      "actor": "Payments implementer and falsification reviewer; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation work order; independent current-head verification unresolved.",
+      "consumer": "Payment evidence and membership billing reviewers.",
+      "effects": "Documentation only; no settlement or credit mutation.", "disposition": "KEEP",
+      "rationale": "Its implementation claim explicitly leaves falsification pending and does not authorize live funds.",
+      "evidence": ["docs/agents/work-orders/A4-payment-evidence-boundary-remediation-clean.md", "docs/agents/reviews/A4-payments-contract-gap-register-wave1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/agents/work-orders/A9-governance-wave1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates identity and membership from role grants; feature controls cannot manufacture authority.",
+      "actor": "Governance implementer, system-owner role and independent reviewer; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated wave-one governance work order and earlier parent baseline.",
+      "consumer": "Authorization and governance reviewers.",
+      "effects": "Documentation only; no permission grant, revocation or production mutation.", "disposition": "KEEP",
+      "rationale": "Retain the least-privilege and audit requirements without treating an active work order as executed authority.",
+      "evidence": ["docs/agents/work-orders/A9-governance-wave1.md", "docs/agents/README.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Declares ratified membership admission and verify-before-provision policy; contact verification alone does not grant active membership rights.",
