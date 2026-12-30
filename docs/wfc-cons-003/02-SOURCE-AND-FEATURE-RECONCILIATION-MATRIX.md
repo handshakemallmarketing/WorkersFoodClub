@@ -27,13 +27,22 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the second consolidation documentation sub-batch, the checker counts **778 tracked paths**:
+At the historical parent checkpoint `69ca299652e1a0b6d4fd1acac792390fa223efdf`,
+after the second consolidation documentation sub-batch, the checker counted
+**778 tracked paths**:
 778 registered, 0 excluded, and 0 without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
 do not establish completeness of external or non-file
 discovery and are not comparable to the earlier 506-path scan.
+
+The subsequent commit `5ec86992ceeb44072909d59848aab1031d858e0e`
+(`Add bounded source surface discovery report`) added the discovery script and
+test registration, bringing the count from 778 to **780 tracked paths** at
+exact head `5ec86992ceeb44072909d59848aab1031d858e0e`. The 778 figures in this
+section and the B01/B02 records below remain historical measurements at their
+stated heads; they are not denominators at that head.
 
 The exact register/checker result is recorded below. The strict gate remains
 failing: independent capability and integration inventories are absent,
@@ -129,7 +138,7 @@ the register or affect the strict gate. Matching requires the exact source file
 in a capability's evidence plus a lexical mention; it is **not** a semantic
 mapping, an independent approval, or a completeness claim.
 
-At the source checkpoint based on `69ca299`, including the two new registered
+At the source checkpoint based on `69ca299652e1a0b6d4fd1acac792390fa223efdf`, including the two new registered
 discovery/test files: 18 rewrites, 4 redirects, 67 shallow handlers, 2 jobs,
 93 literal route comparisons, 21 workflow/event pairs, 46 migration files,
 82 SQL table-declaration candidates, 4 SMS adapter declarations and 6
@@ -141,6 +150,31 @@ have no lexical capability match; their **file** dispositions are separate.
 These are reconciliation gaps to review, not proof that each is a missing
 business capability. Dynamic patterns, aliases beyond these sources, other
 providers and database declarations remain outside this extractor.
+
+At discovery-fix commit `49f464b`, the same report additionally emits 51
+mount EXACT declarations and three mount PATTERNS from `worker-app/mount.mjs`,
+with source lines and mounted-only context. Nine EXACT paths also have a
+mount comparison; 42 did not. Forty-four also have a Worker comparison.
+These are distinct claims: a standalone Worker comparison does not prove a
+conditional mount is enabled. `mountRouteComparisons` lists lexical pairs;
+all three patterns lack lexical capability matches and remain unresolved.
+All 51 exact declarations have lexical matches, but these are not verified
+mappings. Four newly matched IDs, `main-route-account-unmounted`,
+`main-route-login-unmounted`, `main-route-prices-unmounted`, and
+`main-route-privacy-unmounted`, describe fallback behavior and are false
+positives for mounted ingress. Accordingly the unmatched-ID count falling
+from 67 to 63 does not establish four newly reconciled capabilities.
+
+The SQL count rose from 82 to 128 declarations: 82 PostgreSQL migrations,
+13 `club` PostgreSQL declarations in `worker-app/schema.sql`, 18 historical
+D1 snapshot declarations in two archived files, and 15 recovered survey D1
+declarations. The report retains source, dialect, line and namespace context
+and lists 13 repeated names, not necessarily duplicate effective tables.
+All 128 currently lack lexical capability matches; no capability is minted
+from a file declaration. Unquoted SQL identifiers are supported; hosted
+schema and ownership remain unknown. The extractor reports unsupported
+workflow trigger syntax explicitly; the present tracked scan reports none.
+Source presence does not verify deployment, authorization, or effective state.
 
 Examples show why matches require review: `/api/auth-readiness` rewrites to
 the health handler while remaining a distinct alias; `/signup` redirects to
@@ -162,47 +196,58 @@ and labels source clients, tests, configured job callers, and unknown consumers
 separately in `feature-disposition-register.json`. Neither a literal UI
 reference nor filename dispatch proves a deployed or operational caller.
 
-### WFC-CONS-005A B02 — UI and route inventory (independent completion unresolved)
+### WFC-CONS-005A B06 — later document sub-batches
 
-The pre-edit target was enumerated on B01 HEAD
-`d5509206212ed214bf3263a7ae2926d5c69957ca`, against main
-`21c081f9b1cdb31cd7add57001259f44207e74c9` / tree
-`a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85`. Main and the open heads #189,
-#194, #191, #199, #163, #215, #216 and #217 were refreshed and match the
-heads recorded above; #214 is draft at the B01 HEAD. They are inputs, not
-merged authority. The precommit B02 measurement based on that HEAD includes
+These are later B06 sub-batches, continuing the earlier B06 record below, not
+precommit B02 measurements. Their commits, in order, are
+`4c80a8ebbf5a66f7f6eb89ab107794f58de1d546`,
+`33d47c8c53cbdcf8115b498ebb7d1305eb546851`,
+`34726f84a83426da6ee019c377fea8b7516368a9`,
+`bb6c40cbe11892e5e1a0d658a7dd9386e65c658f`,
+`b8966541e7abb61c9f790074b5d22d1950b700af`,
+`7bba3de1014db737c835c696d6fd3a123a076f5f`,
+`d3971b71295214b5556a7d720b0b647a27dabc86`,
+`a6c7c40f6b578dbdd141d76bcb2350583abb3420`, and
+`3234001efcd34b149d87ddece911734d50957cb0`.
 
 The governance sub-batch processed all nine `docs/governance/` paths:
 registered paths rose from 689 to 698, unmapped fell from 89 to 80, and
 exclusions stayed zero. All nine retain unresolved requirement authority and
 system/data ownership. Their historical declarations and access evidence do
-not grant current deployment, live-funds or permission authority. The precommit B02 measurement based on that HEAD includes
+not grant current deployment, live-funds or permission authority.
 
 The database, policy-conformance, remediation and hosting-plan sub-batch
 processed five of five paths: registered rose from 698 to 703, unmapped fell
 from 80 to 75, and exclusions stayed zero. All five retain unresolved
 requirement authority and system/data ownership. The credit allocation rule
-remains proposed; historic plans and test claims do not authorize execution. The precommit B02 measurement based on that HEAD includes
+remains proposed; historic plans and test claims do not authorize execution.
 
 The first SW1 sub-batch processed eight of sixteen `docs/sw1/` paths (Railway
 runbook and SW1-00 through SW1-09): registered rose from 703 to 711, unmapped
 fell from 75 to 67, and exclusions stayed zero. All eight retain unresolved
 requirement authority and system/data ownership; historical progress claims
-are not current certification or permission for live action. The precommit B02 measurement based on that HEAD includes
+are not current certification or permission for live action.
 
 The second SW1 sub-batch processed the remaining eight of sixteen `docs/sw1/`
 paths (persistent access, RC1–RC3, payment and application-access gates):
 registered rose from 711 to 719, unmapped fell from 67 to 59, and exclusions
 stayed zero. All eight retain unresolved requirement authority and system/data
 ownership; historical readiness and activation claims are not present-host
-proof or permission for this workstream. The precommit B02 measurement based on that HEAD includes
+proof or permission for this workstream.
 
 The WFC-CONS-003 sub-batch processed all thirteen remaining paths in this
 directory, including this matrix and the machine-readable register: registered
 rose from 719 to 732, unmapped fell from 59 to 46, and exclusions stayed zero.
 All thirteen retain unresolved requirement authority and system/data ownership;
 self-inventory is not independent verification. Recovery and credit/financial
-actions remain subject to separate authorization. The precommit B02 measurement based on that HEAD includes
+actions remain subject to separate authorization.
+
+The first business-logic-v2 sub-batch processed nine of eighteen paths:
+registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
+stayed zero. All nine retain unresolved requirement authority and system/data
+ownership. The earlier A4 UC-08 policy-open record predates DEC-024's declared
+supersession; the latter does not prove implemented qualification or live
+authorization.
 
 The second business-logic-v2 sub-batch processed the remaining nine of eighteen
 paths: registered rose from 741 to 750, unmapped fell from 37 to 28, and
@@ -210,13 +255,13 @@ exclusions stayed zero. All nine retain unresolved requirement authority and
 system/data ownership. The older external-services amendment's enrollment
 sequence omits the later verify-before-provision decision declared in
 BLV2-DEC-031 and AUTH-MEMBERSHIP-001; the policy owner must reconcile the
-documents without treating this inventory as independent ratification. The precommit B02 measurement based on that HEAD includes
+documents without treating this inventory as independent ratification.
 
 The first consolidation sub-batch processed fourteen of twenty-eight paths
 (BACKOFFICE through MONITORING_PROMPT): registered rose from 750 to 764,
 unmapped fell from 28 to 14, and exclusions stayed zero. All fourteen retain
 unresolved requirement authority and system/data ownership; historical hosted
-evidence and proposed cutover steps do not authorize current live activity. The precommit B02 measurement based on that HEAD includes
+evidence and proposed cutover steps do not authorize current live activity.
 
 The second consolidation sub-batch processed the remaining fourteen of
 twenty-eight paths: registered rose from 764 to 778, unmapped fell from 14 to
@@ -224,7 +269,9 @@ zero, and exclusions stayed zero. All fourteen retain unresolved requirement
 authority and system/data ownership. The ruleset files are proposals, not
 proof that protection is applied. Whole-tree path coverage is not independent
 certification: non-file capabilities, orphan review, authority and ownership
-remain unresolved and the strict gate must fail closed. The precommit B02 measurement based on that HEAD includes
+remain unresolved and the strict gate must fail closed.
+
+### Conservative orphan candidate reviews
 
 Two orphan candidates have additional source-backed reviews:
 `api/membership-renewal-cron.js` and `api/offer-intent-purge.js` are each
@@ -232,7 +279,7 @@ called by their respective scheduled runner using an enabled-only GET to the
 exact route. The conservative scanner does not recognize the runners'
 `fetchImpl(new URL(...))` form, so both remain in its unresolved count; neither
 source call proves scheduler deployment or execution. The other candidates
-remain unresolved. No retirement decision is implied. The precommit B02 measurement based on that HEAD includes
+remain unresolved. No retirement decision is implied.
 
 #### Orphan review: first ten candidates
 
@@ -303,13 +350,17 @@ authorize provider calls, campaigns, configuration changes or deployment.
 | `api/workforce-tasks.js` | `public/workforce.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authorization evidence. |
 | `api/workforce-teams.js` | `public/workforce.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authorization evidence. |
 
-The first business-logic-v2 sub-batch processed nine of eighteen paths:
-registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
-stayed zero. All nine retain unresolved requirement authority and system/data
-ownership. The earlier A4 UC-08 policy-open record predates DEC-024's declared
-supersession; the latter does not prove implemented qualification or live
-authorization. The precommit B02 measurement based on that HEAD includes
-changes only to this document and the register; no new tracked paths are introduced. The three paths absent
+### WFC-CONS-005A B02 — UI and route inventory (independent completion unresolved)
+
+The pre-edit target was enumerated on B01 HEAD
+`d5509206212ed214bf3263a7ae2926d5c69957ca`, against main
+`21c081f9b1cdb31cd7add57001259f44207e74c9` / tree
+`a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85`. Main and the open heads #189,
+#194, #191, #199, #163, #215, #216 and #217 were refreshed and match the
+heads recorded above; #214 is draft at the B01 HEAD. They are inputs, not
+merged authority. The precommit B02 measurement based on that HEAD includes
+changes only to this document and the register; no new tracked paths are
+introduced. The three paths absent
 from pinned main are the previously reported #214 additions, not B02 additions.
 
 **Primary manifest: 52 distinct file paths.** The 15 paths below were
