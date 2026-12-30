@@ -3,6 +3,57 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/DATABASE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes PostgreSQL access and migration verification; the documented database test creates and drops a table.",
+      "actor": "Database developer and operator; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository documentation for local and hosted connections; no host was inspected.",
+      "consumer": "Developers and database reviewers.", "effects": "Documentation only; no database connection or mutation.",
+      "disposition": "REPAIR", "rationale": "The wrapper and test paths named by this document are not tracked at this head. Validate current infrastructure and restrict destructive testing to an explicitly authorized isolated database before relying on these instructions.",
+      "evidence": ["docs/DATABASE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/policy-conformance/WAVE-2-EXECUTION.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes a declared authority model and historical Wave 2 gates; membership and workforce authority remain separate.",
+      "actor": "System Owner, Admin, Operator and conformance reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 2 execution baseline.", "consumer": "Authorization and entitlement reviewers.",
+      "effects": "Documentation only; no grant or release action.", "disposition": "KEEP",
+      "rationale": "Historical gate criteria and declared authority do not establish current exact-head conformance or production authorization.",
+      "evidence": ["docs/policy-conformance/WAVE-2-EXECUTION.md", "docs/governance/POLICY_RATIFICATION_REGISTER_v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/remediation/CREDIT-REPAYMENT-ALLOCATION.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed credit repayment allocation rules; item credit remains withheld and repayment is not live-authorized.",
+      "actor": "Credit policy owner and repayment reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository analysis and synthetic database test report; current runtime unverified.",
+      "consumer": "Financial policy, database and repayment implementation reviewers.",
+      "effects": "Documentation only; no repayment, ledger or authorization mutation.", "disposition": "KEEP",
+      "rationale": "The owner decision on allocation and excess funds remains open; reported historical test results are not current conformance.",
+      "evidence": ["docs/remediation/CREDIT-REPAYMENT-ALLOCATION.md", "api/item-credit-repayment.js", "tests/node/credit-repayment-allocation.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-23-railway-move.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical implementation plan for a hosting transition; no live payment or cutover authority is implied.",
+      "actor": "Hosting implementer and release decision maker; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated migration plan, not present hosted-state evidence.", "consumer": "Reviewers comparing proposed hosting steps with source.",
+      "effects": "Documentation only; no deployment, configuration or credential change.", "disposition": "KEEP",
+      "rationale": "Tasks and checkboxes are planning evidence, not proof of completion or authorization to perform live changes.",
+      "evidence": ["docs/superpowers/plans/2026-12-23-railway-move.md", "docs/superpowers/specs/2026-12-23-railway-move-design.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-23-railway-move-design.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dated draft hosting design: fail closed on missing environment or release authorization and require separate cutover approval.",
+      "actor": "Hosting designer and owner decision maker; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft proposal; the document explicitly says hosted settings were not inspected.",
+      "consumer": "Hosting transition and security reviewers.", "effects": "Documentation only; no hosting, DNS or financial mutation.",
+      "disposition": "KEEP", "rationale": "A proposed approach and recorded design preference are not current deployment proof or a release authorization.",
+      "evidence": ["docs/superpowers/specs/2026-12-23-railway-move-design.md", "docs/superpowers/plans/2026-12-23-railway-move.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/governance/CB00_POLICY_RECONCILIATION_v1.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Historical reconciliation of declared owner policy with constitutional invariants; no live-money authority.",

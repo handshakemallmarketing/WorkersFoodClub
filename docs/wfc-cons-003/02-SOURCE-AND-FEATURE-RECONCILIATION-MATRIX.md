@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the governance documentation sub-batch, the checker counts **778 tracked paths**:
-698 registered, 0 excluded, and 80 (all under `docs/`) without entries or
+After the database, remediation and hosting-plan sub-batch, the checker counts **778 tracked paths**:
+703 registered, 0 excluded, and 75 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -90,6 +90,12 @@ registered paths rose from 689 to 698, unmapped fell from 89 to 80, and
 exclusions stayed zero. All nine retain unresolved requirement authority and
 system/data ownership. Their historical declarations and access evidence do
 not grant current deployment, live-funds or permission authority. The precommit B02 measurement based on that HEAD includes
+
+The database, policy-conformance, remediation and hosting-plan sub-batch
+processed five of five paths: registered rose from 698 to 703, unmapped fell
+from 80 to 75, and exclusions stayed zero. All five retain unresolved
+requirement authority and system/data ownership. The credit allocation rule
+remains proposed; historic plans and test claims do not authorize execution. The precommit B02 measurement based on that HEAD includes
 changes only to this document and the register; no new tracked paths are introduced. The three paths absent
 from pinned main are the previously reported #214 additions, not B02 additions.
 
