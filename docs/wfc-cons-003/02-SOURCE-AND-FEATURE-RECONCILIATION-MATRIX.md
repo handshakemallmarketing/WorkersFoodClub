@@ -281,6 +281,14 @@ remain unresolved and the strict gate must fail closed.
 
 ### Conservative orphan candidate reviews
 
+The review-fix checker separates source-only public references from approved
+reviews. On the 780-path inventory it reports 27 handlers with lexical public
+references and 40 without them; all 67 handler reviews remain unresolved
+without independent approval. These categories are heuristics, not proof of
+reachability, retirement, or absence of other consumers. The CLI has no
+configured approval verifier. The older 40-candidate reviews below remain
+historical source observations, not closure of the other 27 reviews.
+
 Two orphan candidates have additional source-backed reviews:
 `api/membership-renewal-cron.js` and `api/offer-intent-purge.js` are each
 called by their respective scheduled runner using an enabled-only GET to the

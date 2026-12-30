@@ -161,6 +161,71 @@ function hasConsumerCall(source, path, exact = false) {
   });
 }
 
+function executableScriptSources(path, source) {
+  if (typeof source !== 'string') return [];
+  if (!/\.html$/i.test(path)) return [source];
+  const scripts = [];
+  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = scriptPattern.exec(source))) {
+    const commentStart = source.lastIndexOf('<!--', match.index);
+    const commentEnd = commentStart < 0 ? -1 : source.indexOf('-->', commentStart + 4);
+    if (commentStart >= 0 && (commentEnd < 0 || commentEnd > match.index)) continue;
+    const attributes = match[1];
+    if (/\bsrc\s*=/i.test(attributes)) continue;
+    const typeMatch = /\btype\s*=\s*(["']?)([^"' >]+)/i.exec(attributes);
+    const type = typeMatch?.[2]?.toLowerCase();
+    if (type && !/^(?:text\/javascript|application\/javascript|application\/ecmascript|module|text\/ecmascript)$/.test(type)) continue;
+    if (/<!--|-->/u.test(match[2])) continue;
+    scripts.push(match[2]);
+  }
+  return scripts;
+}
+
+function withoutPlainDeadCode(source) {
+  const ranges = [];
+  for (const match of source.matchAll(/(?:if|while)\s*\(\s*(?:false|0)\s*\)\s*\{[^{}]*\}/gi)) {
+    ranges.push([match.index, match.index + match[0].length]);
+  }
+  const declarationPattern = /(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/g;
+  let match;
+  while ((match = declarationPattern.exec(source))) {
+    if (/^.*\bexport\s+/.test(match[0]) || /(?:^|[^\w$])export\s*$/.test(source.slice(Math.max(0, match.index - 20), match.index + 1))) continue;
+    const open = source.indexOf('{', match.index);
+    if (open < 0) continue;
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < source.length; i++) {
+      if (source[i] === '{') depth++;
+      if (source[i] === '}') {
+        depth--;
+        if (depth === 0) { close = i; break; }
+      }
+    }
+    if (close < 0) continue;
+    const name = match[1];
+    const outside = source.slice(0, match.index) + source.slice(close + 1);
+    if (!new RegExp(`\\b${escapeRegExp(name)}\\s*\\(`).test(outside)) ranges.push([match.index, close + 1]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [start, end] of ranges) {
+    if (merged.length && start <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], end);
+    else merged.push([start, end]);
+  }
+  let out = source;
+  for (let i = merged.length - 1; i >= 0; i--) {
+    const [start, end] = merged[i];
+    out = out.slice(0, start) + out.slice(end);
+  }
+  return out;
+}
+
+function hasExecutingConsumerCall(source, apiPath, exact = false, sourcePath = apiPath) {
+  return executableScriptSources(sourcePath, source).some(script =>
+    hasConsumerCall(withoutPlainDeadCode(script), apiPath, exact));
+}
+
 export function inspectRegister({ paths, baselinePaths, baselineTree, register, read, readBaseline, evidencePaths, readEvidence, verifyApproval }) {
   const tracked = new Set(paths);
   const entries = new Map();
@@ -222,6 +287,29 @@ export function inspectRegister({ paths, baselinePaths, baselineTree, register, 
         evidenceCommit: register.evidence_commit ?? BASELINE };
       return verifyApproval(context) === true ? doc : null;
     } catch { return null; }
+  }
+  function independentlyApprovedEvidence(path, handlerPath, route) {
+    if (typeof path !== 'string' || !tracked.has(path) || !evidenceSet?.has(path)
+        || typeof evidenceReader !== 'function' || typeof verifyApproval !== 'function') return false;
+    try {
+      const current = readTracked(path);
+      if (typeof current !== 'string' || current !== evidenceReader(path)) return false;
+      const approvalPath = register.evidence_approvals?.[path];
+      if (typeof approvalPath !== 'string' || approvalPath === path || approvalPath === registerPath
+          || !tracked.has(approvalPath) || !evidenceSet.has(approvalPath)) return false;
+      const approvalSource = readTracked(approvalPath);
+      if (typeof approvalSource !== 'string' || approvalSource !== evidenceReader(approvalPath)) return false;
+      const approval = JSON.parse(approvalSource);
+      if (!approval || Array.isArray(approval) || approval.type !== 'feature-disposition-review-approval'
+          || approval.version !== 1 || approval.evidence_path !== path
+          || approval.evidence_sha256 !== createHash('sha256').update(current).digest('hex')
+          || !nonempty(approval.author) || !nonempty(approval.reviewer)
+          || approval.author.trim() === approval.reviewer.trim()) return false;
+      const context = { approval, approvalPath, approvalSource, evidencePath: path, evidenceSource: current,
+        evidenceCommit: register.evidence_commit ?? BASELINE,
+        handlerPath, consumerPath: path, route };
+      return verifyApproval(context) === true;
+    } catch { return false; }
   }
   const unresolved = { surfaceRequirements: 0, surfaceOwners: 0, capabilityRequirements: 0, capabilityOwners: 0 };
   for (const entry of register.entries) {
@@ -334,23 +422,27 @@ export function inspectRegister({ paths, baselinePaths, baselineTree, register, 
     exclusions.set(exclusion.path, exclusion);
   }
   const unmapped = paths.filter(path => !entries.has(path) && !exclusions.has(path)).sort();
+  const allApiHandlers = paths.filter(path => /^api\/[^/]+\.js$/.test(path)).sort();
   const publicSources = paths.filter(path => /^public\/.*\.(?:html|js|mjs)$/.test(path)
-    && (path.endsWith('.html') ? !/(?:^|\/)(?:tests?|__tests__|fixtures?|mocks?)(?:\/|$)|(?:^|[.\-_])(?:test|spec|mock|fixture)(?:[.\-_]|$)/i.test(path) : operational(path))).map(readTracked);
-  const orphanCandidates = paths.filter(path => /^api\/[^/]+\.js$/.test(path))
-    .filter(path => !publicSources.some(source => hasConsumerCall(source, path))).sort();
-  const unresolvedOrphans = orphanCandidates.filter(path => {
+    && (path.endsWith('.html') ? !/(?:^|\/)(?:tests?|__tests__|fixtures?|mocks?)(?:\/|$)|(?:^|[.\-_])(?:test|spec|mock|fixture)(?:[.\-_]|$)/i.test(path) : operational(path)))
+    .map(path => ({ path, source: readTracked(path) }));
+  const lexicalReferences = allApiHandlers.filter(path =>
+    publicSources.some(item => hasExecutingConsumerCall(item.source, path, false, item.path))).sort();
+  const orphanCandidates = allApiHandlers.filter(path => !lexicalReferences.includes(path)).sort();
+  const unresolvedOrphans = allApiHandlers.filter(path => {
     const review = entries.get(path)?.orphan_review;
     return !review || !nonempty(review.rationale) || !Array.isArray(review.evidence)
       || !review.evidence.length || review.evidence.some(file => typeof file !== 'string' || !tracked.has(file))
       || !review.evidence.some(file => file !== path && file !== registerPath && operational(file)
-        && hasConsumerCall(readTracked(file), path));
+        && hasExecutingConsumerCall(readTracked(file), path, false, file)
+        && independentlyApprovedEvidence(file, path, `/api/${path.slice(4, -3)}`));
   });
   const inventory = immutableEvidence(register.integration_inventory, [registerPath], 'feature-disposition-integration-inventory');
   const integrationVerified = !!(inventory && nonempty(inventory.scope) && Array.isArray(inventory.integrations)
     && (inventory.integrations.length > 0 || nonempty(inventory.absence_basis))
     && inventory.integrations.every(item => item && nonempty(item.name) && nonempty(item.endpoint)
       && typeof item.consumer === 'string' && tracked.has(item.consumer) && operational(item.consumer)
-      && hasConsumerCall(readTracked(item.consumer), item.endpoint, true)));
+      && hasExecutingConsumerCall(readTracked(item.consumer), item.endpoint, true, item.consumer)));
   if (register.integration_inventory !== undefined && !integrationVerified) errors.push('integration_inventory requires independent immutable structured evidence');
   const capabilityInventory = immutableEvidence(register.capability_inventory,
     [registerPath, register.integration_inventory], 'feature-disposition-capability-inventory');
@@ -378,7 +470,7 @@ export function inspectRegister({ paths, baselinePaths, baselineTree, register, 
     completeness, unresolved, capabilities: capabilityIds.size, unresolvedNonfile,
     surfaces: paths.length, total: paths.length, mapped: entries.size,
     excludedCount: exclusions.size, unmappedCount: unmapped.length, excluded: [...exclusions.keys()].sort(), unmapped,
-    orphanCandidates, unresolvedOrphans, errors,
+    orphanCandidates, lexicalReferences, unresolvedOrphans, errors,
   };
 }
 

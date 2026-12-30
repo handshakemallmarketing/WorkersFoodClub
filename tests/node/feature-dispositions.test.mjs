@@ -14,7 +14,7 @@ const entry = {
 const sourcePath = entry.requirement_source;
 const status = 'status: WORKING_BASELINE_NOT_LAUNCH_AUTHORIZATION\n';
 const paths = ['api/example.js', 'api/other.js', 'public/index.html', sourcePath, 'backup/Dockerfile', 'public/site.css'];
-const files = { [sourcePath]: `${status}- id: UC-01\n`, 'public/index.html': 'fetch("/api/example")' };
+const files = { [sourcePath]: `${status}- id: UC-01\n`, 'public/index.html': '<script>fetch("/api/example")</script>' };
 const inspect = (entries = [], options = {}) => inspectRegister({
   paths, baselinePaths: paths.slice(0, -1), baselineTree: BASELINE_TREE,
   register: { baseline: BASELINE, baseline_tree: BASELINE_TREE, entries, exclusions: [] },
@@ -76,35 +76,98 @@ test('duplicate and untracked entries fail', () => {
 
 test('route matching rejects prefixes and accepts exact route with query', () => {
   for (const text of ['/api/example-other', '/api/example2', '/api/example/sub', '/other/api/example']) {
-    const result = inspect([entry], { read: path => path === 'public/index.html' ? `fetch("${text}")` : files[path] ?? '' });
+    const result = inspect([entry], { read: path => path === 'public/index.html' ? `<script>fetch("${text}")</script>` : files[path] ?? '' });
     assert.ok(result.orphanCandidates.includes('api/example.js'), text);
   }
-  const result = inspect([entry], { read: path => path === 'public/index.html' ? 'fetch("/api/example?x=1")' : files[path] ?? '' });
+  const result = inspect([entry], { read: path => path === 'public/index.html' ? '<script>fetch("/api/example?x=1")</script>' : files[path] ?? '' });
   assert.ok(!result.orphanCandidates.includes('api/example.js'));
+  assert.ok(result.lexicalReferences.includes('api/example.js'));
+});
+
+test('inert HTML and plainly dead functions cannot clear orphan reviews', () => {
+  for (const content of [
+    '<p>fetch("/api/example")</p>',
+    '<script type="text/plain">fetch("/api/example")</script>',
+    '<script src="/app.js">fetch("/api/example")</script>',
+    '<script><!-- fetch("/api/example") //--></script>',
+    '<!-- <script>fetch("/api/example")</script> -->',
+    '<script>if(false){fetch("/api/example")}</script>',
+  ]) {
+    const result = inspect([entry], { read: path => path === 'public/index.html' ? content : files[path] ?? '' });
+    assert.ok(result.orphanCandidates.includes('api/example.js'), content);
+  }
+  const orphan = { ...entry, path: 'api/other.js',
+    orphan_review: { rationale: 'Consumer verified', evidence: ['workers/consumer.mjs'] } };
+  const dead = inspect([orphan], {
+    paths: [...paths, 'workers/consumer.mjs'],
+    read: path => path === 'workers/consumer.mjs'
+      ? 'function neverCalled(){fetch("/api/other")}'
+      : files[path] ?? '',
+  });
+  assert.deepEqual(dead.unresolvedOrphans, ['api/example.js', 'api/other.js']);
+});
+
+test('orphan review closure requires independently approved immutable evidence', () => {
+  const orphan = { ...entry, path: 'api/other.js',
+    orphan_review: { rationale: 'Consumer verified', evidence: ['workers/consumer.mjs'] } };
+  const approvalPath = 'workers/consumer-approval.json';
+  const evidence = 'export async function refresh(){return fetch("/api/other")}';
+  const approval = { type: 'feature-disposition-review-approval', version: 1,
+    evidence_path: 'workers/consumer.mjs', evidence_sha256: createHash('sha256').update(evidence).digest('hex'),
+    author: 'synthetic-author', reviewer: 'synthetic-reviewer' };
+  const fixtureFiles = { ...files, 'workers/consumer.mjs': evidence,
+    [approvalPath]: JSON.stringify(approval) };
+  const register = { baseline: BASELINE, baseline_tree: BASELINE_TREE, entries: [orphan],
+    exclusions: [], evidence_approvals: { 'workers/consumer.mjs': approvalPath } };
+  const baseOptions = { paths: [...paths, 'workers/consumer.mjs', approvalPath],
+    baselinePaths: [...paths, 'workers/consumer.mjs', approvalPath],
+    register, read: path => fixtureFiles[path] ?? '',
+    readBaseline: path => fixtureFiles[path] ?? '',
+  };
+  assert.deepEqual(inspect([orphan], baseOptions).unresolvedOrphans, ['api/example.js', 'api/other.js']);
+  assert.deepEqual(inspect([orphan], { ...baseOptions,
+    verifyApproval: context => context.handlerPath === 'api/other.js'
+      && context.consumerPath === 'workers/consumer.mjs'
+      && context.route === '/api/other'
+      && context.approval.evidence_path === 'workers/consumer.mjs'
+  }).unresolvedOrphans, ['api/example.js']);
+  assert.deepEqual(inspect([orphan], { ...baseOptions,
+    verifyApproval: context => context.handlerPath === 'api/example.js'
+  }).unresolvedOrphans, ['api/example.js', 'api/other.js']);
+  const commentedEvidence = '<!-- <script>fetch("/api/other")</script> -->';
+  const commentedFiles = { ...fixtureFiles, 'workers/consumer.mjs': commentedEvidence };
+  const commentedApproval = { ...approval,
+    evidence_sha256: createHash('sha256').update(commentedEvidence).digest('hex') };
+  commentedFiles[approvalPath] = JSON.stringify(commentedApproval);
+  assert.deepEqual(inspect([orphan], { ...baseOptions,
+    read: path => commentedFiles[path] ?? '',
+    readBaseline: path => commentedFiles[path] ?? '',
+    verifyApproval: () => true,
+  }).unresolvedOrphans, ['api/example.js', 'api/other.js']);
 });
 
 test('orphan review needs independent tracked source referencing the exact route', () => {
   const orphan = { ...entry, path: 'api/other.js' };
   const review = evidence => ({ ...orphan, orphan_review: { rationale: 'Consumer verified', evidence } });
   for (const evidence of [[], ['missing'], ['api/other.js'], [sourcePath], ['public/index.html']]) {
-    assert.deepEqual(inspect([review(evidence)]).unresolvedOrphans, ['api/other.js']);
+    assert.deepEqual(inspect([review(evidence)]).unresolvedOrphans, ['api/example.js', 'api/other.js']);
   }
   const testOnly = inspect([review(['tests/consumer.test.mjs'])], {
     paths: [...paths, 'tests/consumer.test.mjs'],
     read: path => path === 'tests/consumer.test.mjs' ? 'fetch("/api/other")' : files[path] ?? '',
   });
-  assert.deepEqual(testOnly.unresolvedOrphans, ['api/other.js']);
+  assert.deepEqual(testOnly.unresolvedOrphans, ['api/example.js', 'api/other.js']);
   const result = inspect([review(['workers/consumer.mjs'])], {
     paths: [...paths, 'workers/consumer.mjs'],
     read: path => path === 'workers/consumer.mjs' ? 'fetch("/api/other")' : files[path] ?? '',
   });
-  assert.deepEqual(result.unresolvedOrphans, []);
+  assert.deepEqual(result.unresolvedOrphans, ['api/example.js', 'api/other.js']);
   for (const content of ['const claim = "/api/other";', '// fetch("/api/other")', '/*\nfetch("/api/other")\n*/', 'const claim = `fetch("/api/other")`']) {
     const attestation = inspect([review(['workers/consumer.mjs'])], {
       paths: [...paths, 'workers/consumer.mjs'],
       read: path => path === 'workers/consumer.mjs' ? content : files[path] ?? '',
     });
-    assert.deepEqual(attestation.unresolvedOrphans, ['api/other.js'], content);
+    assert.deepEqual(attestation.unresolvedOrphans, ['api/example.js', 'api/other.js'], content);
   }
   for (const content of ['// fetch("/api/example")', '/* fetch("/api/example") */', '<!-- fetch("/api/example") -->']) {
     const commented = inspect([entry], { read: path => path === 'public/index.html' ? content : files[path] ?? '' });
@@ -141,6 +204,7 @@ test('orphan review needs independent tracked source referencing the exact route
       };
       const approvalPaths = Object.fromEntries([authorityPath, integrationsPath, capabilitiesPath]
         .map(path => [path, path.replace('.json', '-approval.json')]));
+      approvalPaths[publicPath] = 'evidence/public-client-approval.json';
       for (const [path, approvalPath] of Object.entries(approvalPaths)) {
         allFiles[approvalPath] = JSON.stringify({ type: 'feature-disposition-review-approval', version: 1,
           evidence_path: path, evidence_sha256: createHash('sha256').update(allFiles[path]).digest('hex'),
@@ -149,7 +213,11 @@ test('orphan review needs independent tracked source referencing the exact route
       const fixturePaths = Object.keys(allFiles);
       const register = { baseline: BASELINE, baseline_tree: BASELINE_TREE, integration_inventory: integrationsPath,
         capability_inventory: capabilitiesPath, capabilities: [capability], evidence_approvals: approvalPaths,
-        entries: [apiPath, publicPath].map(path => ({ ...common, path, evidence: [path, sourcePath] })),
+        entries: [apiPath, publicPath].map(path => ({
+          ...common, path, evidence: [path, sourcePath],
+          ...(path === apiPath ? { orphan_review: { rationale: 'Synthetic approved consumer',
+            evidence: [publicPath] } } : {}),
+        })),
         exclusions: [sourcePath, authorityPath, integrationsPath, capabilitiesPath, ...Object.values(approvalPaths)]
           .map(path => ({ path, rationale: 'reference document', classification: 'documentation' })) };
       return { paths: fixturePaths, baselinePaths: [...fixturePaths], baselineTree: BASELINE_TREE, register,
@@ -187,9 +255,9 @@ test('orphan review needs independent tracked source referencing the exact route
       const { status, report } = runFixture(completeFixture());
       assert.equal(status, 0);
       assert.deepEqual(Object.values(report.completeness), [true, true, true, true, true, true]);
-      assert.equal(report.total, 9);
+      assert.equal(report.total, 10);
       assert.equal(report.mapped, 2);
-      assert.equal(report.excludedCount, 7);
+      assert.equal(report.excludedCount, 8);
       assert.equal(report.unmappedCount, 0);
       assert.equal(report.capabilities, 1);
       assert.equal(report.unresolvedNonfile, 0);
