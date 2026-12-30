@@ -27,9 +27,9 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After B04, the checker counts **778 tracked paths**: 261 registered, 0 excluded,
-and 517 without entries or exclusions. The register includes 228 non-file
-capabilities; all 228 have unresolved owner evidence, and 227 have unresolved
+After B05, the checker counts **778 tracked paths**: 319 registered, 0 excluded,
+and 459 without entries or exclusions. The register includes 232 non-file
+capabilities; all 232 have unresolved owner evidence, and 231 have unresolved
 requirement status. The conservative API scan still reports 40 candidates, all
 unresolved. These counts do not establish completeness of external or non-file
 discovery and are not comparable to the earlier 506-path scan.
@@ -473,6 +473,25 @@ were used against the documentation changes before a continuation commit:
   tests were not run; `pg` was absent in the earlier attempt and no scratch
   database was provisioned. No CodeQL, hosted Actions approval or independent
   verification is claimed for this documentation continuation.
+
+### WFC-CONS-005A B05 — configuration, jobs, workflows, scripts and integrations
+
+Processed 60/60 manifest paths: 58 new entries plus the two
+`ops/jobs/*.railway.json` files registered earlier. Registered paths moved from
+261 to 319; excluded stayed 0; unmapped moved from 517 to 459; capabilities 228
+to 232; orphan candidates stayed 40. Owners and requirement authority are
+unresolved. Evidence is tracked source only: run history, repository protection
+settings, hosted variables and provider state were not inspected.
+
+Findings for owner review (no workflow, script or configuration changed):
+
+- `conformance.yml` runs the J20 database check only for one named branch, and
+  its deployment-status steps run only for named older branches.
+- The browser regression workflow runs only for pull request 186, so it gives no
+  general browser regression cover.
+- Several workflows still target the earlier hosting provider. They are recorded
+  as RETIRE-CANDIDATE or CONTAIN; nothing was disabled or removed.
+- Scheduled job files are prepared, without evidenced activation.
 
 ### WFC-CONS-005A B04 — database, migrations, recovery and durability
 

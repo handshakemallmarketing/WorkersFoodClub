@@ -4808,6 +4808,1193 @@
         "worker-app/source/cloudflare/PROVENANCE.md",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml"
       ]
+    },
+    {
+      "path": ".github/workflows/conformance.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Required checks use ephemeral PostgreSQL.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by every push and pull request.",
+      "effects": "Runs checks and database tests on CI-local services.",
+      "disposition": "REPAIR",
+      "rationale": "Keep the gate. The J20 database check and hosted deployment-status steps run only for named older branches; the status steps refer to the earlier host.",
+      "evidence": [
+        ".github/workflows/conformance.yml",
+        "package.json",
+        "scripts/test-j20-postgres-durability.sh",
+        "scripts/wait-for-vercel-status.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/enrollment-member-record-certification.yml",
+      "requirement": "UC-01",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Focused enrollment contract tests.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by pull requests touching listed enrollment paths.",
+      "effects": "Runs tests only.",
+      "disposition": "CONSOLIDATE",
+      "rationale": "Overlaps the kernel test run in conformance; retain until equivalence is confirmed.",
+      "evidence": [
+        ".github/workflows/enrollment-member-record-certification.yml",
+        "tests/node/enrollment-member-record-contract.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/pr186-browser-regression.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Synthetic local browser suites.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by pull requests to main, with the job limited to pull request 186.",
+      "effects": "Runs browser tests only for that one pull request.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "A one-off condition means it gives no general regression cover; move suites to a general gate before any retirement.",
+      "evidence": [
+        ".github/workflows/pr186-browser-regression.yml",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/production-access-v2-ci.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Access must fail closed and pushes cannot self-authorize.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by pull requests touching access-control paths.",
+      "effects": "Runs tests and static assertions.",
+      "disposition": "KEEP",
+      "rationale": "Containment regression gate; some assertions name the earlier host.",
+      "evidence": [
+        ".github/workflows/production-access-v2-ci.yml",
+        "scripts/check-production-authorization-workflows.mjs",
+        "tests/node/sw1-production-access-v2.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/production-access-v2-containment.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Containment turns application access off.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Changes hosted production configuration and redeploys.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Targets the earlier hosting provider, which repository release controls describe as retired; disable or retire only by an authorized owner.",
+      "evidence": [
+        ".github/workflows/production-access-v2-containment.yml",
+        "scripts/railway-release-control.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/production-access-v2-recovery-guard.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Non-success forces access off.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by completion of named recovery or activation workflows.",
+      "effects": "Changes hosted production configuration and redeploys.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Targets the earlier hosting provider, which repository release controls describe as retired; disable or retire only by an authorized owner.",
+      "evidence": [
+        ".github/workflows/production-access-v2-recovery-guard.yml",
+        "scripts/railway-release-control.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/production-access-v2-recovery.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Bounded authorization and exact candidate checks.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Can change hosted production configuration and deploy.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Targets the earlier hosting provider, which repository release controls describe as retired; disable or retire only by an authorized owner.",
+      "evidence": [
+        ".github/workflows/production-access-v2-recovery.yml",
+        "scripts/railway-release-control.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/production-application-access-activation.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Bounded authorization, verification and rollback.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by a push to a dedicated activation branch with an exact commit message.",
+      "effects": "Can activate production application access on the earlier host.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Targets the earlier hosting provider, which repository release controls describe as retired; disable or retire only by an authorized owner.",
+      "evidence": [
+        ".github/workflows/production-application-access-activation.yml",
+        "scripts/railway-release-control.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/railway-identity-config-preflight.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Checks required variable names only.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Reads service variable names through the release controller.",
+      "disposition": "KEEP",
+      "rationale": "Current-host preflight; production target fields are not yet approved.",
+      "evidence": [
+        ".github/workflows/railway-identity-config-preflight.yml",
+        "scripts/railway-release-control.mjs",
+        "config/release-targets.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/railway-production-access-containment.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Targets come only from the committed target file; unapproved targets refuse.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Can write an off setting and redeploy on the current host.",
+      "disposition": "CONTAIN",
+      "rationale": "Production-affecting control; keep operator-gated.",
+      "evidence": [
+        ".github/workflows/railway-production-access-containment.yml",
+        "scripts/railway-release-control.mjs",
+        "config/release-targets.json",
+        "tests/node/railway-release-control.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc2-paystack-provider-rehearsal.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Test provider only against a named preview.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Calls a test payment provider through a preview deployment and uploads evidence.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Depends on the earlier preview host.",
+      "evidence": [
+        ".github/workflows/rc2-paystack-provider-rehearsal.yml",
+        "scripts/test-paystack-provider-rehearsal.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc2-preview-http-rehearsal.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Destructive tests use isolated databases only.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Prints a retirement notice and performs no rehearsal.",
+      "disposition": "ARCHIVE",
+      "rationale": "Explicitly retired placeholder.",
+      "evidence": [
+        ".github/workflows/rc2-preview-http-rehearsal.yml",
+        "scripts/test-preview-http-rehearsal.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc3-binding-integrity.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Orphan identity bindings are rejected.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by a named branch push or pull requests touching identity binding migrations.",
+      "effects": "Applies migrations and test rows to a CI-local database.",
+      "disposition": "KEEP",
+      "rationale": "Referential integrity proof for identity binding.",
+      "evidence": [
+        ".github/workflows/rc3-binding-integrity.yml",
+        "packages/durability/sql/008_identity_binding_referential_integrity.sql",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc3-production-access-rollback-rehearsal.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Rollback must fail closed.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch or an exact commit message on a named branch.",
+      "effects": "Sends requests to a named production deployment.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Rehearsal for the earlier host.",
+      "evidence": [
+        ".github/workflows/rc3-production-access-rollback-rehearsal.yml",
+        "scripts/test-production-access-rollback.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc3-production-identity-config-preflight.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Values are not exposed.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by an exact commit message on a named branch.",
+      "effects": "Pulls hosted configuration to check required names.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Uses the earlier host tooling.",
+      "evidence": [
+        ".github/workflows/rc3-production-identity-config-preflight.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc3-production-identity-rehearsal.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Explicit target and commit; authority boundaries fail closed.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Sends authenticated test requests to a named deployment.",
+      "disposition": "CONTAIN",
+      "rationale": "Manual production-facing test; keep owner-gated.",
+      "evidence": [
+        ".github/workflows/rc3-production-identity-rehearsal.yml",
+        "scripts/test-production-identity-rehearsal.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/rc3-residual-binding-deny-rehearsal.yml",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Explicit bounded target and mode.",
+      "actor": "Repository contributor or workflow operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "GitHub Actions; trigger definition is tracked, run history and protection settings were not reviewed.",
+      "consumer": "Triggered by manual dispatch.",
+      "effects": "Sends authenticated requests to a named deployment.",
+      "disposition": "CONTAIN",
+      "rationale": "Manual production-facing test; destination assumptions reflect the earlier host.",
+      "evidence": [
+        ".github/workflows/rc3-residual-binding-deny-rehearsal.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".gitignore",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Generated dependencies and builds stay untracked.",
+      "actor": "Developer.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "Git.",
+      "effects": "Affects version control only.",
+      "disposition": "KEEP",
+      "rationale": "Repository hygiene.",
+      "evidence": [
+        ".gitignore",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "config/release-targets.json",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Reviewed-change-only targets; empty fields refuse.",
+      "actor": "Release reviewer.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Current hosting provider.",
+      "consumer": "scripts/railway-release-control.mjs.",
+      "effects": "Selects release control targets.",
+      "disposition": "CONTAIN",
+      "rationale": "Production target is incomplete by design until approved.",
+      "evidence": [
+        "config/release-targets.json",
+        "scripts/railway-release-control.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "neon.ts",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "No configured behavior.",
+      "actor": "Developer.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "No tracked importer found.",
+      "effects": "Exports an empty provider configuration.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "No importer found; confirm no external tool reads it.",
+      "evidence": [
+        "neon.ts",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "ops/certify-runner/Dockerfile",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Temporary runner, not the application runtime.",
+      "actor": "Test operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Test environment only.",
+      "consumer": "A test certification service.",
+      "effects": "Builds a browser certification image.",
+      "disposition": "CONTAIN",
+      "rationale": "Comment says the service is deleted after certification; current existence was not checked.",
+      "evidence": [
+        "ops/certify-runner/Dockerfile",
+        "tests/node/certify-hosted.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "ops/certify-runner/entrypoint.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Idle unless an explicit mode is set; cleanup refuses outside test.",
+      "actor": "Test operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Test environment only.",
+      "consumer": "Certification runner image.",
+      "effects": "Runs certification or removes injected triggers.",
+      "disposition": "CONTAIN",
+      "rationale": "Database-affecting test control.",
+      "evidence": [
+        "ops/certify-runner/entrypoint.mjs",
+        "ops/certify-runner/Dockerfile",
+        "scripts/certify-hosted.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "ops/jobs/README.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Activation is a separate approval.",
+      "actor": "Job operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Current hosting provider.",
+      "consumer": "Job operator.",
+      "effects": "Documentation only.",
+      "disposition": "KEEP",
+      "rationale": "Records prepared, unscheduled jobs; live state not verified.",
+      "evidence": [
+        "ops/jobs/README.md",
+        "config/jobs.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "package.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Pinned package manager and Node version.",
+      "actor": "Developer, CI and host.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "Package manager, CI and host.",
+      "effects": "Defines start, build, test, check and migrate commands.",
+      "disposition": "KEEP",
+      "rationale": "Root manifest and entry point.",
+      "evidence": [
+        "package.json",
+        "server/index.mjs",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Frozen lockfile in CI.",
+      "actor": "Package manager.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "CI install.",
+      "effects": "Pins dependency resolution.",
+      "disposition": "KEEP",
+      "rationale": "Reproducible installs; not a vulnerability review.",
+      "evidence": [
+        "pnpm-lock.yaml",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Declares workspaces.",
+      "actor": "Package manager.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "pnpm.",
+      "effects": "Selects workspace packages.",
+      "disposition": "KEEP",
+      "rationale": "One listed glob may have no tracked packages.",
+      "evidence": [
+        "pnpm-workspace.yaml",
+        "package.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/certify-hosted.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Refuses the Live environment and unexpected targets.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated test environment only.",
+      "consumer": "Certification runner and browser suites.",
+      "effects": "Writes synthetic rows to the test database, runs browser checks and removes synthetic data.",
+      "disposition": "CONTAIN",
+      "rationale": "Database-writing certification restricted to the test environment.",
+      "evidence": [
+        "scripts/certify-hosted.mjs",
+        "tests/node/certify-hosted.test.mjs",
+        "ops/certify-runner/entrypoint.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-canon.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Canon counts, identifiers, statuses and proof paths must be valid.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json canon:check and CI.",
+      "effects": "Read-only validation.",
+      "disposition": "KEEP",
+      "rationale": "Canon gate; a status value is not behavioral proof.",
+      "evidence": [
+        "scripts/check-canon.mjs",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-feature-dispositions.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Strict mode fails while evidence is incomplete.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json features scripts.",
+      "effects": "Reads tracked files and git history and prints a report.",
+      "disposition": "KEEP",
+      "rationale": "This register checker; not yet a CI gate.",
+      "evidence": [
+        "scripts/check-feature-dispositions.mjs",
+        "package.json",
+        "tests/node/feature-dispositions.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-journey-truth-matrix.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Journey statuses require evidence.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json journeys:check and CI.",
+      "effects": "Read-only validation.",
+      "disposition": "KEEP",
+      "rationale": "Matrix gate.",
+      "evidence": [
+        "scripts/check-journey-truth-matrix.mjs",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "tests/node/journey-truth-matrix-gate.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-production-authorization-workflows.mjs",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Pushes must not authorize their own commits.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json and CI.",
+      "effects": "Read-only workflow analysis.",
+      "disposition": "KEEP",
+      "rationale": "Authorization boundary gate.",
+      "evidence": [
+        "scripts/check-production-authorization-workflows.mjs",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "tests/node/production-authorization-boundary.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-traceability.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Traceability must match canon and release index.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json and CI.",
+      "effects": "Read-only validation.",
+      "disposition": "KEEP",
+      "rationale": "Consistency gate; it does not verify runtime behavior.",
+      "evidence": [
+        "scripts/check-traceability.mjs",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/failure-injection.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Triggers are scoped to one synthetic membership of one run.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated test database only.",
+      "consumer": "Certification runner and tests.",
+      "effects": "Creates and drops database triggers and functions.",
+      "disposition": "CONTAIN",
+      "rationale": "Test-only fault injection that must not reach Live.",
+      "evidence": [
+        "scripts/failure-injection.mjs",
+        "tests/node/failure-injection.test.mjs",
+        "ops/certify-runner/entrypoint.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/migrate.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Ordered, checksummed, locked migrations.",
+      "actor": "Migration operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Database selected by configuration.",
+      "consumer": "package.json migrate and CI.",
+      "effects": "Changes database schema and writes migration records.",
+      "disposition": "KEEP",
+      "rationale": "Sole tracked schema migration runner; approval and ownership are unresolved.",
+      "evidence": [
+        "scripts/migrate.mjs",
+        "package.json",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/railway-release-control.mjs",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Committed targets only; mismatch or unapproved target refuses.",
+      "actor": "Authorized release operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Current hosting provider.",
+      "consumer": "Railway workflows.",
+      "effects": "Reads and can change hosted variables and redeploy.",
+      "disposition": "CONTAIN",
+      "rationale": "Current-host release control with production effect.",
+      "evidence": [
+        "scripts/railway-release-control.mjs",
+        ".github/workflows/railway-production-access-containment.yml",
+        "config/release-targets.json",
+        "tests/node/railway-release-control.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-j20-postgres-durability.sh",
+      "requirement": "UC-05",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Active catalog chains cannot become inconsistent under concurrency.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conformance conditional step.",
+      "effects": "Writes catalog test rows to a test database.",
+      "disposition": "REPAIR",
+      "rationale": "Useful invariant, but CI runs it only for one named branch.",
+      "evidence": [
+        "scripts/test-j20-postgres-durability.sh",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-paystack-provider-rehearsal.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Test provider and exact preview commit.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Manual rehearsal workflow.",
+      "effects": "Calls a test provider through a preview deployment.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Bound to the earlier preview host.",
+      "evidence": [
+        "scripts/test-paystack-provider-rehearsal.mjs",
+        ".github/workflows/rc2-paystack-provider-rehearsal.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-postgres-adapter-race.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Concurrent claims must have one winner.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conformance.",
+      "effects": "Writes and deletes rows in a CI database.",
+      "disposition": "KEEP",
+      "rationale": "Concurrency proof for the package adapters, which routes do not necessarily use.",
+      "evidence": [
+        "scripts/test-postgres-adapter-race.mjs",
+        ".github/workflows/conformance.yml",
+        "packages/durability/src/postgres.ts",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-postgres-backup-restore.sh",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Restore target is isolated.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conformance.",
+      "effects": "Creates and drops a scratch database.",
+      "disposition": "KEEP",
+      "rationale": "Rehearsal only; not proof of a deployed restore.",
+      "evidence": [
+        "scripts/test-postgres-backup-restore.sh",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-postgres-durability.sh",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Database invariants and replay safety.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conformance.",
+      "effects": "Applies migrations and writes and deletes test rows.",
+      "disposition": "KEEP",
+      "rationale": "Main database invariant proof.",
+      "evidence": [
+        "scripts/test-postgres-durability.sh",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-preview-http-rehearsal.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Mutating hosted rehearsal is retired.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Preview certification test.",
+      "effects": "Throws immediately; no network or data effect.",
+      "disposition": "ARCHIVE",
+      "rationale": "Retired stub checked by a test.",
+      "evidence": [
+        "scripts/test-preview-http-rehearsal.mjs",
+        "tests/node/preview-readonly-certification.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-production-access-rollback.mjs",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Explicit URL and commit.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Rollback rehearsal workflow.",
+      "effects": "Sends HTTP requests to a deployment.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Used by an earlier-host rehearsal.",
+      "evidence": [
+        "scripts/test-production-access-rollback.mjs",
+        ".github/workflows/rc3-production-access-rollback-rehearsal.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/test-production-identity-rehearsal.mjs",
+      "requirement": "UC-17",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Member and operator authority stay separate.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Identity rehearsal workflow.",
+      "effects": "Sends authenticated HTTP requests to a named deployment.",
+      "disposition": "CONTAIN",
+      "rationale": "Manual production-facing test.",
+      "evidence": [
+        "scripts/test-production-identity-rehearsal.mjs",
+        ".github/workflows/rc3-production-identity-rehearsal.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/verify-migration-manifest.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Migration checksums must match the manifest.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "package.json and CI.",
+      "effects": "Read-only validation.",
+      "disposition": "KEEP",
+      "rationale": "Migration immutability gate.",
+      "evidence": [
+        "scripts/verify-migration-manifest.mjs",
+        "package.json",
+        "packages/durability/sql/MANIFEST.sha256",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/verify-railway-release.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Read-only exact commit check; authorizes nothing.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Named hosted deployment.",
+      "consumer": "Certification runner and tests.",
+      "effects": "Reads build information, optionally after a test site-gate sign-in.",
+      "disposition": "KEEP",
+      "rationale": "Detects a wrong running build.",
+      "evidence": [
+        "scripts/verify-railway-release.mjs",
+        "tests/node/verify-railway-release.test.mjs",
+        "scripts/certify-hosted.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/wait-for-vercel-status.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Waits for a deployment status from the earlier host.",
+      "actor": "Developer or CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conditional conformance step.",
+      "effects": "Reads commit statuses.",
+      "disposition": "RETIRE-CANDIDATE",
+      "rationale": "Referenced only by branch-specific conformance steps.",
+      "evidence": [
+        "scripts/wait-for-vercel-status.mjs",
+        ".github/workflows/conformance.yml",
+        "lib/vercel-status-policy.js",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "tsconfig.build.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Strict package compilation.",
+      "actor": "Build.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "build and typecheck scripts.",
+      "effects": "Emits dist output.",
+      "disposition": "KEEP",
+      "rationale": "Build and typecheck configuration.",
+      "evidence": [
+        "tsconfig.build.json",
+        "package.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "tsconfig.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Strict editor configuration.",
+      "actor": "Developer tooling.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "Editor tooling.",
+      "effects": "No emitted output in the tracked scripts.",
+      "disposition": "CONSOLIDATE",
+      "rationale": "Overlaps the build configuration; confirm editor use.",
+      "evidence": [
+        "tsconfig.json",
+        "tsconfig.build.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "vitest.config.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Restricts the runner to fixture tests.",
+      "actor": "Test runner.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository build and development.",
+      "consumer": "package.json test.",
+      "effects": "Selects tests.",
+      "disposition": "KEEP",
+      "rationale": "Node tests run through a separate script.",
+      "evidence": [
+        "vitest.config.mjs",
+        "package.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/.dockerignore",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Excludes tests and dependencies.",
+      "actor": "Image builder.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Club web application on a Node host with PostgreSQL; deployment was not verified.",
+      "consumer": "worker-app image build.",
+      "effects": "Affects image contents only.",
+      "disposition": "KEEP",
+      "rationale": "Packaging.",
+      "evidence": [
+        "worker-app/.dockerignore",
+        "worker-app/Dockerfile",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/Dockerfile",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Non-root runtime with production dependencies.",
+      "actor": "Host image builder.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Club web application on a Node host with PostgreSQL; deployment was not verified.",
+      "consumer": "Host building this directory.",
+      "effects": "Builds and starts the club server.",
+      "disposition": "KEEP",
+      "rationale": "Uses npm ci against a package lock distinct from the root workspace lock.",
+      "evidence": [
+        "worker-app/Dockerfile",
+        "worker-app/package.json",
+        "worker-app/package-lock.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/package-lock.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Locks image dependencies.",
+      "actor": "Package manager.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Club web application on a Node host with PostgreSQL; deployment was not verified.",
+      "consumer": "worker-app image build.",
+      "effects": "Pins image installs.",
+      "disposition": "CONSOLIDATE",
+      "rationale": "A second lockfile can drift from the root lock.",
+      "evidence": [
+        "worker-app/package-lock.json",
+        "worker-app/Dockerfile",
+        "pnpm-lock.yaml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/package.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Declares start, test and dependencies.",
+      "actor": "Developer and host.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Club web application on a Node host with PostgreSQL; deployment was not verified.",
+      "consumer": "Image build and CI.",
+      "effects": "Selects runtime dependencies.",
+      "disposition": "KEEP",
+      "rationale": "Application manifest.",
+      "evidence": [
+        "worker-app/package.json",
+        ".github/workflows/conformance.yml",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/shim.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Dialect differences are rewritten explicitly; rate limits are in memory.",
+      "actor": "Club server.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Club web application on a Node host with PostgreSQL; deployment was not verified.",
+      "consumer": "worker-app/server.mjs.",
+      "effects": "Reads and writes the database and object storage and sends email when configured.",
+      "disposition": "KEEP",
+      "rationale": "External integration adapter; in-memory limits assume one instance.",
+      "evidence": [
+        "worker-app/shim.mjs",
+        "worker-app/server.mjs",
+        "worker-app/test/app.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/source/cloudflare/wrangler.jsonc",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Describes the earlier edge deployment.",
+      "actor": "Earlier deployment operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Earlier edge provider.",
+      "consumer": "Manual deployment tooling only.",
+      "effects": "If deployed manually, would change routes and bindings of the earlier site.",
+      "disposition": "ARCHIVE",
+      "rationale": "Historical source; do not deploy. Whether that site still serves was not checked.",
+      "evidence": [
+        "worker-app/source/cloudflare/wrangler.jsonc",
+        "worker-app/source/cloudflare/PROVENANCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/tools/migrate-d1.mjs",
+      "requirement": "UC-01",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Dry run by default; existing rows are not overwritten; sessions and tokens are not migrated.",
+      "actor": "Migration operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Database selected by configuration.",
+      "consumer": "CI rehearsal and manual operator.",
+      "effects": "With apply, inserts account and content rows and crosswalk records.",
+      "disposition": "CONTAIN",
+      "rationale": "Personal-data migration tool; execution needs separate approval.",
+      "evidence": [
+        "worker-app/tools/migrate-d1.mjs",
+        "worker-app/test/migration.test.mjs",
+        "docs/consolidation/MIGRATION.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/tools/port-worker.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Source hash and exact edits are checked.",
+      "actor": "Developer and CI.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Developer machine or CI.",
+      "consumer": "Conformance check.",
+      "effects": "Writes the generated server worker, or only compares with check mode.",
+      "disposition": "KEEP",
+      "rationale": "Keeps the generated runtime reproducible.",
+      "evidence": [
+        "worker-app/tools/port-worker.mjs",
+        ".github/workflows/conformance.yml",
+        "worker-app/source/cloudflare/PROVENANCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "worker-app/tools/synthetic-d1.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Only invented data.",
+      "actor": "Tests.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Test only.",
+      "consumer": "Migration tests.",
+      "effects": "Returns in-memory fake records.",
+      "disposition": "KEEP",
+      "rationale": "Rehearsal fixture.",
+      "evidence": [
+        "worker-app/tools/synthetic-d1.mjs",
+        "worker-app/test/migration.test.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     }
   ],
   "capabilities": [
@@ -6721,6 +7908,85 @@
         "docs/business-logic-v2/master-journey-truth-matrix.yaml",
         "docs/consolidation/OPERATIONAL_GAPS.md",
         "tests/node/railway-job-config.test.mjs"
+      ]
+    },
+    {
+      "id": "b05-object-storage",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Credentials come from configuration.",
+      "actor": "External provider or platform operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "External object storage.",
+      "consumer": "Club server and backup jobs.",
+      "effects": "Stores and reads item images and backup files.",
+      "disposition": "KEEP",
+      "rationale": "External object storage; account, bucket ownership and retention are unresolved.",
+      "evidence": [
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+        "worker-app/shim.mjs",
+        "backup/run.sh"
+      ]
+    },
+    {
+      "id": "b05-email-api",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Send only with configured credentials.",
+      "actor": "External provider or platform operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "External email provider.",
+      "consumer": "Club server and backup alerts.",
+      "effects": "Sends email through an external API.",
+      "disposition": "KEEP",
+      "rationale": "Sender ownership and delivery evidence are unresolved.",
+      "evidence": [
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+        "worker-app/shim.mjs",
+        "backup/alert.sh"
+      ]
+    },
+    {
+      "id": "b05-scheduler",
+      "requirement": "UC-04",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "One scheduler owner per job; activation separately approved.",
+      "actor": "External provider or platform operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Hosting scheduler.",
+      "consumer": "No active scheduled service is evidenced.",
+      "effects": "Would call renewal and purge endpoints.",
+      "disposition": "CONTAIN",
+      "rationale": "Prepared configuration without evidenced activation.",
+      "evidence": [
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+        "config/jobs.json",
+        "ops/jobs/README.md"
+      ]
+    },
+    {
+      "id": "b05-hosted-ci-settings",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Branch protection and environment approvals are outside the tree.",
+      "actor": "External provider or platform operator.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository hosting settings.",
+      "consumer": "No tracked record of current settings.",
+      "effects": "Gates merges and environment jobs.",
+      "disposition": "MISSING",
+      "rationale": "Tracked files cannot show repository protection or environment reviewer settings.",
+      "evidence": [
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+        ".github/workflows/conformance.yml"
       ]
     }
   ]
