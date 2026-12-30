@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the second business-logic-v2 documentation sub-batch, the checker counts **778 tracked paths**:
-750 registered, 0 excluded, and 28 (all under `docs/`) without entries or
+After the first consolidation documentation sub-batch, the checker counts **778 tracked paths**:
+764 registered, 0 excluded, and 14 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -124,6 +124,12 @@ system/data ownership. The older external-services amendment's enrollment
 sequence omits the later verify-before-provision decision declared in
 BLV2-DEC-031 and AUTH-MEMBERSHIP-001; the policy owner must reconcile the
 documents without treating this inventory as independent ratification. The precommit B02 measurement based on that HEAD includes
+
+The first consolidation sub-batch processed fourteen of twenty-eight paths
+(BACKOFFICE through MONITORING_PROMPT): registered rose from 750 to 764,
+unmapped fell from 28 to 14, and exclusions stayed zero. All fourteen retain
+unresolved requirement authority and system/data ownership; historical hosted
+evidence and proposed cutover steps do not authorize current live activity. The precommit B02 measurement based on that HEAD includes
 
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
