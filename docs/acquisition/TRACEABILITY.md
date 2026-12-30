@@ -19,9 +19,12 @@ unless evidenced in the disposition register.
 **Row-review status: UNREVIEWED for complete current-head reconciliation.**
 This pass refreshed selected Worker evidence notes (CAI-R11, R12, R15, R21,
 R23, R24, R33, R41-R43 and R48) against tracked source and characterization
-tests. Their classifications remain historical and unchanged. All other row
-evidence and the full 48-row classification set remain UNREVIEWED as a complete
-current-head reconciliation. Historical operational observations require
+tests. CAI-R13, R14, R17, R22, R26, R27 and R40 were subsequently reviewed
+against tracked source at `965aa57ed18819dd89d96f25f8640342084ace06`; their
+individual notes distinguish source from test evidence. Their classifications
+also remain historical and unchanged. All other row evidence and the full
+48-row classification set remain UNREVIEWED as a complete current-head
+reconciliation. Historical operational observations require
 separate private revalidation and are not asserted in these row edits. Tracked
 Worker source and local tests do not establish which version is live, deployment
 parity, or a named accountable engineering/data owner. Do not treat this table
@@ -54,16 +57,16 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 |---|---|---|---|---|
 | CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Tracked `workers/survey` source defines code/phone uniqueness and referral-cap handling; local characterization tests cover reuse and referral cases. This code evidence does not establish historical obligations or deployed behavior | CAI-1 characterization tests |
 | CAI-R12 | Rationale reflects household grocery purchasing | PART | Tracked g1 survey copy uses household grocery wording. DEF-CAI-08 concerns missing-`survey_version` handling, not the rationale; the tracked copy and its characterization test cover that separate legacy-path guard | CAI-1; deployment parity remains unverified |
-| CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
-| CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
+| CAI-R13 | Capture frequently purchased products | PART | Source: `workers/survey/src/worker.js` defines 15 staples, place and frequency options and validates selections; `workers/survey/src/index.html` asks the corresponding questions. `tests/node/cai-survey-worker-characterization.test.mjs` submits a synthetic response but does not independently prove every option or hosted use. | CAI-1, CAI-6 (price-book keyed) |
+| CAI-R14 | Capture current locations and expenditure | PART | Source: `workers/survey/src/index.html` asks where selected items are bought and for a four-week spend band; `workers/survey/src/worker.js` validates selected places and the band. Complete actual expenditure and hosted use are not established. | CAI-1 |
 | CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Product, pack and quantity questions exist in tracked survey code; available product/offer content is data-dependent and is not established by this code evidence | CAI-6 |
 | CAI-R16 | Capture buying windows and frequency | PART (historical) | `workers/survey/src/worker.js` validates a buying window and quantity basis and stores them on demand lines; this source evidence does not establish current deployment or full frequency coverage | CAI-1 |
-| CAI-R17 | Capture payday-related behaviour | MISS | No question | CAI-1 (new question, versioned g2) |
+| CAI-R17 | Capture payday-related behaviour | MISS | Reviewed `workers/survey/src/index.html` survey definition: no payday question identified. No affirmative implementation or synthetic test for this requirement was found in the reviewed survey sources; this is not a claim about unreviewed systems. | CAI-1 (new question, versioned g2) |
 | CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART (historical) | `workers/survey/src/worker.js` includes `fulfil_window` and validates a supplied pickup point against configuration; full channel coverage and deployed configuration remain unverified | CAI-1 |
 | CAI-R19 | Capture reasons for switching | PART (historical) | `workers/survey/src/worker.js` defines `motive` values; whether they capture reasons for leaving a current seller remains unresolved | CAI-1 (g2) |
 | CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART (historical) | `workers/survey/src/worker.js` defines `barrier` options including trust, price, quality and delivery; source presence does not establish deployment or comprehensive coverage | CAI-1 |
 | CAI-R21 | Capture acceptance of specific, accurately described offers | PART | Offer card and answer exist in tracked code; this does not establish that any offer is currently configured or available | CAI-6 |
-| CAI-R22 | Initial survey short and mobile-friendly | PART | Design suggests 3 to 4 minutes; not measured | CAI-1 browser test at 360 px width and timing |
+| CAI-R22 | Initial survey short and mobile-friendly | PART | `workers/survey/src/index.html` states an estimated 3–4 minutes; the estimate is not a measurement. `tests/node/cai-survey-worker-characterization.test.mjs` exercises the synthetic Worker, not a mobile browser or completion-time study. | CAI-1 browser test at 360 px width and timing |
 | CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | Tracked code and local test exercise distinct consent purposes; follow-up wording remains generic, not product-specific. This does not establish deployed consent records or consent-history import | CAI-2, CAI-1 (g2) |
 | CAI-R24 | Preserve historical consent | PART | Tracked schema stores wording text and version per row; the local characterization test creates synthetic rows. Historical consent import and preservation remain unverified | CAI-3 import must carry wording and version |
 
@@ -72,8 +75,8 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | ID | Requirement | Class | Evidence | Proposed home |
 |---|---|---|---|---|
 | CAI-R25 | Lifecycle from identified prospect to loyal customer, plus dormant, declined, withdrawn | MISS | Diagram only (`CAI-001A-AUDIT.md` section 5); thresholds for "qualified" and "loyal" undefined | CAI-4, DEC-CAI-04 |
-| CAI-R26 | Aggregate demand by product, pack and unit, window, cluster, fulfilment preference, campaign, maturity | PART | `demand()` groups by product, pack, basis, grade, location, window; maturity = preference or intent only; no cluster, fulfilment or campaign grouping beyond a filter | CAI-5 |
-| CAI-R27 | Keep general interest, stated quantity, reconfirmed acceptance and actual orders separate | PART | Worker ladder does; repo adds payment-backed qualified demand above it | CAI-5 reuses both |
+| CAI-R26 | Aggregate demand by product, pack and unit, window, cluster, fulfilment preference, campaign, maturity | PART | Source: `workers/survey/src/worker.js` `demand()` filters by campaign and groups product, pack, unit, basis, grade, location and buying window, returning preference/intent state. Cluster and fulfilment grouping are not shown in that query; the characterization tests do not establish end-to-end aggregation. | CAI-5 |
+| CAI-R27 | Keep general interest, stated quantity, reconfirmed acceptance and actual orders separate | PART | Source: `workers/survey/src/worker.js` `demand()` separately queries responses, demand lines, reconfirmations and imported orders. These labels do not establish that imported orders are independently verified or integrated with canonical settlement; hosted and end-to-end evidence remains missing. | CAI-5 reuses both |
 | CAI-R28 | Prevent duplicate counting | PART | Respondents, not households; phone uniqueness only in the employee campaign; prospect campaign flags repeats for review | CAI-5 dedupe rules, DEC-CAI-02 |
 | CAI-R29 | Do not expose individual purchasing behaviour to employers or coordinators without an authorized purpose | PART | No employer role exists; admin is one shared token | CAI-5 minimum cell size, role design with M4 |
 | CAI-R30 | Supplier price comparison, minimum quantities, volume discounts, landed cost, lead time | PART | Worker `products` has min order, lead time, unit cost; no supplier or quote tables; no discounts or landed-cost components | CAI-6 |
@@ -91,7 +94,7 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R37 | Campaign attribution through to actual orders | PART | Worker `orders` import with `response_id`; matching rule not read | CAI-8 |
 | CAI-R38 | No live sends, airtime or paid services without authorization | IMPL | Worker sends nothing; payouts are CSV exports; repo broadcast contained | Keep; enforce by tests |
 | CAI-R39 | Definitions and reports for completion rate, qualified demand, offer acceptance, first-order conversion, CAC, reward-only CAC, repeat rate, contribution margin, payback, sell-through, demand realization, customer savings, referral conversion | MISS | None computed; employee summary shows a default conversion (DEF-CAI-02) | CAI-8 |
-| CAI-R40 | Distinguish incentivized and non-incentivized cohorts | PART | `responses.incentivized` flag; counts shown in `demand()` | CAI-8 |
+| CAI-R40 | Distinguish incentivized and non-incentivized cohorts | PART | Source: `workers/survey/src/worker.js` `demand()` sums `responses.incentivized` in the approved-response total and product groups; this alone does not establish cohort attribution accuracy, comprehensive reporting or hosted data. | CAI-8 |
 | CAI-R41 | Do not invent activity, results or conversion benchmarks | DEF | Tracked repository copy has no default `CONVERSION`; its characterization test confirms output remains unestimated until an operator sets a value. Historical deployed settings require separate private revalidation | DEF-CAI-02 |
 | CAI-R42 | Preserve approved GH₵10 airtime commitments | PART | Tracked Worker has configurable participation rewards; local tests create a synthetic payout only after approval. These tests do not establish deployed settings, live payment, or historical liability; validate operational state separately | DEC-CAI-03 |
 | CAI-R43 | Separate reward eligibility from feedback, purchase intent and marketing consent | IMPL | Tracked survey copy says airtime does not depend on answers or optional follow-up/marketing consent; local tests cover approval gating and the versioned survey path. Deployed behavior and historical liabilities require separate validation | Keep repository behavior; deployment remains unverified |
