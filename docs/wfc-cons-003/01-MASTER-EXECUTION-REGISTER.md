@@ -1,5 +1,20 @@
 # WFC-CONS-003 Master Execution Register
 
+## Superseding PR reconciliation snapshot — 2026-12-29 ET (2026-12-30 UTC)
+
+Authoritative baseline at inspection: `21c081f9b1cdb31cd7add57001259f44207e74c9`. #186 merged at this commit, head `bd1b7188b4da844948b4531ec4cb2ff113b78930`; GitHub records conformance, enrollment, production-access CI and isolated browser regression success and a later independent APPROVED review. The older entries below are historical, not current release status. #196 and #197 are merged. Hosted Request 10 applies to the older `e8fe6ce` runtime, not the merged R2 code; overall NOT CERTIFIED.
+
+| PR | Candidate at review | Disposition |
+|---|---|---|
+| #163 | d0cf475 | Historical superseded draft; no merge as-is. Track outstanding CAGD, claimed deposit/receivable freezes and claim lineage before closure. |
+| #189 | 017d170c097a974732b1b1495568b85833f3dac1 | Payment evidence: claim serialization, redacted preflight, migration dirty-history and concurrency tests. Exact-head CI and independent review required. |
+| #194 | ec9c51e25a6e30b7b75bc98c9aecc51f614377bb | Draft stacked on #189: enforce balance on insertion, principal updates and existing history; atomic preview receipt/session binding. CI plus owner ratification required. No real provider/refunds/reversals. |
+| #191 | c04a955fe3638d1390d2771b6b54d58a55f9ed94 | Resolved documentation conflict preserving later DR observations; independent confirmation pending. |
+
+Recommended sequence: review and merge docs independently; review and merge #189 once exact-head CI is green; then reassess #194 without the 041 duplicate diff and obtain policy ratification. Close #163 only after its remaining obligations are formally accounted for. No live migration or deployment authorized. The Vercel retirement control-plane disconnect is separate; audit legacy manual workflow dependencies and Railway replacement parity in a dedicated change rather than remove safety controls by assumption.
+
+
+
 Status: **NOT CERTIFIED — EVIDENCE OR DECISIONS OUTSTANDING**
 Baseline taken 2026-12-29 ~18:30 UTC; refreshed after the merges listed below. Update this file as work advances. Never write credential values here.
 

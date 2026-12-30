@@ -6,6 +6,9 @@
 
 ## Integrated application milestone (PR #185 and PR #186): current status
 
+> **Post-merge update:** #186 merged as `21c081f9b1cdb31cd7add57001259f44207e74c9` at head `bd1b7188b4da844948b4531ec4cb2ff113b78930`. Exact-head [conformance](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52646403503), [isolated browser regression](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52646403626), enrollment and Production Access v2 CI succeeded. GitHub records a later independent APPROVED review. This supersedes the outstanding-review claim below. **NOT HOSTED CERTIFIED for the merged R2 runtime**: Request 10 was for older runtime `e8fe6ce`. No production deployment or real provider authorization is inferred from merger or CI.
+
+
 > **WFC-PR186-R2 superseding status:** NOT CERTIFIED. The Request 10 evidence below is historical, applies only to `e8fe6ce`, and does not certify the R2 runtime. Independent review reproduced three authentication defects at `19e0f4db6f8e6fdefb861874cb793cd1c5731060`. R2 adds token/generation guards across asynchronous member checks, verification, logout, payment refresh and cookie restoration; generic gateway 401s require authoritative invalid-session evidence before revocation. The isolated Node regression suite exercised the unchanged page (10 failed, 3 passed) and the corrected page (13 passed). This is simulated HTTP evidence, not hosted certification. A PR-186-only GitHub Actions gate now runs the eight existing browser suites on isolated PostgreSQL with pinned Chromium; it must return exact-head results before review. The header no longer races the member-auth owner with a duplicate cookie lookup. Current main `cd36544556f89d7c380db424c3d28298b564303b` is reconciled; fresh exact-head conformance, browser/hosted verification and independent re-review are required. No production or live-data action is authorized.
 
 
