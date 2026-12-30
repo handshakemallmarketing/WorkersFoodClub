@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After eleven B06 traceability sub-batches, the checker counts **778 tracked paths**:
-665 registered, 0 excluded, and 113 (all under `docs/`) without entries or
+After twelve B06 traceability sub-batches, the checker counts **778 tracked paths**:
+675 registered, 0 excluded, and 103 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -555,6 +555,14 @@ records: 83/93 traceability paths. Registered paths rose from 655 to 665;
 unmapped fell from 123 to 113; exclusions remain zero. All ten requirements
 and owners remain unresolved. Historical activation and remediation claims are
 not evidence of present deployment, authorization or conformance.
+
+A twelfth sub-batch processed the eight Wave 2 UI documents and the two
+traceability index files: 93/93 traceability paths. Registered paths rose from
+665 to 675; unmapped fell from 113 to 103; exclusions remain zero. All ten
+requirements and owners remain unresolved. The historical rescan and defect
+register differ on the active use of `public/auth.js`; the latter flags the
+older non-loaded claim as stale. No deletion follows from either record.
+The other 103 paths remain reserved pending owner-directed reconciliation.
 
 Processed 263 of 459 remaining paths: 203 test files, 45 JSON release records,
 one release warning note, and 14 canon, constitution, stylesheet and

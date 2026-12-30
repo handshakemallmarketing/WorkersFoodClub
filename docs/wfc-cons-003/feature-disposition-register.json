@@ -3,6 +3,106 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/WAVE2-UI-ACCEPTANCE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Guest, member and employee journeys remain separate; member authentication does not mint employee authority.",
+      "actor": "Guest, member and employee journey reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Documented UI acceptance criteria; current runtime unverified.", "consumer": "Reviewers of member and employee navigation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Criteria describe desired boundaries, not independent proof they are satisfied.",
+      "evidence": ["docs/traceability/WAVE2-UI-ACCEPTANCE.md", "docs/traceability/WAVE2-UI-AUTH-CONVERGENCE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-AUTH-CONVERGENCE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Member and employee sessions are separate; employee access needs fresh authentication and server-side authority.",
+      "actor": "UI, identity and governance reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Documented Wave 2 journey; current runtime unverified.", "consumer": "Reviewers of navigation, authorization and presentation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record withholds live funds unless separately ratified and does not itself establish that the journey is deployed.",
+      "evidence": ["docs/traceability/WAVE2-UI-AUTH-CONVERGENCE.md", "docs/traceability/WAVE2-UI-SECURITY-NOTE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-CHANGESET-SUMMARY.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates member authentication from employee step-up and reports projection failures rather than hiding them.",
+      "actor": "UI changeset reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical branch summary.", "consumer": "Reviewers of Wave 2 UX and security changes.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Claims about the earlier changeset do not establish current deployment or live-money authority.",
+      "evidence": ["docs/traceability/WAVE2-UI-CHANGESET-SUMMARY.md", "docs/traceability/WAVE2-UI-RESCAN.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-DEFECT-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records dated UI defect dispositions and preserves exact-head CI and deployment as release gates.",
+      "actor": "UI defect reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical defect closure record.", "consumer": "Reviewers of Wave 2 UI remediation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record notes that an earlier claim that auth.js was non-loaded is stale; it does not prove current runtime readiness or justify deletion.",
+      "evidence": ["docs/traceability/WAVE2-UI-DEFECT-REGISTER.md", "docs/traceability/WAVE2-UI-RESCAN.md", "public/auth.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-RESCAN.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records rendered-journey changes and residual source simplification and projection work.",
+      "actor": "UI and security reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical post-fix rescan.", "consumer": "Reviewers comparing source backlog and later defect dispositions.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Its historical residual statements require comparison to the defect register and current source; it explicitly withholds production and live-funds authorization.",
+      "evidence": ["docs/traceability/WAVE2-UI-RESCAN.md", "docs/traceability/WAVE2-UI-DEFECT-REGISTER.md", "docs/traceability/WAVE2-UI-SOURCE-SIMPLIFICATION-BACKLOG.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-RUNTIME-DIAGNOSIS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates historical projection diagnosis from database reachability and retains authenticated projection testing as a gate.",
+      "actor": "Runtime and data reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical runtime observation and reported repair; current environment not inspected.", "consumer": "Reviewers of the Wave 2 projection incident.",
+      "effects": "Documentation only; no migration or runtime operation.", "disposition": "KEEP",
+      "rationale": "The dated repair claim does not prove present schema state, authenticated behavior or production activation.",
+      "evidence": ["docs/traceability/WAVE2-UI-RUNTIME-DIAGNOSIS.md", "docs/traceability/WAVE2-UI-DEFECT-REGISTER.md", "packages/durability/sql/021_j16_j17_j20_launch_journeys.sql", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-SECURITY-NOTE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Employee step-up intent is a journey discriminator, not authentication or authorization by itself.",
+      "actor": "Identity and security reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 2 browser and server boundary.", "consumer": "Reviewers of employee-access and member sign-in separation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The stated boundary requires independent current implementation and runtime verification.",
+      "evidence": ["docs/traceability/WAVE2-UI-SECURITY-NOTE.md", "api/employee-session.js", "docs/traceability/WAVE2-UI-AUTH-CONVERGENCE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/WAVE2-UI-SOURCE-SIMPLIFICATION-BACKLOG.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed simplification must not regress the rendered security boundary.",
+      "actor": "UI maintenance and security reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical source simplification backlog.", "consumer": "Reviewers of legacy UI refactoring and browser-test gaps.",
+      "effects": "Documentation only; no source is removed.", "disposition": "KEEP",
+      "rationale": "Backlog suggestions are not deletion authority; the defect register notes current uses of auth.js.",
+      "evidence": ["docs/traceability/WAVE2-UI-SOURCE-SIMPLIFICATION-BACKLOG.md", "docs/traceability/WAVE2-UI-DEFECT-REGISTER.md", "public/auth.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/matrix.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "CB-00 invariant mappings must stay synchronized with canon and the indexed release head.",
+      "actor": "Traceability maintainer and reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository conformance input, with recorded slice SW1-RC3.", "consumer": "scripts/check-traceability.mjs.",
+      "effects": "Data input to a read-only consistency check.", "disposition": "KEEP",
+      "rationale": "Thirty mappings and their recorded proof references are historical traceability data; consistency does not verify each proof or current operational readiness.",
+      "evidence": ["docs/traceability/matrix.json", "docs/traceability/release-index.json", "scripts/check-traceability.mjs", "canon/invariants.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/release-index.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The release evidence file set and required cumulative proof tokens must match the traceability check.",
+      "actor": "Release evidence maintainer and reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository conformance input, with recorded head SW1-RC3.", "consumer": "scripts/check-traceability.mjs.",
+      "effects": "Data input to a read-only consistency check.", "disposition": "KEEP",
+      "rationale": "The index lists 44 evidence files and required proof tokens; matching the index is not independent release approval.",
+      "evidence": ["docs/traceability/release-index.json", "docs/traceability/matrix.json", "scripts/check-traceability.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-production-access-persistence-regression-2026-09-14.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records a historical access persistence regression and fail-closed containment.",
