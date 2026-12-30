@@ -164,6 +164,14 @@ mappings. Four newly matched IDs, `main-route-account-unmounted`,
 `main-route-privacy-unmounted`, describe fallback behavior and are false
 positives for mounted ingress. Accordingly the unmatched-ID count falling
 from 67 to 63 does not establish four newly reconciled capabilities.
+Manual source reconciliation pairs the event-calendar, image, and member
+login-history patterns respectively with existing
+`club-route-event-calendar-pattern`, `club-route-image-pattern`, and
+`club-route-member-login-history-pattern`. Their corresponding
+`standalone-route-event-calendar-pattern`, `standalone-route-image-pattern`,
+and `standalone-route-member-login-history-pattern` IDs describe separate
+standalone dispatch, not duplicate proof of mounted ingress. These pairs do
+not resolve hosted reachability, ownership or authority.
 
 The SQL count rose from 82 to 128 declarations: 82 PostgreSQL migrations,
 13 `club` PostgreSQL declarations in `worker-app/schema.sql`, 18 historical
