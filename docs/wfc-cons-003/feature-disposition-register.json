@@ -3,6 +3,106 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-production-access-persistence-regression-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a historical access persistence regression and fail-closed containment.",
+      "actor": "Release and access reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Earlier production-access record, not current host observation.", "consumer": "Reviewers of the access-v2 remediation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Historical containment and remediation status is retained without claiming current protection.",
+      "evidence": ["docs/traceability/SW1-production-access-persistence-regression-2026-09-14.json", "docs/traceability/SW1-production-access-v2-implementation-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-production-access-v2-implementation-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Application authority remains separate from identity; recovery is designed to fail closed.",
+      "actor": "Access control reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation pending CI, review and runtime recovery proof.", "consumer": "Reviewers of the access-v2 implementation and remaining proof.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact's implementation status does not establish current deployment or authorization.",
+      "evidence": ["docs/traceability/SW1-production-access-v2-implementation-2026-09-14.json", "docs/traceability/SW1-production-access-v2-threat-model-2026-09-14.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-production-access-v2-ordinary-deployment-persistence-proof-2026-09-15.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares a bounded historical owner authorization for a persistence experiment, with live payments and funds withheld.",
+      "actor": "Historical application owner and release reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical proposed production deployment experiment.", "consumer": "Reviewers of ordinary-deployment persistence proof.",
+      "effects": "Documentation only; no deployment or runtime access.", "disposition": "KEEP",
+      "rationale": "Status is pending runtime proof; the declared past authorization does not authorize actions now.",
+      "evidence": ["docs/traceability/SW1-production-access-v2-ordinary-deployment-persistence-proof-2026-09-15.md", "docs/traceability/SW1-production-access-v2-implementation-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-production-access-v2-threat-model-2026-09-14.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Access availability is distinct from authentication and server-owned authority; economic authority remains withheld.",
+      "actor": "Access security reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical access-v2 design and residual-proof discussion.", "consumer": "Reviewers of access and recovery controls.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Threat-model control claims are design evidence, not proof of their current deployment or effectiveness.",
+      "evidence": ["docs/traceability/SW1-production-access-v2-threat-model-2026-09-14.md", "docs/traceability/SW1-production-access-v2-implementation-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-production-application-access-activation-status-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a bounded historical application-access activation and falsification, not unrestricted financial authorization.",
+      "actor": "Historical activation reviewer; current decision owner unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical activation candidate and stated scope.", "consumer": "Reviewers of access activation and later persistence regression.",
+      "effects": "Documentation only; no access configuration changed.", "disposition": "KEEP",
+      "rationale": "A dated activation claim is not evidence that current access is enabled, authorized or safe.",
+      "evidence": ["docs/traceability/SW1-production-application-access-activation-status-2026-09-14.json", "docs/traceability/SW1-production-access-persistence-regression-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-review-2026-09-08-no-go.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a historical no-go for continuing the unremediated pilot flow; production authorization is false.",
+      "actor": "Historical pilot reviewer; current decision owner unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Review of the earlier main commit identified in the record.", "consumer": "Reviewers of pilot integration findings and later remediation.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The historical no-go and its findings remain evidence even where later bounded remediation is reported.",
+      "evidence": ["docs/traceability/SW1-review-2026-09-08-no-go.json", "docs/traceability/SW1-04A-integration-remediation.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-review-debt-remediation-gate.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Calls for evidenced dispositions, regression tests and conformance before the later pilot slice resumes.",
+      "actor": "Historical review-debt owner; current ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation-in-progress plan.", "consumer": "Reviewers of SW0/SW1 review debt.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The gate is historical planning evidence and does not establish current finding closure.",
+      "evidence": ["docs/traceability/SW1-review-debt-remediation-gate.md", "docs/traceability/SW1-review-debt-remediation-iv.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-review-debt-remediation-ii.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Review debt includes payment-obligation binding, authorized initiation and replay semantics.",
+      "actor": "Historical economics and payment reviewer; current ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation-in-progress plan.", "consumer": "Reviewers of the second review-debt sweep.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "A planned sweep is not evidence of present-day remediation or a new release decision.",
+      "evidence": ["docs/traceability/SW1-review-debt-remediation-ii.md", "docs/traceability/SW1-review-debt-remediation-iii.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-review-debt-remediation-iii.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Calls for evidenced closure or bounded deferral across identity, catalog, payment, fulfillment and economics findings.",
+      "actor": "Historical review-debt reviewer; current ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation-in-progress plan.", "consumer": "Reviewers of the third review-debt sweep.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Preserve the unresolved-at-that-time checklist; it is not current conformance evidence.",
+      "evidence": ["docs/traceability/SW1-review-debt-remediation-iii.md", "docs/traceability/SW1-review-debt-remediation-iv.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-review-debt-remediation-iv.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Reports a historical review-debt gate cleared pending merge; the record expressly does not authorize production launch.",
+      "actor": "Historical review-debt reviewer; current ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical gate and named implementation head.", "consumer": "Reviewers comparing completed sweep and prior gate criteria.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Reported historical conformance is not evidence for the current branch; invariant status remained partial.",
+      "evidence": ["docs/traceability/SW1-review-debt-remediation-iv.md", "docs/traceability/SW1-review-debt-remediation-gate.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-RC3-post-merge-review-remediation-2026-09-14.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records remediation pending exact-head conformance; production access and live funds were withheld.",
