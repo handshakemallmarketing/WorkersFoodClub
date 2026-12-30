@@ -22,3 +22,13 @@ Until step 9: nothing public changed; discard the Live import (club schema only)
 
 ## Post-cutover reconciliation
 Counts and digests again against the final export; spot-check one member sign-in; confirm next daily backup ran and the watcher is green; confirm no duplicate scheduler or double email; record SHAs (GitHub, Cloudflare version) in the release record.
+
+## Addendum: integrated public experience (this branch)
+Added gates for the one-site cutover. All remain unapproved.
+* **Routing.** Before DNS moves, confirm on the candidate host: `/` is the integrated home, `/app` the offers application, `/signin` the chooser, legacy URLs redirect (`/signup`, `/register`, `/index.html`, `/app.html`), and `/unsubscribe`, `/verify`, `/confirm-email`, `/reset`, `/events.ics` answer without redirect (club-browser.mjs covers these).
+* **Public home content.** The homepage states no opening date, no price and no collection point because none is confirmed. Owner to supply them or approve the current wording.
+* **Members-only events and announcements.** Owner decision recorded in ROUTE_MAP.md.
+* **Privacy wording.** Each deployment describes its own processing (Railway test and production deployments say Railway). The Cloudflare domain and email claims appear only once `PRIVACY_STATE=cutover` is set in the same approved change as the domain move, after the review listed in `PRIVACY_WORDING.md`; verify `/privacy` on the live domain.
+* **Single ownership of jobs.** Renewal and purge crons run on Railway only (one scheduler owner per job, defined in `config/jobs.json`); the Vercel crons no longer exist.
+* **Write reconciliation.** Between the D1 snapshot and cutover, signups on the Worker are lost unless the Worker is frozen; see "Writes during migration" above. The Worker's signup is already retired on the Railway side (410), so a frozen Worker plus the final export is the minimum.
+* **Rollback.** DNS back to the Worker route (kept untouched). Data written on Railway after cutover is not copied back; decide before the window whether that is acceptable.

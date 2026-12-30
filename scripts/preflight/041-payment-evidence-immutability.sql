@@ -5,12 +5,12 @@
 BEGIN READ ONLY;
 
 \echo '== 1. BLOCKING: provider references that collide after trim and case folding (same rail)'
-SELECT rail, lower(btrim(provider_reference)) AS normalized_reference, count(*) AS rows, array_agg(evidence_id ORDER BY evidence_id) AS evidence_ids
+SELECT rail, count(*) AS rows, array_agg(evidence_id ORDER BY evidence_id) AS evidence_ids
 FROM electronic_payment_evidence
 WHERE provider_reference IS NOT NULL AND length(btrim(provider_reference)) > 0
 GROUP BY rail, lower(btrim(provider_reference))
 HAVING count(*) > 1
-ORDER BY rail, normalized_reference;
+ORDER BY rail, min(evidence_id);
 
 \echo '== 2. Informational: evidence that migration 041 will freeze (already consumed), by consumer type'
 SELECT consumer_type, count(*) AS consumed_rows FROM electronic_payment_evidence_consumption GROUP BY consumer_type ORDER BY consumer_type;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const auth = fs.readFileSync(new URL('../public/member-auth.js', import.meta.url), 'utf8');
-const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../public/app.html', import.meta.url), 'utf8');
 
 test('member sign-in does not expose the synthetic preview-member bypass', () => {
   assert.doesNotMatch(auth, /Enter member preview/);

@@ -63,3 +63,7 @@ Open: the refund and reversal flow and the legal treatment of unapplied funds (d
 
 ## Refunds, reversals and unapplied funds (not built; needs decisions)
 Because allocations are now immutable, a refund or reversal must be a new compensating entry. Open decisions for the owner: whether an unapplied receipt is refunded or held for the member (it is never treated as available credit automatically); who authorizes a refund; the ledger shape (a separate reversal table that references the allocation and the evidence); and the effect on balance and state (a reversal that reopens a PAID receivable). Design and tests follow once those rules are fixed.
+
+
+## Independent review correction
+The deferred constraint now checks new receivables and every receivable update (including principal-only changes); the migration/preflight reject inconsistent existing balances even without allocations and invalid PAID state. CLOSED at zero remains the explicit existing terminal-state exception. The preview evidence endpoint requires an actual Bearer token and validates its current session in the same statement as receipt creation, locking the session row against concurrent revocation. These are correctness fixes to the draft, not ratification of the rule or authorization for live use. PostgreSQL regression evidence is pending exact-head CI.

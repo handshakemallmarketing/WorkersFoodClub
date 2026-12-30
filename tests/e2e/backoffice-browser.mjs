@@ -1,11 +1,59 @@
-// Real-browser check of /backoffice against the real server and a migrated scratch database (isolated synthetic data only).
+// Real-browser check of /backoffice. Two modes, one journey.
+// LOCAL: the real server on a migrated scratch database (isolated synthetic data only).
+// HOSTED (BASE_URL set): the pinned Railway test service, with the run-labelled synthetic participant and grants that scripts/certify-hosted.mjs seeded and removes afterwards.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mintPreviewApiToken } from '../../lib/preview-api-auth.js';
 import { OPERATOR_ADMIN_ACTOR_ID } from '../../lib/operator-tiers.js';
-import { startHarness } from '../node/club-harness.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');   // preinstalled globally; not a repo dependency
+const HOSTED = Boolean(process.env.BASE_URL);
+if (HOSTED) {
+  const base = process.env.BASE_URL.replace(/\/$/, ''), grantee = process.env.BACKOFFICE_GRANTEE, gate = process.env.SITE_PASSWORD || '';
+  assert.match(String(process.env.SESSION_JOURNEY_LABEL), /^synthetic-[0-9a-f]{10}$/, 'hosted mode needs the run label');
+  assert.ok(String(grantee).startsWith(process.env.SESSION_JOURNEY_LABEL + '-bo-'), 'hosted mode needs the labelled backoffice fixture');
+  const { chromium: chrome } = createRequire(import.meta.url)('playwright'); const EXPECTED_CHECKS = 8; let completed = 0; const pass = (m) => { completed += 1; console.log('ok - ' + m); };
+  const browser = await chrome.launch();
+  try {
+    const ctx = await browser.newContext(); const page = await ctx.newPage(); const methods = [];
+    await ctx.request.post(base + '/_site-gate', { form: { password: gate }, maxRedirects: 0 }).catch(() => {});
+    page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/backoffice') methods.push(r.method()); });
+    await page.goto(base + '/backoffice');
+    // 1. no credential: the page offers its own sign-in and shows nothing protected
+    await page.getByText(/Sign in with your employee credential/).waitFor(); assert.equal(await page.locator('#auth-chip').count(), 1); assert.equal(await page.locator('#bo-nav').isHidden(), true);
+    pass('hosted page, no credential: sign-in control present, no navigation, no data');
+    // 2. real page sign-in (preview authentication) loads the sections
+    await page.click('#auth-chip'); await page.getByRole('button', { name: /Sign in as SuperUser/ }).click();
+    await page.locator('#bo-nav').waitFor({ state: 'visible' }); await page.getByText(/Signed in\. Sections shown/).waitFor();
+    pass('hosted page sign-in on the page itself loads the authorized sections');
+    // 3. authorized data loading: the labelled synthetic person is found through the real read model
+    await page.fill('#bo-q', grantee); await page.click('#bo-search-form button'); await page.getByRole('button', { name: grantee, exact: true }).waitFor();
+    pass('hosted search returns the run-labelled synthetic person');
+    await page.getByRole('button', { name: grantee, exact: true }).click(); await page.getByText(/roles:/).waitFor(); await page.getByRole('heading', { name: 'Relationships' }).waitFor();
+    pass('hosted person detail opens with relationships');
+    // 4. target and global scope are displayed beside the grants
+    const grants = await page.locator('#bo-view table').filter({ hasText: 'AUTHORITY_GRANT' }).innerText();
+    assert.match(grants, /TARGET:catalog\//); assert.match(grants, /GLOBAL/); pass('hosted grants show GLOBAL and TARGET:catalog/ scope');
+    // 5. SIMULATED API FAILURE AGAINST THE HOSTED UI: the browser answers the audit read with 503. This verifies how the page reacts; it is not evidence of a server-side audit failure.
+    await page.route('**/api/backoffice?view=audit*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false,"error":"BACKOFFICE_READ_FAILED"}' }));
+    await page.fill('#bo-q', grantee); await page.click('#bo-search-form button'); await page.getByRole('button', { name: grantee, exact: true }).click(); await page.getByText(/roles:/).waitFor();
+    await page.getByText(/audit timeline could not be loaded/i).waitFor(); assert.equal(await page.getByText('No administrative events recorded').count(), 0);
+    pass('simulated API failure against the hosted UI: a failed audit read is shown as an error, not as an empty history');
+    await page.unroute('**/api/backoffice?view=audit*');
+    // 6. sign-out withdraws everything protected
+    await page.click('#auth-chip'); await page.getByRole('button', { name: 'Continue as Guest' }).click();
+    await page.locator('#bo-nav').waitFor({ state: 'hidden' }); await page.getByText(/Sign in with your employee credential/).waitFor();
+    assert.equal(await page.getByText(grantee).count(), 0, 'no protected record remains on the page after sign-out');
+    pass('hosted sign-out withdraws the protected content and shows the sign-in prompt again');
+    // 7. the page only reads
+    assert.ok(methods.length > 0 && methods.every((m) => m === 'GET'), 'every backoffice request was a GET: ' + methods.join(','));
+    pass('every backoffice request from the hosted page was a read (GET)');
+  } finally { await browser.close(); }
+  assert.equal(completed, EXPECTED_CHECKS, `expected ${EXPECTED_CHECKS} checks, ${completed} completed`);
+  console.log(`backoffice-browser (hosted): all ${completed} checks passed`);
+  process.exit(0);
+}
+const { startHarness } = await import('../node/club-harness.mjs');
 const SECRET = 'q'.repeat(40); process.env.PREVIEW_API_AUTH_SECRET = SECRET;
 const h = await startHarness({ employeeMode: 'preview', appEnv: 'preview' });
 process.env.DATABASE_URL = h.db.options.connectionString;

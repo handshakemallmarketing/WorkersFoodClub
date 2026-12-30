@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../../server/app.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
-const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 const CREDENTIAL = 'aaa.bbb.ccc', SESSION = 'wfc-employee-v1.sess.sig';
 const env = { APP_ENV: 'preview', SITE_PASSWORD: 'rehearsal-pw' };
 const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites });

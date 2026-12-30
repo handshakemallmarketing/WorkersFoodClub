@@ -57,6 +57,7 @@ test('the preflight script is read-only and runs clean on a migrated database', 
   const { readFileSync } = await import('node:fs');
   const sqlText = readFileSync(new URL('../../scripts/preflight/041-payment-evidence-immutability.sql', import.meta.url), 'utf8');
   assert.match(sqlText, /BEGIN READ ONLY;/);
+  assert.doesNotMatch(sqlText, /AS normalized_reference/i, 'provider references must not be printed');
   assert.doesNotMatch(sqlText.replace(/--.*$/gm, '').replace(/\\echo.*$/gm, ''), /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE)\b/i);
   const c = await h.db.connect();
   try {
@@ -65,5 +66,33 @@ test('the preflight script is read-only and runs clean on a migrated database', 
     for (const s of stmts) await c.query(s);
     const dup = await c.query(`SELECT count(*)::int AS n FROM (SELECT 1 FROM electronic_payment_evidence WHERE provider_reference IS NOT NULL AND length(btrim(provider_reference))>0 GROUP BY rail, lower(btrim(provider_reference)) HAVING count(*)>1) d`);
     assert.equal(dup.rows[0].n, 0);
+  } finally { await c.query('ROLLBACK'); c.release(); }
+});
+
+
+test('a direct consumption claim locks the evidence against a concurrent economic edit', async () => {
+  await insertEvidence('e-race-lock', 'REF-RACE-LOCK');
+  const claimant = await h.db.connect(), editor = await h.db.connect();
+  try {
+    await claimant.query('BEGIN');
+    await claimant.query(`INSERT INTO electronic_payment_evidence_consumption(evidence_id,consumer_type,consumer_id,obligation_id,amount_minor,currency) VALUES('e-race-lock','ITEM_CREDIT_DEPOSIT','c-race-lock','ob-1',1000,'GHS')`);
+    await editor.query('BEGIN');
+    await editor.query("SET LOCAL lock_timeout = '250ms'");
+    await assert.rejects(editor.query("UPDATE electronic_payment_evidence SET amount_minor=1 WHERE evidence_id='e-race-lock'"), e => e.code === '55P03');
+    await editor.query('ROLLBACK');
+    await claimant.query('COMMIT');
+    await rejects(editor.query("UPDATE electronic_payment_evidence SET amount_minor=1 WHERE evidence_id='e-race-lock'"), /consumed payment evidence is immutable/);
+  } finally { await editor.query('ROLLBACK').catch(() => {}); await claimant.query('ROLLBACK').catch(() => {}); editor.release(); claimant.release(); }
+});
+
+test('migration 041 itself refuses dirty historical duplicate references', async () => {
+  const { readFileSync } = await import('node:fs');
+  const migration = readFileSync(new URL('../../packages/durability/sql/041_payment_evidence_immutability.sql', import.meta.url), 'utf8').replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
+  const c = await h.db.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('DROP INDEX electronic_payment_evidence_provider_event_normalized_uq');
+    await c.query(`INSERT INTO electronic_payment_evidence(evidence_id,membership_id,obligation_id,rail,state,amount_minor,provider_reference) VALUES ('dirty-a','m1','ob','MOBILE_MONEY','RECEIVED',1,'DIRTY'),('dirty-b','m1','ob','MOBILE_MONEY','RECEIVED',1,' dirty ')`);
+    await rejects(c.query(migration), /normalized duplicate provider references/);
   } finally { await c.query('ROLLBACK'); c.release(); }
 });

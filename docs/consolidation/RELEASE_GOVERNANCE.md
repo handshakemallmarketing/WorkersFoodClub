@@ -54,6 +54,8 @@ gh api repos/handshakemallmarketing/WorkersFoodClub/rules/branches/main
 ```
 Protection counts as active only when the second and third commands list the four rule types (`deletion`, `non_fast_forward`, `pull_request`, `required_status_checks`) and `bypass_actors` is empty.
 
+Without the command line: GitHub, repository Settings, Rules, Rulesets, New branch ruleset, import `main-ruleset.interim.json`, set enforcement to Active, save, then reopen the ruleset and confirm the four rules and an empty bypass list. The reviewer selection stays open: nothing here names or invites anyone, and no change is made by Claude.
+
 Effect to expect: the owner can no longer push straight to `main`; every change goes through a pull request with a green `conformance`. No workflow in this repository pushes to `main` (checked: no `git push`, no `contents: write`), so none is broken by it.
 
 ### Configuration B: stronger protection once an independent reviewer exists

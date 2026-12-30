@@ -21,10 +21,14 @@ BEGIN
   ) THEN RAISE EXCEPTION 'receivables with allocations above principal require reconciliation before migration 042'; END IF;
   IF EXISTS (
     SELECT 1 FROM item_credit_receivable r
-    WHERE EXISTS (SELECT 1 FROM item_credit_repayment_allocation a WHERE a.receivable_id = r.receivable_id)
-      AND r.outstanding_minor <> r.principal_minor - (SELECT sum(a.amount_minor) FROM item_credit_repayment_allocation a WHERE a.receivable_id = r.receivable_id)
+    WHERE r.outstanding_minor <> r.principal_minor - (SELECT COALESCE(sum(a.amount_minor),0) FROM item_credit_repayment_allocation a WHERE a.receivable_id = r.receivable_id)
   ) THEN RAISE EXCEPTION 'receivables whose balance differs from principal minus allocations require reconciliation before migration 042'; END IF;
-END $$;
+  IF EXISTS (
+    SELECT 1 FROM item_credit_receivable r
+    WHERE (r.state = 'PAID') <> (r.outstanding_minor = 0)
+      AND NOT (r.outstanding_minor = 0 AND r.state = 'CLOSED')
+  ) THEN RAISE EXCEPTION 'receivables with invalid paid state require reconciliation before migration 042'; END IF;
+END $;
 
 CREATE OR REPLACE FUNCTION guard_credit_repayment_allocation() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -100,7 +104,7 @@ FOR EACH ROW EXECUTE FUNCTION verify_credit_balance();
 
 DROP TRIGGER IF EXISTS credit_balance_verify_receivable_trg ON item_credit_receivable;
 CREATE CONSTRAINT TRIGGER credit_balance_verify_receivable_trg
-AFTER UPDATE OF outstanding_minor, state ON item_credit_receivable DEFERRABLE INITIALLY DEFERRED
+AFTER INSERT OR UPDATE ON item_credit_receivable DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION verify_credit_balance();
 
 CREATE OR REPLACE VIEW credit_repayment_unapplied_evidence AS
@@ -123,7 +127,7 @@ DECLARE rec item_credit_receivable%ROWTYPE; eid text; inserted integer; found_ro
 BEGIN
   IF requested_membership_id IS NULL OR requested_receivable_id IS NULL OR requested_request_id IS NULL
      OR length(btrim(requested_request_id)) = 0 OR requested_amount IS NULL OR requested_amount <= 0
-     OR requested_rail NOT IN ('MOBILE_MONEY','BANK_TRANSFER','CAGD_PAYROLL') THEN RETURN; END IF;
+     OR requested_rail IS NULL OR requested_rail NOT IN ('MOBILE_MONEY','BANK_TRANSFER','CAGD_PAYROLL') THEN RETURN; END IF;
   SELECT * INTO rec FROM item_credit_receivable
     WHERE receivable_id = requested_receivable_id AND membership_id = requested_membership_id FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;

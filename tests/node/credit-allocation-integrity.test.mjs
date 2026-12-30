@@ -200,3 +200,38 @@ test('the sandbox endpoint cannot bind evidence to another member\'s receivable,
   const o = mkRes(); await sandbox({ method: 'POST', headers: { authorization: 'Bearer t', 'x-request-id': uuid(6) }, body: { receivableId: r, amountMinor: 1 } }, o, { env: { APP_ENV: 'production' } });
   assert.equal(o.r.code, 403);
 });
+
+
+test('new receivable cannot start with a balance inconsistent with zero allocations', async () => {
+  await refuses(h.db.query(`INSERT INTO item_credit_receivable(receivable_id,membership_id,offer_id,principal_minor,outstanding_minor,deposit_minor,state,enrollment_id)
+    VALUES('bad-initial-balance','m1','o',300,100,0,'ACTIVE','en1')`), /balance/i);
+});
+
+test('principal-only update cannot bypass the deferred balance check', async () => {
+  const r = await receivable(300);
+  await refuses(h.db.query(`UPDATE item_credit_receivable SET principal_minor=400 WHERE receivable_id=$1`, [r]), /balance/i);
+  assert.equal((await sums(r)).o, 300);
+});
+
+test('new receivable cannot claim PAID with a nonzero balance', async () => {
+  await refuses(h.db.query(`INSERT INTO item_credit_receivable(receivable_id,membership_id,offer_id,principal_minor,outstanding_minor,deposit_minor,state,enrollment_id)
+    VALUES('bad-initial-state','m1','o',300,300,0,'PAID','en1')`), /state PAID/i);
+});
+
+test('sandbox evidence requires a Bearer credential, not a raw session token', async () => {
+  const r = await receivable(300), o = mkRes();
+  await sandbox({ method: 'POST', headers: { authorization: token1, 'x-request-id': uuid(20) }, body: { receivableId: r, amountMinor: 100 } }, o, { env: { APP_ENV: 'preview', DATABASE_URL: 'x' }, sql: tagged(h.db) });
+  assert.equal(o.r.code, 401);
+});
+
+test('migration 042 checks existing receivables even when they have no allocations', async () => {
+  const migration = readFileSync(new URL('../../packages/durability/sql/042_credit_repayment_integrity.sql', import.meta.url), 'utf8').replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
+  const c = await h.db.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('DROP TRIGGER credit_balance_verify_receivable_trg ON item_credit_receivable');
+    await c.query(`INSERT INTO item_credit_receivable(receivable_id,membership_id,offer_id,principal_minor,outstanding_minor,deposit_minor,state,enrollment_id)
+      VALUES('legacy-invalid-balance','m1','o',300,100,0,'ACTIVE','en1')`);
+    await refuses(c.query(migration), /balance differs/i);
+  } finally { await c.query('ROLLBACK'); c.release(); }
+});

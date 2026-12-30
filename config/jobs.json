@@ -1,0 +1,17 @@
+{
+  "_comment": "Scheduled jobs the application defines. Each has exactly one scheduler owner (a Railway cron service) once approved; nothing is scheduled by this file.",
+  "jobs": [
+    {
+      "path": "/api/membership-renewal-cron",
+      "schedule": "0 6 * * *",
+      "owner": "railway-cron",
+      "activation": "not scheduled until separately approved"
+    },
+    {
+      "path": "/api/offer-intent-purge",
+      "schedule": "0 4 * * *",
+      "owner": "railway-cron",
+      "activation": "not scheduled until separately approved"
+    }
+  ]
+}
