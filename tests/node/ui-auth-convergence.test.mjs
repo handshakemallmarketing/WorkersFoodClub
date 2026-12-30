@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const index=fs.readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
+const index=fs.readFileSync(new URL('../../public/app.html',import.meta.url),'utf8');
 const join=fs.readFileSync(new URL('../../public/join.html',import.meta.url),'utf8');
 const employee=fs.readFileSync(new URL('../../public/employee.html',import.meta.url),'utf8');
 const api=fs.readFileSync(new URL('../../api/employee-session.js',import.meta.url),'utf8');

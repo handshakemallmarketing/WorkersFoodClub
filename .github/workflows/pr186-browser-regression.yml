@@ -1,0 +1,62 @@
+# One-time independent-remediation browser gate. Only PR 186; no environment, deployment, external credentials or hosted targets.
+name: PR186 isolated browser regression
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser-regression:
+    if: github.event.pull_request.number == 186
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: foodclub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d foodclub_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/foodclub_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.4 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install pinned browser test runner (same version as hosted certifier)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wfc-browser" --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          "$RUNNER_TEMP/wfc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/wfc-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Run synthetic local browser suites and account-ordering regressions
+        run: |
+          set -u
+          unset BASE_URL SITE_PASSWORD MEMBER_TEST_TOKEN EMPLOYEE_TEST_TOKEN
+          git rev-parse HEAD
+          failures=0
+          for test in member-session-browser member-session-ordering public-experience-browser backoffice-browser backoffice-stale-responses backoffice-hosted-mode employee-entry-ui club-browser; do
+            echo "::group::$test"
+            if timeout 300s node "tests/e2e/$test.mjs"; then
+              echo "PASS: $test"
+            else
+              echo "FAIL: $test"
+              failures=$((failures+1))
+            fi
+            echo "::endgroup::"
+          done
+          echo "Failed browser suites: $failures"
+          test "$failures" -eq 0
