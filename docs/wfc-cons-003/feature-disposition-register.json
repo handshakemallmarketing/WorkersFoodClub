@@ -3,6 +3,52 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-RC2-operator-incident-recovery-runbooks.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a historical runbook control for additive, fail-closed recovery without destructive canonical repair.",
+      "actor": "Incident and recovery reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical RC2 evidence.", "consumer": "Reviewers of the referenced operator runbook.", "effects": "Documentation only.",
+      "disposition": "KEEP", "rationale": "The recorded control pass is bounded to its historical head and is not proof of present operational recovery.",
+      "evidence": ["docs/traceability/SW1-RC2-operator-incident-recovery-runbooks.json", "docs/sw1/SW1-RC2-operator-incident-recovery-runbooks.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-paystack-production-provider-candidate.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "A test-mode exchange is distinct from live funds authorization and remaining provider evidence.", "actor": "Payment integration reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical RC2 preview and provider test environment.",
+      "consumer": "Reviewers of the payment candidate and related evidence.", "effects": "Documentation only; no provider call or transaction.",
+      "disposition": "KEEP", "rationale": "The candidate records additional webhook, requery, refund and reconciliation evidence as pending at that stage and explicitly withholds live member funds.",
+      "evidence": ["docs/traceability/SW1-RC2-paystack-production-provider-candidate.json", "docs/traceability/SW1-RC2-paystack-real-provider-evidence-2026-09-11.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-paystack-real-provider-evidence-2026-09-11.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "A historical provider test exchange is not live-funds authorization.", "actor": "Provider evidence reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical provider test and preview deployment.",
+      "consumer": "Reviewers of the RC2 payment candidate.", "effects": "Documentation only; no provider call or transaction.",
+      "disposition": "KEEP", "rationale": "Retain the dated record with its explicit not-proved list; its referenced external artifact was not independently retrieved in this inventory.",
+      "evidence": ["docs/traceability/SW1-RC2-paystack-real-provider-evidence-2026-09-11.json", "docs/traceability/SW1-RC2-paystack-production-provider-candidate.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-paystack-webhook-authenticity-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a provider test-mode authenticity finding; live funds are not authorized.", "actor": "Payment evidence reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical provider test and deployment evidence.",
+      "consumer": "Reviewers comparing dated payment control claims.", "effects": "Documentation only; no provider call or transaction.",
+      "disposition": "KEEP", "rationale": "The record reports a later bounded closure of the payment finding; that claim was not independently revalidated and does not authorize live funds.",
+      "evidence": ["docs/traceability/SW1-RC2-paystack-webhook-authenticity-evidence-2026-09-12.json", "docs/traceability/SW1-RC2-paystack-production-provider-candidate.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-privacy-retention-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records data-class retention and minimization controls; statutory retention interpretation is not claimed.",
+      "actor": "Privacy and retention reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical RC2 evidence.", "consumer": "Reviewers of production-readiness privacy controls.",
+      "effects": "Documentation only; no personal data is read or changed.", "disposition": "KEEP",
+      "rationale": "The historical pass does not authorize production, resolve statutory retention or close the separate deployed authorization finding.",
+      "evidence": ["docs/traceability/SW1-RC2-privacy-retention-evidence-2026-09-12.json", "packages/production-readiness/src/index.ts", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-RC2-backup-restore-evidence-2026-09-12.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records a backup/restore control rehearsal, not a production restore.", "actor": "Recovery reviewer; current owners unresolved.",
