@@ -3,6 +3,52 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-RC2-backup-restore-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a backup/restore control rehearsal, not a production restore.", "actor": "Recovery reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical evidence for the head named in the artifact.",
+      "consumer": "Reviewers of RC2 recovery evidence.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The recorded PASS does not authorize production or establish a live restore; current recovery readiness needs separate proof.",
+      "evidence": ["docs/traceability/SW1-RC2-backup-restore-evidence-2026-09-12.json", "backup/restore-verify.sh", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-http-authorization-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Documents a preview-only HTTP authorization control and a separately authenticated provider callback.",
+      "actor": "Authorization reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical preview evidence.", "consumer": "Reviewers of the RC2 HTTP boundary.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Its closed historical finding does not establish current deployment protection, production identity integration or live-funds authorization.",
+      "evidence": ["docs/traceability/SW1-RC2-http-authorization-evidence-2026-09-12.json", "api/paystack-rehearsal.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-initial-production-readiness-gap-register.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records an initial RC2 no-go and identified readiness gaps.", "actor": "Production-readiness reviewer; current decision owner unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical review of the baseline named in the record.",
+      "consumer": "Reviewers comparing initial gaps with later RC2 evidence.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Preserve the initial no-go as historical evidence, not a current authorization or an assertion that all later fixes are verified.",
+      "evidence": ["docs/traceability/SW1-RC2-initial-production-readiness-gap-register.json", "docs/traceability/SW1-RC2-security-privacy-payment-production-readiness-review.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-integrated-preview-rehearsal.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a partial-green integrated preview rehearsal and remaining work.", "actor": "Preview and release reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical preview of the head named in the record.",
+      "consumer": "Reviewers of RC2 journey and event-chain evidence.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "A prior rehearsal and recorded incident are not evidence of present-day deployment or production authorization.",
+      "evidence": ["docs/traceability/SW1-RC2-integrated-preview-rehearsal.json", "docs/traceability/SW1-RC2-initial-production-readiness-gap-register.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC2-member-communications.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records durable communications core and projection claims while provider delivery remains pending.",
+      "actor": "Communications and consent reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product evidence; delivery configuration not established.",
+      "consumer": "Reviewers of communications durability and consent policy.", "effects": "Documentation only; no messages are sent.", "disposition": "KEEP",
+      "rationale": "The record does not claim production delivery, scheduler activation, migrated consent or financial effect from delivery.",
+      "evidence": ["docs/traceability/SW1-RC2-member-communications.json", "packages/communications/src/postgres.ts", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-08-member-savings-projections.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Savings derive from actual fulfilled and remedied economics against governed benchmarks; negative results are preserved.",
