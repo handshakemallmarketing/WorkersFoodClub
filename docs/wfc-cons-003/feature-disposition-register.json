@@ -3,6 +3,95 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/business-logic-v2/master-truth-matrix-amendment-external-services-2026-09-20.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares an external-services truth-matrix amendment including an enrollment sequence.",
+      "actor": "Membership and external-service policy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated canonical-amendment declaration; current applicability needs reconciliation.",
+      "consumer": "Journey and external-service reviewers.", "effects": "Matrix data only; no provisioning or provider activity.",
+      "disposition": "REPAIR", "rationale": "Its enrollment sequence predates the verify-before-provision amendment declared by BLV2-DEC-031 and AUTH-MEMBERSHIP-001; policy owner should reconcile without treating either file as independent verification.",
+      "evidence": ["docs/business-logic-v2/master-truth-matrix-amendment-external-services-2026-09-20.yaml", "docs/business-logic-v2/decision-register.jsonl", "docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-2026-09-19.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dated policy reconciliation explicitly separates policy disposition from implementation, recovery and legal proof.",
+      "actor": "Policy and journey reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical version 1.0 addendum.", "consumer": "Reviewers tracing policy disposition history.",
+      "effects": "Policy reconciliation data only; no authorization mutation.", "disposition": "KEEP",
+      "rationale": "Version 1.1 declares this addendum superseded; preserve history without using the earlier version as current proof.",
+      "evidence": ["docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-2026-09-19.yaml", "docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-v1.1-2026-09-19.yaml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-v1.1-2026-09-19.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares policy reclassifications and explicitly states policy closure is not implementation or launch proof.",
+      "actor": "Policy and journey reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated version 1.1 policy addendum.", "consumer": "Reviewers of journey policy and open implementation.",
+      "effects": "Policy reconciliation data only; no system mutation.", "disposition": "KEEP",
+      "rationale": "Declared canonical status is not independently verified current authority or exact-head conformance.",
+      "evidence": ["docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-v1.1-2026-09-19.yaml", "docs/governance/POLICY_RATIFICATION_REGISTER_v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/reviews/A1-wave1-conformance-2026-09-16.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical independent Wave 1 review required default-deny and recorded a UC-08 policy blocker.",
+      "actor": "A1 conformance reviewer and policy decision maker; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical review of an earlier lineage.", "consumer": "Constitutional and journey review readers.",
+      "effects": "Documentation only; no independent approval of this head.", "disposition": "KEEP",
+      "rationale": "DEC-024 later declares the policy position superseded; this earlier review remains historical evidence and not present certification.",
+      "evidence": ["docs/business-logic-v2/reviews/A1-wave1-conformance-2026-09-16.md", "docs/business-logic-v2/decision-register-policy-ratification-2026-09-19.jsonl", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/reviews/A10-wave2-support-gap-review.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Contract-first support review separates operational cases and derived projections from economic and physical truth.",
+      "actor": "A10 support and financial-domain reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 2 review.", "consumer": "Support, exception and dashboard designers.",
+      "effects": "Documentation only; no support or financial mutation.", "disposition": "KEEP",
+      "rationale": "A contract-gap review is not evidence that support workflows are complete.",
+      "evidence": ["docs/business-logic-v2/reviews/A10-wave2-support-gap-review.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/reviews/A11-wave2-cross-domain-falsification-matrix.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Lists recovery falsification cases preserving settlement, commitment and idempotency boundaries.",
+      "actor": "A11 independent falsification reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical executable-test backlog.", "consumer": "Cross-domain recovery test reviewers.",
+      "effects": "Documentation only; no recovery or economic action.", "disposition": "KEEP",
+      "rationale": "A test backlog is not proof that its scenarios have been executed at the current head.",
+      "evidence": ["docs/business-logic-v2/reviews/A11-wave2-cross-domain-falsification-matrix.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/reviews/A11-wave2-recovery-gap-review.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Recovery must preserve idempotency, authority and economic truth without fabricating canonical state.",
+      "actor": "A11 recovery and domain reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 2 gap review.", "consumer": "Reconciliation and recovery designers.",
+      "effects": "Documentation only; no recovery operation.", "disposition": "KEEP",
+      "rationale": "Reusing existing primitives does not establish current end-to-end recovery certification.",
+      "evidence": ["docs/business-logic-v2/reviews/A11-wave2-recovery-gap-review.md", "docs/business-logic-v2/reviews/A11-wave2-cross-domain-falsification-matrix.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/reviews/A8-wave2-engagement-gap-review.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Contract-first engagement review treats survey interest as non-commitment and rewards as dependent on a qualifying event.",
+      "actor": "A8 engagement and policy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 2 contract review.", "consumer": "Survey and referral policy reviewers.",
+      "effects": "Documentation only; no survey submission, reward or demand creation.", "disposition": "KEEP",
+      "rationale": "The review's prerequisites and historical scope do not authorize a campaign or reward.",
+      "evidence": ["docs/business-logic-v2/reviews/A8-wave2-engagement-gap-review.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/work-orders/WAVE-01.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dated bounded design and implementation work orders with live funds and production mutation expansion withheld.",
+      "actor": "Assigned workstream agents and reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 1 work-order data.", "consumer": "Control-plane and domain reviewers.", "effects": "Work-order data only; no agent execution or permission change.",
+      "disposition": "KEEP", "rationale": "A work-order authorization applies to its stated historical scope and is not current deployment approval.",
+      "evidence": ["docs/business-logic-v2/work-orders/WAVE-01.yaml", "docs/business-logic-v2/authority-matrix.yaml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/business-logic-v2/a2-membership-contract.yaml", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Declares a policy-aligned membership contract spanning UC-01 through UC-04; identity and authentication are distinct.",
