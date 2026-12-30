@@ -14,6 +14,8 @@
     const here = location.pathname;
     for (const a of document.querySelectorAll('#wfc-site-header nav a')) { const p = new URL(a.href, location.origin).pathname; if (!a.hash && p === here) a.setAttribute('aria-current', 'page'); }
     // Signed-in state: the club session cookie is the one browser-visible session (a canonical member gets it through /api/club-session, see member-bridge.js).
+    // On /app the member-auth generation guard and member-bridge event own this link. A second cookie lookup could paint a stale signed-in state after logout.
+    if (window.FoodClubAuth) return;
     fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       const link = document.getElementById('authlink');
       if (j && j.user && link) { link.textContent = 'My account'; link.href = '/account'; }

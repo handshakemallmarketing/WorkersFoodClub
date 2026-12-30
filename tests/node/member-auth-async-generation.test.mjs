@@ -38,7 +38,7 @@ function harness(intercept = () => undefined) {
   // No real time or external endpoints: each test controls the response order explicitly.
   let clock = 10000, timer = 0;
   class Clock extends Date { static now() { return clock; } }
-  vm.runInNewContext(source, { window, document, location: { origin: 'https://example.invalid', search: '', href: 'https://example.invalid/app' }, Request, Response, Headers, URL, URLSearchParams, AbortController, CustomEvent: class { constructor(_, { detail }) { this.detail = detail; } }, Date: Clock, setTimeout: () => ++timer, clearTimeout() {} });
+  vm.runInNewContext(source, { window, document, location: { origin: 'https://example.invalid', search: '', href: 'https://example.invalid/app' }, Request, Response, Headers, URL, URLSearchParams, AbortController, CustomEvent: class { constructor(_, { detail }) { this.detail = detail; } }, Date: Clock, localStorage: { getItem: () => null, setItem() {} }, crypto: { randomUUID: () => '57a6a531-f5c8-4df1-8f48-74547c452c07' }, setTimeout: () => ++timer, clearTimeout() {} });
   async function start(id) {
     nodes['auth-chip'].onclick();
     const body = nodes['auth-modal-body'];
@@ -48,7 +48,7 @@ function harness(intercept = () => undefined) {
     body.children.find(n => n.placeholder === '6-digit code').value = '123456';
     return button.onclick();
   }
-  return { window, auth: window.FoodClubAuth, document, ended, authEvents, start, retryVerify: () => nodes['auth-modal-body'].children.find(n => n.textContent === 'Verify and sign in').onclick(), focus: () => { clock += 2000; return events.focus(); } };
+  return { window, auth: window.FoodClubAuth, document, ended, authEvents, start, pay: () => nodes['auth-modal-body'].children.find(n => n.textContent === 'Pay now (sandbox)').onclick(), retryVerify: () => nodes['auth-modal-body'].children.find(n => n.textContent === 'Verify and sign in').onclick(), focus: () => { clock += 2000; return events.focus(); } };
 }
 
 test('R01: old 401 validation cannot revoke a new member after account switch', async () => {
@@ -143,4 +143,32 @@ test('gateway 401 with authoritative expired membership fallback still ends the 
   });
   await h.start('A'); await flush();
   assert.equal(h.auth.hasToken, false); assert.ok(h.ended.includes('Bearer wfc_A'));
+});
+
+test('a delayed sandbox payment response cannot refresh a different member session', async () => {
+  const pending = deferred(), entered = deferred(); let bChecks = 0;
+  const h = harness((path, bearer) => {
+    if (path === '/api/membership-status' && bearer === 'Bearer wfc_A') return json({ ok: true, memberAccessAvailable: false, sandboxPaymentAvailable: true, invoice: { invoiceId: 'A' } });
+    if (path === '/api/membership-status' && bearer === 'Bearer wfc_B') { bChecks++; return json({ ok: true, memberAccessAvailable: false, invoice: { invoiceId: 'B' } }); }
+    if (path === '/api/membership-subscription-pay-sandbox') { entered.resolve(); return pending.promise; }
+  });
+  await h.start('A'); const paying = h.pay(); await entered.promise;
+  await h.auth.signOut(); await h.start('B'); pending.resolve(json({ ok: true })); await paying;
+  assert.equal(bChecks, 1); assert.equal(h.authEvents.at(-1).invoice.invoiceId, 'B');
+});
+
+test('late verification for A must not replace or revoke B', async () => {
+  const pending = deferred(), entered = deferred();
+  const h = harness((path, _, data) => { if (path === '/api/member-auth-verify' && data.challengeId === 'A') { entered.resolve(); return pending.promise; } });
+  const a = h.start('A'); await entered.promise; await h.auth.signOut(); await h.start('B');
+  pending.resolve(json({ sessionToken: 'wfc_A' })); await a; await flush();
+  assert.equal(h.auth.hasToken, true); assert.ok(h.ended.includes('Bearer wfc_A')); assert.ok(!h.ended.includes('Bearer wfc_B'));
+});
+
+test('member page header does not race the member-auth owner with a second cookie lookup', () => {
+  const nav = readFileSync(new URL('../../public/site-nav.js', import.meta.url), 'utf8');
+  let calls = 0;
+  const document = { getElementById: () => ({}), querySelectorAll: () => [] };
+  vm.runInNewContext(nav, { document, location: { pathname: '/app', origin: 'https://example.invalid' }, window: { FoodClubAuth: {} }, fetch: () => { calls++; return Promise.resolve(json({ user: {} })); } });
+  assert.equal(calls, 0);
 });
