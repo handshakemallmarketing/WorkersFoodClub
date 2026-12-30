@@ -168,6 +168,30 @@ ten; none is approved for retirement or removed from the checker count.
 | `api/household-invite.js` | `public/household.html` contains a POST call. | Independently verify the consumer and invitation policy. |
 | `api/item-credit-eligibility.js` | `tests/node/j26-j30-policy-contracts.test.mjs` inspects the handler; no literal operational call was found in the scoped search. | Credit policy and independent consumer evidence remain open; #189/#194 boundaries apply. |
 
+#### Orphan review: candidates 11–25
+
+The same bounded literal search was performed at `7c4bbc3`. Test references,
+job configuration and repository call sites do not establish deployment or
+authority. All fifteen remain unresolved in the independent checker.
+
+| Candidate | Source observation | Open decision/evidence |
+|---|---|---|
+| `api/item-credit-receivables.js` | `tests/node/j26-j30-policy-contracts.test.mjs` inspects the handler; no literal operational call found in scope. | Credit policy and consumer evidence remain open; origination is withheld. |
+| `api/item-credit-repayment.js` | `tests/node/credit-repayment-allocation.test.mjs` and the J26 policy test inspect the handler; no literal operational call found in scope. | Credit policy, allocation gaps and independent consumer evidence remain open. |
+| `api/member-auth-challenge.js` | `public/member-auth.js` calls the route through `upstream`. | Verify the intended consumer and exact-release authentication evidence. |
+| `api/member-auth-verify.js` | `public/member-auth.js` calls the route through `upstream`. | Verify the intended consumer and exact-release authentication evidence. |
+| `api/member-number-recovery-start.js` | `public/member-auth.js` calls the route through `upstream`. | Verify intended recovery consumer and exact-release evidence. |
+| `api/member-number-recovery-verify.js` | `public/member-auth.js` calls the route through `upstream`. | Verify intended recovery consumer and exact-release evidence. |
+| `api/member-session-end.js` | `public/member-auth.js` calls the route through wrappers. | Verify intended sign-out consumer and exact-release evidence. |
+| `api/membership-apply.js` | `tests/node/sw1-membership-apply.test.mjs` imports the handler; no literal operational call found in scope. | Reconcile enrollment sequencing and establish independent consumer evidence. |
+| `api/membership-renewal-cron.js` | `scripts/run-renewal-cron.mjs` calls the route; `config/jobs.json` names it. | Verify scheduler deployment and authorized execution independently; a source call is not a run. |
+| `api/membership-renewal-invoice.js` | `tests/node/membership-annual-invoice.test.mjs` references the handler; no literal operational call found in scope. | Establish intended consumer and current billing authority. |
+| `api/membership-status.js` | `public/member-auth.js` and `public/auth.js` call the route through wrappers. | Verify intended consumer and current release evidence. |
+| `api/membership-subscription-pay-sandbox.js` | `public/member-auth.js` calls the route through `upstream`. | Verify Preview-only consumer and independent payment evidence; no live payment is authorized here. |
+| `api/membership-subscription-settle.js` | `tests/node/membership-subscription-settle.test.mjs` imports the handler; no literal operational call found in scope. | Establish intended consumer and verified settlement lineage. |
+| `api/offer-intent-purge.js` | `scripts/run-offer-intent-purge.mjs` calls the route; `config/jobs.json` names it. | Verify scheduler deployment and retention authority independently; no purge is authorized here. |
+| `api/offer-intent-summary.js` | `tests/node/offer-intent-summary.test.mjs` imports the handler; no literal operational call found in scope. | Establish intended consumer, privacy decision and accountable owner. |
+
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
 stayed zero. All nine retain unresolved requirement authority and system/data
