@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the agent work-order documentation sub-batch, the checker counts **778 tracked paths**:
-689 registered, 0 excluded, and 89 (all under `docs/`) without entries or
+After the governance documentation sub-batch, the checker counts **778 tracked paths**:
+698 registered, 0 excluded, and 80 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -84,6 +84,12 @@ The pre-edit target was enumerated on B01 HEAD
 #194, #191, #199, #163, #215, #216 and #217 were refreshed and match the
 heads recorded above; #214 is draft at the B01 HEAD. They are inputs, not
 merged authority. The precommit B02 measurement based on that HEAD includes
+
+The governance sub-batch processed all nine `docs/governance/` paths:
+registered paths rose from 689 to 698, unmapped fell from 89 to 80, and
+exclusions stayed zero. All nine retain unresolved requirement authority and
+system/data ownership. Their historical declarations and access evidence do
+not grant current deployment, live-funds or permission authority. The precommit B02 measurement based on that HEAD includes
 changes only to this document and the register; no new tracked paths are introduced. The three paths absent
 from pinned main are the previously reported #214 additions, not B02 additions.
 

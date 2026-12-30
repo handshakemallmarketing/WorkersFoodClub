@@ -3,6 +3,97 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/governance/CB00_POLICY_RECONCILIATION_v1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical reconciliation of declared owner policy with constitutional invariants; no live-money authority.",
+      "actor": "Constitutional and policy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated governance reconciliation; current conformance not established.",
+      "consumer": "Reviewers comparing invariant and policy definitions.", "effects": "Documentation only; no policy or financial mutation.",
+      "disposition": "KEEP", "rationale": "Retain the historical reconciliation without treating its conclusions as current independent certification.",
+      "evidence": ["docs/governance/CB00_POLICY_RECONCILIATION_v1.md", "docs/governance/POLICY_RATIFICATION_REGISTER_v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/DATABASE_BINDING_TARGETS-v1.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records database binding targets and limits destructive tests to isolated children; production verification and hosted schema certification are unresolved.",
+      "actor": "Database binding and release reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical environment binding record, not a current infrastructure inspection.",
+      "consumer": "Reviewers checking database isolation and binding evidence.", "effects": "Repository evidence record only; no database or infrastructure mutation.",
+      "disposition": "KEEP", "rationale": "Retain as a scoped historical record without reproducing infrastructure identifiers or claiming current bindings.",
+      "evidence": ["docs/governance/DATABASE_BINDING_TARGETS-v1.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/GH-PILOT-TITLE-RISK-v1-authority-grant.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a grant scoped to transfer-policy governance, not general production or payment authority.",
+      "actor": "Recorded governance grantor and policy actor; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical repository governance grant.", "consumer": "Governance reviewers evaluating the title-risk decision chain.",
+      "effects": "Repository evidence record only; no permission mutation.", "disposition": "KEEP",
+      "rationale": "The grant's declared scope and identity are not independently validated by this inventory.",
+      "evidence": ["docs/governance/GH-PILOT-TITLE-RISK-v1-authority-grant.json", "docs/governance/TRANSFER_POLICY_GOVERNANCE-v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/GH-PILOT-TITLE-RISK-v1-governance-approval.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a title-risk decision binding both dimensions to acceptance for the stated pilot transaction.",
+      "actor": "Recorded governance approver; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical repository decision record.", "consumer": "Policy and governance reviewers examining the approval chain.",
+      "effects": "Repository evidence record only; no transfer or financial mutation.", "disposition": "KEEP",
+      "rationale": "Recorded approval is not independent proof of current release authorization or legal review.",
+      "evidence": ["docs/governance/GH-PILOT-TITLE-RISK-v1-governance-approval.json", "docs/governance/GH-PILOT-TITLE-RISK-v1-ratification.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/GH-PILOT-TITLE-RISK-v1-ratification.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares pilot title-risk policy ratified as written; production authorization is explicitly false and further review is listed.",
+      "actor": "Recorded governance actor and legal reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated governance and prior conformance evidence.", "consumer": "Governance and policy reviewers.",
+      "effects": "Repository evidence record only; no title transfer or release.", "disposition": "KEEP",
+      "rationale": "A declared past decision and historical conformance reference do not prove current-head conformance or legal approval.",
+      "evidence": ["docs/governance/GH-PILOT-TITLE-RISK-v1-ratification.json", "docs/policies/GH-PILOT-TITLE-RISK-v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/GO_LIVE_REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Tracks release switches, migrations, identity and explicitly withheld activities; historical status statements require revalidation.",
+      "actor": "Release and governance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Mutable historical go-live register; hosted settings not inspected.",
+      "consumer": "Release decision makers and operators reviewing prerequisites.", "effects": "Documentation only; no deployment, secret or permission change.",
+      "disposition": "REPAIR", "rationale": "Earlier dated environment and implementation observations must not be taken as present operational readiness.",
+      "evidence": ["docs/governance/GO_LIVE_REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/POLICY_RATIFICATION_REGISTER_v1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares an owner-ratified policy baseline; member credit and payroll deductions are withheld for initial live operation.",
+      "actor": "System Owner and policy reviewers; independently verified system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository policy declaration; current authority and implementation not independently certified.",
+      "consumer": "Reviewers of membership, demand, payment, governance and release rules.",
+      "effects": "Documentation only; no credit, deduction or authorization mutation.", "disposition": "KEEP",
+      "rationale": "Retain distinct policy declarations without treating source presence as verified authority or live readiness.",
+      "evidence": ["docs/governance/POLICY_RATIFICATION_REGISTER_v1.md", "docs/governance/CB00_POLICY_RECONCILIATION_v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/PRODUCTION_APPLICATION_ACCESS_ACTIVATION-v1.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a historical bounded application-access authorization and explicitly excludes live funds, provider live mode and payment or fulfilment mutation expansion.",
+      "actor": "Recorded authorizing governance actor; current system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical production-access evidence, not current-host verification.",
+      "consumer": "Release and access-boundary reviewers.", "effects": "Repository evidence record only; no access activation or permission mutation.",
+      "disposition": "KEEP", "rationale": "The record is not an authorization for actions in this workstream or evidence that its historical scope applies to the present environment.",
+      "evidence": ["docs/governance/PRODUCTION_APPLICATION_ACCESS_ACTIVATION-v1.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/governance/TRANSFER_POLICY_GOVERNANCE-v1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares a governance charter for transfer-policy ratification and separates policy authority from payment and operational release.",
+      "actor": "Recorded governance authority and policy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical charter declaration; independent authority and current applicability unresolved.",
+      "consumer": "Reviewers of transfer-policy grant, approval and version binding.", "effects": "Documentation only; no grant or goods transfer.",
+      "disposition": "KEEP", "rationale": "Retain the charter as a source of claimed authority without treating it as independent verification or legal advice.",
+      "evidence": ["docs/governance/TRANSFER_POLICY_GOVERNANCE-v1.md", "docs/governance/GH-PILOT-TITLE-RISK-v1-ratification.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/agents/README.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Defines a development control plane and authority hierarchy; technical capability does not create business or production authority.",
