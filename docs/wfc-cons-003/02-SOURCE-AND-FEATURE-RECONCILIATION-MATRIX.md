@@ -147,6 +147,27 @@ exact route. The conservative scanner does not recognize the runners'
 source call proves scheduler deployment or execution. The other candidates
 remain unresolved. No retirement decision is implied. The precommit B02 measurement based on that HEAD includes
 
+#### Orphan review: first ten candidates
+
+Scoped source review at `7c4bbc3` searched literal route references in `public/`,
+`scripts/`, `worker-app/`, `workers/`, `api/`, `config/` and `tests/`. These
+are source observations, not proof of deployed ingress or an exhaustive consumer
+search. Independent review and operational ownership remain unresolved for all
+ten; none is approved for retirement or removed from the checker count.
+
+| Candidate | Source observation | Open decision/evidence |
+|---|---|---|
+| `api/admin-broadcast.js` | `public/broadcast.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authority before any activation. |
+| `api/backoffice.js` | `public/backoffice.js` calls the route with a query string. | Verify intended consumer and current release evidence. |
+| `api/cagd-enrollment.js` | `tests/node/j26-j30-policy-contracts.test.mjs` inspects the handler; no literal operational call was found in the scoped search. | Live deduction is withheld; legal and policy decisions and independent consumer evidence remain open. |
+| `api/employee-membership-end.js` | `tests/node/employee-sponsored-membership-contract.test.mjs` inspects the handler; no literal operational call was found in the scoped search. | Establish intended consumer and accountable owner. |
+| `api/employee-membership-sync.js` | The same contract test inspects the handler; no literal operational call was found in the scoped search. | Establish intended consumer and accountable owner. |
+| `api/employee-session-lock.js` | `tests/node/sw1-employee-session-routes.test.mjs` imports the handler; no literal operational call was found in the scoped search. | Establish the intended sign-out consumer; test invocation is not operational evidence. |
+| `api/fulfillment-plan-schedule.js` | `public/governed-fetch-extension.js` lists the route for its bridge; listing is not a call. | Establish a real consumer and release authorization; the handler denies production. |
+| `api/household-activate.js` | `public/activate.html` contains a POST call. | Independently verify the consumer and activation policy. |
+| `api/household-invite.js` | `public/household.html` contains a POST call. | Independently verify the consumer and invitation policy. |
+| `api/item-credit-eligibility.js` | `tests/node/j26-j30-policy-contracts.test.mjs` inspects the handler; no literal operational call was found in the scoped search. | Credit policy and independent consumer evidence remain open; #189/#194 boundaries apply. |
+
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
 stayed zero. All nine retain unresolved requirement authority and system/data
