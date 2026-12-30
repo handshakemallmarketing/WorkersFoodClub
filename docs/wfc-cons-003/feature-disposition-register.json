@@ -79,8 +79,8 @@
       "consumer": "Reviewers of the cited inventory test and invariant mappings.",
       "effects": "Documentation only.",
       "disposition": "KEEP",
-      "rationale": "The record explicitly does not claim durable inventory, transaction serialization, fulfillment transfer or obligation discharge.",
-      "evidence": ["docs/traceability/SW0-06-lot-quality-allocation.json", "tests/node/sw0-06.test.mjs", "evidence/releases/SW0-06.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "rationale": "The record explicitly does not claim durable inventory, transaction serialization, fulfillment transfer or obligation discharge. SW0-07A corrects its invariant-ID interpretation.",
+      "evidence": ["docs/traceability/SW0-06-lot-quality-allocation.json", "docs/traceability/SW0-07A-canon-mapping-correction.json", "tests/node/sw0-06.test.mjs", "evidence/releases/SW0-06.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
     },
     {
       "path": "docs/traceability/SW0-07-pick-pack-pickup-acceptance.json",
@@ -95,8 +95,88 @@
       "consumer": "Reviewers of the cited fulfillment test and invariant mappings.",
       "effects": "Documentation only.",
       "disposition": "KEEP",
-      "rationale": "The record does not claim legal title or risk transfer, exception completion, durable persistence or overall conformance.",
-      "evidence": ["docs/traceability/SW0-07-pick-pack-pickup-acceptance.json", "tests/node/sw0-07.test.mjs", "evidence/releases/SW0-07.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "rationale": "The record does not claim legal title or risk transfer, exception completion, durable persistence or overall conformance. SW0-07A corrects its invariant-ID interpretation.",
+      "evidence": ["docs/traceability/SW0-07-pick-pack-pickup-acceptance.json", "docs/traceability/SW0-07A-canon-mapping-correction.json", "tests/node/sw0-07.test.mjs", "evidence/releases/SW0-07.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-07A-canon-mapping-correction.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The record corrects invariant-ID interpretation in SW0-06 and SW0-07 without deleting their historical evidence.",
+      "actor": "Canon and traceability reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers comparing prior slice mappings with canon/invariants.json.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Preserve the correction: INV-016 through INV-018 are financial and security constraints, while transfer and discharge are mapped to INV-019 and INV-020. The recorded statuses are historical.",
+      "evidence": ["docs/traceability/SW0-07A-canon-mapping-correction.json", "docs/traceability/SW0-06-lot-quality-allocation.json", "docs/traceability/SW0-07-pick-pack-pickup-acceptance.json", "canon/invariants.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-07B-kernel-integrity-hardening.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records allocation evidence, authority history, authorized obligations, idempotency and traceability checks for CB-00.",
+      "actor": "Kernel and conformance reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers of the named kernel tests and canon checks.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Explicitly excludes durable idempotency, database serialization, complete rejection migration and overall conformance.",
+      "evidence": ["docs/traceability/SW0-07B-kernel-integrity-hardening.json", "tests/node/sw0-07b.test.mjs", "scripts/check-canon.mjs", "scripts/check-traceability.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-08-exception-remedy-completion.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Only conforming performed quantity is discharged; substitutions preserve consent and economic recomputation; retries cannot duplicate economic effect.",
+      "actor": "Fulfillment and remedy reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers of the cited exception and remedy tests.",
+      "effects": "Documentation only; no refund or credit product is activated.", "disposition": "KEEP",
+      "rationale": "The record excludes provider refund integration, legal title/risk policy and durable remedy persistence.",
+      "evidence": ["docs/traceability/SW0-08-exception-remedy-completion.json", "tests/node/sw0-08.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-09-fulfilled-economics-benchmark-savings.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records comparable benchmarks, actual economics, negative savings preservation and additive corrections.",
+      "actor": "Economics and savings reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers of the cited fulfilled-economics tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Excludes durable persistence, external benchmark integration and basket-wide aggregation; historical evidence is not current savings proof.",
+      "evidence": ["docs/traceability/SW0-09-fulfilled-economics-benchmark-savings.json", "tests/node/sw0-09.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-10-projection-rebuild.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Projections are derived rather than canonical authority; unsafe inventory cannot become available through projection.",
+      "actor": "Projection and recovery reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers of projection rebuild tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record does not claim a durable event log, cross-process locking or projection-lag monitoring.",
+      "evidence": ["docs/traceability/SW0-10-projection-rebuild.json", "tests/node/sw0-10.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-11-red-frontier-closure.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records bounded proofs for sourcing, lineage, reserves, capital constraints and decision reconstruction.",
+      "actor": "Constitutional conformance reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical CB-00 traceability record.", "consumer": "Reviewers of the listed kernel tests and fixtures.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Despite the title, the record explicitly does not claim all invariants green, durable enforcement or release-candidate conformance.",
+      "evidence": ["docs/traceability/SW0-11-red-frontier-closure.json", "tests/node/sw0-11.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-11A-fulfillment-conservation-integrity.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Fulfillment acceptance and checkout evidence are single-consumption; remedy and performance share a quantity conservation boundary.",
+      "actor": "Fulfillment and savings reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical bounded in-memory composition.", "consumer": "Reviewers of fulfillment and savings tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Claims partial in-memory strengthening only and leaves durable transactional enforcement to later work.",
+      "evidence": ["docs/traceability/SW0-11A-fulfillment-conservation-integrity.json", "tests/node/sw0-11a.test.mjs", "tests/node/sw0-11a-savings.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-12-adversarial-durability-conformance.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Atomic claims and replay are described as a persistence contract, not proof of database enforcement.",
+      "actor": "Durability reviewer; actual owners are unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical contract and local tests.", "consumer": "Reviewers of the durability contract and tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Explicitly excludes database durability, crash recovery, serializable adapter and atomic domain co-commit.",
+      "evidence": ["docs/traceability/SW0-12-adversarial-durability-conformance.json", "packages/durability/src/index.ts", "tests/node/sw0-12.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
     },
     {
       "path": "worker-app/crosswalk-review.mjs", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
