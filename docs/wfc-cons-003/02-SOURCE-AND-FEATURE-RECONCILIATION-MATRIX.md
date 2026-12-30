@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After twelve B06 traceability sub-batches, the checker counts **778 tracked paths**:
-675 registered, 0 excluded, and 103 (all under `docs/`) without entries or
+After the acquisition documentation sub-batch, the checker counts **778 tracked paths**:
+681 registered, 0 excluded, and 97 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -562,7 +562,17 @@ traceability index files: 93/93 traceability paths. Registered paths rose from
 requirements and owners remain unresolved. The historical rescan and defect
 register differ on the active use of `public/auth.js`; the latter flags the
 older non-loaded claim as stale. No deletion follows from either record.
-The other 103 paths remain reserved pending owner-directed reconciliation.
+The former reservation on the other 103 paths was subsequently released by
+the owner; see the acquisition sub-batch below.
+
+The acquisition sub-batch processed all six `docs/acquisition/` paths: registered
+paths rose from 675 to 681, unmapped fell from 103 to 97, and exclusions stayed
+zero. The six records retain unresolved requirement authority and system/data
+ownership. `DESIGN.md` proposes no separate outreach application, while
+`REGISTERS.md` records later owner direction for a separate interface under
+DEC-CAI-09. The decision owner must reconcile the texts; neither is evidence of
+an active interface or permission to send. The existing CAI-R01 eligibility
+versus DEC-CAI-01 architecture-reference conflict also remains unresolved.
 
 Processed 263 of 459 remaining paths: 203 test files, 45 JSON release records,
 one release warning note, and 14 canon, constitution, stylesheet and

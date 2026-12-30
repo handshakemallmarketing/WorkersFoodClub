@@ -57,11 +57,11 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
 | CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
 | CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Product, pack and quantity questions exist in tracked survey code; available product/offer content is data-dependent and is not established by this code evidence | CAI-6 |
-| CAI-R16 | Capture buying windows and frequency | PART | Window, per-item frequency, quantity basis | CAI-1 |
+| CAI-R16 | Capture buying windows and frequency | PART (historical) | `workers/survey/src/worker.js` validates a buying window and quantity basis and stores them on demand lines; this source evidence does not establish current deployment or full frequency coverage | CAI-1 |
 | CAI-R17 | Capture payday-related behaviour | MISS | No question | CAI-1 (new question, versioned g2) |
-| CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART | `fulfil`, `pickup_point`, `fulfil_window`, `fee_ok`, `method` | CAI-1 |
-| CAI-R19 | Capture reasons for switching | PART | `motive` asks what would persuade, not why they leave the current seller | CAI-1 (g2) |
-| CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART | `barrier`, `difficulty` | CAI-1 |
+| CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART (historical) | `workers/survey/src/worker.js` includes `fulfil_window` and validates a supplied pickup point against configuration; full channel coverage and deployed configuration remain unverified | CAI-1 |
+| CAI-R19 | Capture reasons for switching | PART (historical) | `workers/survey/src/worker.js` defines `motive` values; whether they capture reasons for leaving a current seller remains unresolved | CAI-1 (g2) |
+| CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART (historical) | `workers/survey/src/worker.js` defines `barrier` options including trust, price, quality and delivery; source presence does not establish deployment or comprehensive coverage | CAI-1 |
 | CAI-R21 | Capture acceptance of specific, accurately described offers | PART | Offer card and answer exist in tracked code; this does not establish that any offer is currently configured or available | CAI-6 |
 | CAI-R22 | Initial survey short and mobile-friendly | PART | Design suggests 3 to 4 minutes; not measured | CAI-1 browser test at 360 px width and timing |
 | CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | Tracked code and local test exercise distinct consent purposes; follow-up wording remains generic, not product-specific. This does not establish deployed consent records or consent-history import | CAI-2, CAI-1 (g2) |

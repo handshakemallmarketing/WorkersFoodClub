@@ -3,6 +3,72 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/acquisition/CAI-001A-AUDIT.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical read-only acquisition audit separates reviewed sources from unavailable business inputs.",
+      "actor": "Commercial requirements reviewer; system and data decision owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated repository and survey observations; present operational state was not inspected.",
+      "consumer": "Reviewers reconciling acquisition requirements, evidence and missing inputs.",
+      "effects": "Documentation only; no customer contact or transaction.", "disposition": "KEEP",
+      "rationale": "Retain the historical audit without treating its earlier baseline or external observations as current evidence.",
+      "evidence": ["docs/acquisition/CAI-001A-AUDIT.md", "docs/acquisition/TRACEABILITY.md", "docs/acquisition/REGISTERS.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/acquisition/CAI-001B-EXPOSURE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes historical read-only exposure observations from proposed containment and repository-only changes.",
+      "actor": "Survey exposure and data protection reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated survey recovery evidence, not current host verification.",
+      "consumer": "Reviewers of recovered Worker provenance, known gaps and proposed containment.",
+      "effects": "Documentation only; no deployment, production access or credential operation.", "disposition": "KEEP",
+      "rationale": "Do not repeat sensitive historical operational details here or infer that recorded containment was executed.",
+      "evidence": ["docs/acquisition/CAI-001B-EXPOSURE.md", "workers/survey/PROVENANCE.json", "docs/acquisition/REGISTERS.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/acquisition/DESIGN.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed acquisition architecture and lifecycle; survey interest is not an order and reward fulfilment requires separate authorization.",
+      "actor": "Commercial architecture and privacy decision reviewers; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Proposal, not a deployed system or live send authorization.",
+      "consumer": "Reviewers of acquisition implementation sequence and acceptance criteria.",
+      "effects": "Documentation only; no schema, campaign or reward action.", "disposition": "REPAIR",
+      "rationale": "The proposed no-separate-outreach-app position conflicts with later owner direction recorded as DEC-CAI-09 in REGISTERS.md; decision owner must reconcile the obsolete design text without assuming implementation.",
+      "evidence": ["docs/acquisition/DESIGN.md", "docs/acquisition/REGISTERS.md", "docs/acquisition/TRACEABILITY.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/acquisition/README.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates observed, inferred, proposed, directed, implemented and certified evidence classes.",
+      "actor": "Acquisition programme reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical documentation index and status.",
+      "consumer": "Readers navigating the acquisition audit, matrix, design and registers.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Its dated status is not evidence that the present branch is deployed or independently certified.",
+      "evidence": ["docs/acquisition/README.md", "docs/acquisition/TRACEABILITY.md", "docs/acquisition/DESIGN.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/acquisition/REGISTERS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records owner-directed and proposed decisions separately, with live payments and communications requiring separate authorization.",
+      "actor": "Owner and, where specified, counsel; individual system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated decision, risk and defect record.",
+      "consumer": "Acquisition requirements and authorization reviewers.",
+      "effects": "Documentation only; no campaign, credential or financial action.", "disposition": "KEEP",
+      "rationale": "DEC-CAI-01 is architecture rather than eligibility; DEC-CAI-09 records direction replacing the earlier outreach proposal. The declarations are not independent verification or current implementation proof.",
+      "evidence": ["docs/acquisition/REGISTERS.md", "docs/acquisition/DESIGN.md", "docs/acquisition/TRACEABILITY.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/acquisition/TRACEABILITY.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Maintains 48 historical acquisition requirement classifications; stated demand is not a commitment.",
+      "actor": "Acquisition requirement and policy reviewers; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository matrix with historical source and selected current-source notes.",
+      "consumer": "Reviewers comparing acquisition requirements, policy conflicts and source evidence.",
+      "effects": "Documentation only.", "disposition": "REPAIR",
+      "rationale": "Selected rows have source notes but the complete current-head reconciliation, authority and ownership remain unresolved; classification words are not independent operational proof.",
+      "evidence": ["docs/acquisition/TRACEABILITY.md", "docs/acquisition/REGISTERS.md", "workers/survey/src/worker.js", "tests/node/cai-survey-worker-characterization.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/WAVE2-UI-ACCEPTANCE.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Guest, member and employee journeys remain separate; member authentication does not mint employee authority.",
