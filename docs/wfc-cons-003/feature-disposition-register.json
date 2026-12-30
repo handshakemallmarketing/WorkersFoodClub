@@ -1905,6 +1905,650 @@
   ],
   "capabilities": [
     {
+      "id": "main-route-account-unmounted", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "With no club extension, main GET/HEAD /account falls through to 404 after the site gate because no exact rewrite or public/account file exists.", "actor": "Visitor or member following a conditional account navigation link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server without the optional club mount; external ingress and deployment unknown.",
+      "consumer": "public/site-nav.js and public/member-bridge.js contain conditional links to /account.", "effects": "Returns not-found rather than the mounted Worker account page; POST is not a static-file method.", "disposition": "REPAIR",
+      "rationale": "A conditional client link does not prove a club session, enabled mount or alternate target.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "worker-app/mount.mjs", "public/site-nav.js", "public/member-bridge.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-route-crosswalk-unmounted", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "With no club extension, main GET/HEAD /admin/crosswalk falls through to 404 after the site gate because no exact rewrite or public/admin/crosswalk file exists.", "actor": "Visitor or employee following the identity-review link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server without the optional club mount; external ingress and deployment unknown.",
+      "consumer": "public/backoffice.html links to /admin/crosswalk.", "effects": "Returns not-found rather than the mounted crosswalk-review page; POST is not a static-file method.", "disposition": "REPAIR",
+      "rationale": "The link does not enable the mount or establish an authorized reviewer.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "worker-app/mount.mjs", "public/backoffice.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-join-missing", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /join reaches the Worker's 404 fallback after any host redirect; HEAD follows GET. The standalone host has no main-server rewrite.", "actor": "Visitor following the Worker-generated join navigation.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; external routing and deployment unknown.",
+      "consumer": "Worker navigation and login page link to /join.", "effects": "Returns the Worker not-found page rather than serving the main server's join page.", "disposition": "REPAIR",
+      "rationale": "The standalone link target is not implemented by this Worker; external routing must not be assumed.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "config/routes.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-signin-missing", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /signin reaches the Worker's 404 fallback after any host redirect; HEAD follows GET. The standalone host has no main-server rewrite.", "actor": "Visitor following the Worker-generated sign-in navigation.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; external routing and deployment unknown.",
+      "consumer": "Worker-generated navigation links to /signin.", "effects": "Returns the Worker not-found page rather than the main server's sign-in page.", "disposition": "REPAIR",
+      "rationale": "A Worker navigation link does not establish that the main-server target is available on standalone hosting.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "config/routes.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-employee-missing", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /employee reaches the Worker's 404 fallback after any host redirect; HEAD follows GET. The standalone host has no main-server rewrite.", "actor": "Visitor following the Worker-generated employee navigation.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; external routing and deployment unknown.",
+      "consumer": "Worker-generated navigation links to /employee.", "effects": "Returns the Worker not-found page rather than the main server's employee page.", "disposition": "REPAIR",
+      "rationale": "The standalone link does not install or prove access to the main employee entrypoint.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "config/routes.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-route-login-unmounted", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "With no club extension, main GET/HEAD /login falls through to 404 after the site gate because no exact rewrite or public/login file exists.", "actor": "Visitor following the login link on the sign-in page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server without the optional club mount; external ingress and deployment unknown.",
+      "consumer": "public/signin.html links to /login.", "effects": "Returns not-found rather than the mounted Worker login page; POST is not a static-file method.", "disposition": "REPAIR",
+      "rationale": "A main-site link does not enable the optional mount or prove an alternative target exists.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "worker-app/mount.mjs", "public/signin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-route-prices-unmounted", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "With no club extension, main GET/HEAD /prices falls through to 404 after the site gate because no exact rewrite or public/prices file exists.", "actor": "Visitor following the price-list navigation link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server without the optional club mount; external ingress and deployment unknown.",
+      "consumer": "public/index.html, public/signin.html and public/site-nav.js link to /prices.", "effects": "Returns not-found rather than the mounted Worker price list; POST is not a static-file method.", "disposition": "REPAIR",
+      "rationale": "A navigation link does not enable the optional mount or establish an approved price list.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "worker-app/mount.mjs", "public/index.html", "public/site-nav.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-route-privacy-unmounted", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "With no club extension, main GET/HEAD /privacy falls through to 404 after the site gate because no exact rewrite or public/privacy file exists.", "actor": "Visitor following the privacy footer link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server without the optional club mount; external ingress and deployment unknown.",
+      "consumer": "public/index.html and public/signin.html link to /privacy.", "effects": "Returns not-found rather than the mounted Worker privacy page; POST is not a static-file method.", "disposition": "REPAIR",
+      "rationale": "A footer link does not enable the optional mount or confirm an available privacy policy.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "worker-app/mount.mjs", "public/index.html", "public/signin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-app-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /app.js serves script bytes after site gate, without member or operator authorization at static dispatch.", "actor": "Browser or other client requesting the script.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Other consumers are unknown; public/app.html does not load this script.", "effects": "GET serves legacy commerce and operator client code; HEAD has no body. Serving does not execute its API calls.", "disposition": "REPAIR",
+      "rationale": "Absence from the offers page is not proof of no other consumers or a deletion decision.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/app.js", "public/app.html", "tests/node/ui-source-backlog.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-auth-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /auth.js serves script bytes after site gate; static delivery does not authenticate a user.", "actor": "Browser visitor or prospective employee loading a staff page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Backoffice, broadcast, catalog, promotions and workforce pages load this script.", "effects": "GET serves browser auth client code; HEAD has no body. Later authentication requests are separate.", "disposition": "REPAIR",
+      "rationale": "Client code and page references do not establish active identities or grants.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/auth.js", "public/backoffice.html", "public/broadcast.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-backoffice-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /backoffice.js serves script bytes after site gate; static dispatch does not check operator authority.", "actor": "Browser visitor or employee loading backoffice.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/backoffice.html loads this script.", "effects": "GET serves backoffice client code; HEAD has no body. Data operations require separate requests.", "disposition": "REPAIR",
+      "rationale": "Delivery does not establish an authorized backoffice data consumer.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/backoffice.js", "public/backoffice.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-broadcast-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /broadcast.js serves script bytes after site gate; static dispatch does not authorize broadcasts.", "actor": "Browser visitor or employee loading the notices page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/broadcast.html loads this script.", "effects": "GET serves broadcast form code; HEAD has no body. Delivery alone sends no notice.", "disposition": "REPAIR",
+      "rationale": "A loaded form script does not establish an approved sender or audience.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/broadcast.js", "public/broadcast.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-catalog-admin-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /catalog-admin.js serves script bytes after site gate; static dispatch does not confer catalog authority.", "actor": "Browser visitor or employee loading catalog administration.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/catalog-admin.html loads this script.", "effects": "GET serves catalog form code; HEAD has no body. Catalog mutations are separate requests.", "disposition": "REPAIR",
+      "rationale": "Script availability does not establish authorized catalog operations.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/catalog-admin.js", "public/catalog-admin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-employee-stepup-intent-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /employee-stepup-intent.js serves script bytes after site gate; static dispatch does not verify an employee.", "actor": "Browser visitor using employee entry.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/employee.html loads this helper before employee.js.", "effects": "GET serves employee step-up intent client code; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "Client intent is not a verified employee session or authorization grant.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/employee-stepup-intent.js", "public/employee.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-employee-terminology-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /employee-terminology.js serves script bytes after site gate.", "actor": "Browser visitor viewing the employee page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/employee.html loads this text-normalization helper.", "effects": "GET serves terminology client code; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "UI wording is not evidence of verified employee identity or policy approval.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/employee-terminology.js", "public/employee.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-employee-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /employee.js serves script bytes after site gate; static dispatch does not authenticate an employee.", "actor": "Browser visitor or prospective employee using employee entry.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/employee.html loads this script.", "effects": "GET serves employee identity and access client code; HEAD has no body. Later requests are separate.", "disposition": "REPAIR",
+      "rationale": "The client expects auth-config fields absent from the source response; no employee grant is established.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/employee.js", "public/employee.html", "api/db-health.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-entry-journey-guard-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /entry-journey-guard.js serves script bytes after site gate; dispatch does not determine membership.", "actor": "Browser visitor using the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads the guard and emits or consumes auth-state events.", "effects": "GET serves journey-guard client code; HEAD has no body. Its later browser requests are separate.", "disposition": "REPAIR",
+      "rationale": "Client journey state does not establish server-side membership authority.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/entry-journey-guard.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-governed-fetch-extension-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /governed-fetch-extension.js serves script bytes after site gate; it does not issue a credential.", "actor": "Browser visitor or employee using a page that loads the helper.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html and multiple administrative pages load this helper.", "effects": "GET serves fetch-extension code; HEAD has no body. Subsequent requests depend on browser state and server authorization.", "disposition": "REPAIR",
+      "rationale": "A client helper is not independent authorization or evidence of an operator credential.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/governed-fetch-extension.js", "public/app.html", "public/backoffice.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-member-auth-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /member-auth.js serves script bytes after site gate; delivery does not authenticate a member.", "actor": "Browser visitor or member using the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html and offers-page auth-state consumers.", "effects": "GET serves member authentication client code; HEAD has no body. Verification and session requests are separate.", "disposition": "REPAIR",
+      "rationale": "Client auth state is not independent evidence of active membership.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/member-auth.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-member-bridge-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /member-bridge.js serves script bytes after site gate; delivery does not create a club session.", "actor": "Browser member or visitor on the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; optional club mount and site gate depend on configuration; deployment unknown.",
+      "consumer": "public/app.html loads this helper and receives auth-state events.", "effects": "GET serves bridge client code; HEAD has no body. Any subsequent session request has separate checks.", "disposition": "REPAIR",
+      "rationale": "A browser helper does not prove the mount is enabled or a bridge succeeds.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/member-bridge.js", "public/app.html", "worker-app/mount.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-member-links-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /member-links.js serves script bytes after site gate; static dispatch does not authorize linked resources.", "actor": "Browser visitor or member on the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads this sidebar helper.", "effects": "GET serves member-link client code; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "A displayed link does not establish target availability or permission.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/member-links.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-member-shell-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /member-shell.js serves script bytes after site gate; static delivery does not authorize member actions.", "actor": "Guest or member using the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads this script instead of app.js.", "effects": "GET serves offers and member-shell client code; HEAD has no body. Subsequent API calls are separate.", "disposition": "REPAIR",
+      "rationale": "Page rendering and sample offers do not establish live commerce or member authority.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/member-shell.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-notifications-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /notifications.js serves script bytes after site gate; static delivery does not authorize notification access.", "actor": "Browser visitor or signed-in member on the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads this script and supplies auth-state events.", "effects": "GET serves notification client code; HEAD has no body. Notification API requests occur separately.", "disposition": "REPAIR",
+      "rationale": "Script delivery does not establish a member session or real notification recipients.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/notifications.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-offer-intent-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /offer-intent.js serves script bytes after site gate; delivery creates no purchase.", "actor": "Guest or member viewing an offer on the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads this script and it listens for offer-rendered events.", "effects": "GET serves offer-interest client code; HEAD has no body. Submitting interest is a separate request.", "disposition": "REPAIR",
+      "rationale": "Interest controls are not proof of an order or live commercial authorization.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/offer-intent.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-operator-fulfillment-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /operator-fulfillment.js serves script bytes after site gate; static dispatch does not confer fulfillment authority.", "actor": "Browser visitor or employee viewing fulfillment.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/operator-fulfillment.html loads this script.", "effects": "GET serves fulfillment queue client code; HEAD has no body. Queue actions require separate requests.", "disposition": "REPAIR",
+      "rationale": "Script access does not establish an authorized fulfillment operator.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/operator-fulfillment.js", "public/operator-fulfillment.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-service-settings-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /service-settings.js serves script bytes after site gate; delivery does not authorize settings changes.", "actor": "Browser visitor or employee viewing settings.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/settings.html loads this script.", "effects": "GET serves settings client code; HEAD has no body. Configuration and fee requests are separate.", "disposition": "REPAIR",
+      "rationale": "Client availability is not approval for service or fee configuration.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/service-settings.js", "public/settings.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-site-nav-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /site-nav.js serves script bytes after site gate; delivery does not authenticate a visitor.", "actor": "Browser visitor using a page that loads shared navigation.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/index.html, signin.html, join.html and other pages load this helper.", "effects": "GET serves navigation client code; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "Navigation display is not proof of identity, target access or live use.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/site-nav.js", "public/index.html", "public/signin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-ui-convergence-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /ui-convergence.js serves script bytes after site gate; dispatch does not establish membership.", "actor": "Guest or member using the offers page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html loads this helper and consumes auth-state events.", "effects": "GET serves UI-convergence client code; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "Browser presentation state is not an authoritative membership decision.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/ui-convergence.js", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-workforce-js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /workforce.js serves script bytes after site gate; static dispatch does not grant workforce authority.", "actor": "Browser visitor or employee using workforce administration.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/workforce.html loads this script.", "effects": "GET serves workforce client code; HEAD has no body. Authority operations require separate requests.", "disposition": "REPAIR",
+      "rationale": "Script delivery does not establish authorized employees or grants.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/workforce.js", "public/workforce.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-site-css", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /site.css serves stylesheet bytes after site gate; no member identity is required by static dispatch.", "actor": "Browser visitor rendering public navigation pages.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/index.html and public/signin.html load this stylesheet.", "effects": "GET serves public-page styles; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "Source references do not establish actual page traffic or ownership.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/site.css", "public/index.html", "public/signin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-styles-css", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /styles.css serves stylesheet bytes after site gate; static dispatch does not authorize linked pages.", "actor": "Browser visitor rendering member, applicant or administrative pages.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "public/app.html, join.html and several employee and administration pages load this stylesheet.", "effects": "GET serves shared styles; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "Stylesheet references do not establish page use, authorization or ownership.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/styles.css", "public/app.html", "public/join.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-activate-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /activate.html serves the file after site gate; it does not authenticate an invitee at static dispatch.", "actor": "Visitor or household invitee requesting the activation page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading an activation link; public/activate.html defines the form.", "effects": "GET serves the token-activation page; HEAD serves no body. Submission is a separate API operation.", "disposition": "REPAIR",
+      "rationale": "Serving the page does not validate the token or reconcile the Google-activation wording elsewhere.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/activate.html", "public/household.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-backoffice-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /backoffice.html serves the file after site gate; employee authorization is not checked by static dispatch.", "actor": "Visitor or employee requesting backoffice.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading backoffice and its authentication and backoffice scripts.", "effects": "GET serves the administrative shell; HEAD has no body. Later data calls have separate authorization.", "disposition": "REPAIR",
+      "rationale": "Static page delivery is not evidence of an authorized operator or live data access.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/backoffice.html", "public/backoffice.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-broadcast-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /broadcast.html serves the file after site gate; static dispatch does not authorize broadcasts.", "actor": "Visitor or employee requesting the notices page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading broadcast and its authentication and form scripts.", "effects": "GET serves the notice form shell; HEAD has no body. Sending a notice is separate.", "disposition": "REPAIR",
+      "rationale": "The page and controls do not establish an approved sender or recipient population.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/broadcast.html", "public/broadcast.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-catalog-admin-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /catalog-admin.html serves the file after site gate; static dispatch does not confer catalog authority.", "actor": "Visitor or employee requesting catalog administration.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading catalog administration and its scripts.", "effects": "GET serves the catalog shell; HEAD has no body. Catalog operations require separate requests.", "disposition": "REPAIR",
+      "rationale": "Page visibility does not establish a catalog administrator or approved operations.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/catalog-admin.html", "public/catalog-admin.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-employee-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /employee.html serves the file after site gate; static delivery does not verify an employee.", "actor": "Visitor or prospective employee seeking employee access.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading employee entry and its identity scripts.", "effects": "GET serves the employee entry page; HEAD has no body. Verification and protected actions are separate.", "disposition": "REPAIR",
+      "rationale": "The auth-client-config response does not provide fields expected by this client; real users and grants remain unknown.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/employee.html", "public/employee.js", "api/db-health.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-household-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /household.html serves the file after site gate; static dispatch does not authenticate a member.", "actor": "Visitor or prospective sponsoring member requesting household entry.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading the household invitation form.", "effects": "GET serves the household page; HEAD has no body. Invitation requests are separate.", "disposition": "REPAIR",
+      "rationale": "Client identity configuration and activation wording conflict with other source paths; sponsorship is not established by page access.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/household.html", "public/activate.html", "api/db-health.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-join-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /join.html serves the file after site gate; static delivery does not create membership.", "actor": "Prospective applicant or other visitor.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser applicant; /join and /apply also rewrite to this file.", "effects": "GET serves the application page; HEAD has no body. Phone and enrollment submissions are separate.", "disposition": "REPAIR",
+      "rationale": "The form is not an application decision or proof of an approved member.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "public/join.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-operator-fulfillment-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /operator-fulfillment.html serves the file after site gate; operator authority is not checked by static dispatch.", "actor": "Visitor or employee requesting the fulfillment page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading the fulfillment queue shell and its scripts.", "effects": "GET serves the queue page; HEAD has no body. Queue access and actions use separate APIs.", "disposition": "REPAIR",
+      "rationale": "Page delivery does not establish an authorized fulfillment operator.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/operator-fulfillment.html", "public/operator-fulfillment.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-operator-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /operator.html serves the file after site gate; static delivery does not establish an operator session.", "actor": "Visitor requesting the operator workspace page.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser directly requesting the static file; operational consumers are unknown.", "effects": "GET serves the operator page; HEAD has no body.", "disposition": "REPAIR",
+      "rationale": "No active operator population or separate configured rewrite is established.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/operator.html", "config/routes.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-owner-bootstrap-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /owner-bootstrap.html serves the file after site gate; delivery does not authorize bootstrap.", "actor": "Visitor or prospective initial owner seeking bootstrap.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser directly loading the owner-bootstrap page.", "effects": "GET serves the bootstrap form; HEAD has no body. Credential submission and owner creation are separate.", "disposition": "REPAIR",
+      "rationale": "No authorized initial owner or live bootstrap is established; the client expects absent auth-config fields.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/owner-bootstrap.html", "api/db-health.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-promotions-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /promotions.html serves the file after site gate; static delivery does not confer promotion authority.", "actor": "Visitor or employee requesting promotions administration.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading the promotions form and auth scripts.", "effects": "GET serves the page; HEAD has no body. Promotion requests are separate.", "disposition": "REPAIR",
+      "rationale": "Page presence does not establish approved promotions or an authorized operator.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/promotions.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-redeem-invite-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /redeem-invite.html serves the file after site gate; static delivery does not validate an invitation.", "actor": "Visitor or prospective authority invitee.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser following an invitation link; actual recipients are unknown.", "effects": "GET serves the invitation form; HEAD has no body. Invitation redemption is a separate request.", "disposition": "REPAIR",
+      "rationale": "The auth client expects configuration fields absent from the source response; no real invitee or grant is established.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/redeem-invite.html", "api/db-health.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-settings-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /settings.html serves the file after site gate; static delivery does not authorize settings changes.", "actor": "Visitor or employee seeking service and membership settings.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading the settings page and service-settings script.", "effects": "GET serves the settings shell; HEAD has no body. Settings requests are separate.", "disposition": "REPAIR",
+      "rationale": "The shell is not approval for configuration or fee changes.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/settings.html", "public/service-settings.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-signin-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /signin.html serves the file after site gate; static delivery does not authenticate a user.", "actor": "Visitor choosing a sign-in path.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser requesting sign-in; /signin also rewrites to this file.", "effects": "GET serves sign-in navigation; HEAD has no body. Identity verification occurs elsewhere.", "disposition": "REPAIR",
+      "rationale": "Available navigation does not establish successful identity verification or a user population.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "config/routes.json", "public/signin.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "main-static-workforce-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Main GET/HEAD /workforce.html serves the file after site gate; static delivery does not confer workforce authority.", "actor": "Visitor or employee requesting workforce administration.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main Node server; site-gate configuration and deployment unknown.",
+      "consumer": "Browser loading the workforce shell and its scripts.", "effects": "GET serves the workforce page; HEAD has no body. Authority operations use separate APIs.", "disposition": "REPAIR",
+      "rationale": "Page access does not establish employee grants or authorized workforce changes.", "evidence": ["server/app.mjs", "server/site-gate.mjs", "public/workforce.html", "public/workforce.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-delete", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/account/delete checks Origin, rate limit, club session and current password; the last-admin branch is inactive because currentUser returns is_admin as zero.", "actor": "Club-session holder requesting deletion.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host, optional Basic gate, no canonical membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated account deletion form.", "effects": "On successful deletion removes club votes, sessions, tokens, login events and user, and clears the club cookie.", "disposition": "REPAIR",
+      "rationale": "The inactive safeguard and cross-system deletion implications require review; canonical deletion is not established.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-email", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/account/email checks Origin, rate limit, club session and current password.", "actor": "Club-session holder requesting an email change.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and configured mail binding; deployment unknown.",
+      "consumer": "Worker-generated account form.", "effects": "May create a confirmation token, set a pending email and send confirmation and notification messages.", "disposition": "REPAIR",
+      "rationale": "Mail delivery and cross-system identity effects are not independently established.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-notify", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/account/notify checks Origin and club session.", "actor": "Club-session holder changing announcement preferences.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated account form.", "effects": "Updates the club announcement-email preference.", "disposition": "REPAIR",
+      "rationale": "Preference ownership and actual recipients are unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-password", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/account/password checks Origin, rate limit, club session and current password.", "actor": "Club-session holder changing their password.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and mail binding; deployment unknown.",
+      "consumer": "Worker-generated account form.", "effects": "Changes password state, revokes other club sessions and attempts a notification email.", "disposition": "REPAIR",
+      "rationale": "This affects standalone club credentials, not proven canonical member sessions.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-update", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/account/update checks Origin and club session.", "actor": "Club-session holder updating account details.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated account form.", "effects": "Updates name, household size and notes on the club user.", "disposition": "REPAIR",
+      "rationale": "Source does not establish a canonical profile sync or data steward.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-announcements-delete", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/announcements/delete checks Origin, JSON and broadcast-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to delete a club announcement; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated announcement administration page.", "effects": "When authorized, deletes the selected announcement and writes an audit event.", "disposition": "REPAIR",
+      "rationale": "Employee authority and announcement stewardship are not established for standalone operation.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-announcements-save", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/announcements/save checks Origin, JSON and broadcast-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to publish a club announcement; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated announcement administration page.", "effects": "When authorized, creates or updates an announcement, writes audit events and may schedule email to eligible club users.", "disposition": "REPAIR",
+      "rationale": "A coded mail branch does not establish approval, recipients or employee authority.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-events-delete", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/events/delete checks Origin, JSON and broadcast-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to delete a club event; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated event administration page.", "effects": "When authorized, deletes the selected event and writes an audit event.", "disposition": "REPAIR",
+      "rationale": "Standalone event authority and deployment are unknown.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-events-save", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/events/save checks Origin, JSON and broadcast-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to manage a club event; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated event administration page.", "effects": "When authorized, creates or updates event details and publication state and writes an audit event.", "disposition": "REPAIR",
+      "rationale": "Source code does not establish an approved event publisher.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-forgot-api", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/forgot checks Origin, rate limit and Turnstile, and returns a generic response.", "actor": "Visitor requesting club password recovery.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and mail binding; deployment unknown.",
+      "consumer": "Worker-generated recovery form.", "effects": "May request a reset token and asynchronously send reset mail for an eligible account.", "disposition": "REPAIR",
+      "rationale": "The response does not establish an account, mail delivery or live use.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-items-delete", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/items/delete checks Origin, JSON and catalog-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to delete a catalog item; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated catalog administration page.", "effects": "When authorized, deletes the image, votes and item data and writes an audit event.", "disposition": "REPAIR",
+      "rationale": "Item and image deletion require unestablished standalone authority and stewardship.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-items-image", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/items/image checks Origin, catalog-management adminFor authority, item existence and file constraints; without a callback it returns 403.", "actor": "Employee seeking to update a catalog image; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; storage and optional Basic gate depend on configuration; deployment unknown.",
+      "consumer": "Worker-generated catalog administration page.", "effects": "When authorized, uploads or removes image data, updates image version and writes an audit event.", "disposition": "REPAIR",
+      "rationale": "Standalone catalog authority and image storage operation are unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-items-import", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/items/import checks Origin, JSON and catalog-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to import catalog items; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated CSV import control.", "effects": "When authorized, validates CSV; non-dry imports may create or update items and write an audit event.", "disposition": "REPAIR",
+      "rationale": "The import path does not establish approved catalog authority or operational use.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-items-save", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/items/save checks Origin, JSON and catalog-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to save a catalog item; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated catalog administration page.", "effects": "When authorized and valid, creates or updates an item and may write an audit event.", "disposition": "REPAIR",
+      "rationale": "Standalone catalog authority, requirements and actual usage remain unresolved.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-items-vote", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/items/vote checks Origin, rate limit and item availability; visitors use an anonymous cookie and club-session holders their club identity.", "actor": "Visitor or club-session holder voting on an item.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated price list.", "effects": "Toggles a vote and may issue an anonymous voter cookie; it does not create an order.", "disposition": "REPAIR",
+      "rationale": "Votes do not establish purchase commitments, membership or actual usage.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-login-api", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/login checks Origin, rate limit, credentials and account lock/disabled state.", "actor": "Person attempting a standalone club login.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no canonical membership bridge; deployment unknown.",
+      "consumer": "Worker-generated login form.", "effects": "Records login outcome and lock state and may create a club session cookie.", "disposition": "REPAIR",
+      "rationale": "A legacy club session is not evidence of canonical membership or a live deployment.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-logout", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/logout checks Origin and parses JSON before its logout branch; it has no mounted canonical-session revocation.", "actor": "Browser ending a standalone club session; an absent cookie needs no separate identity.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount bridge; deployment unknown.",
+      "consumer": "Worker-generated account interface.", "effects": "When the branch is reached, deletes a supplied club session and clears the club cookie; malformed JSON can return 400 before either effect.", "disposition": "REPAIR",
+      "rationale": "This route does not revoke canonical sessions, and a failed parse does not clear the cookie.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-me", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /api/me returns a user name only for a valid club session or null otherwise; HEAD follows GET.", "actor": "Browser checking the current club session.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated navigation script.", "effects": "Reads club session state for display.", "disposition": "REPAIR",
+      "rationale": "Club-session display state is not canonical membership or evidence of real users.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-members-disable", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/members/disable checks Origin, JSON and support-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to enable or disable a club user; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server installs neither employee nor protected-target callback; an embedding host could supply them. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated member administration page.", "effects": "When authorized, enables or disables a club user, may delete their club sessions and writes an audit event; protected-target callback is conditional.", "disposition": "REPAIR",
+      "rationale": "Do not assume the mount's protected-target enforcement exists in standalone mode.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-members-role-disabled", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/members/role checks Origin, JSON and support-management adminFor authority. Without a callback it returns 403; if authorized it returns 409 before legacy role mutation.", "actor": "Employee seeking to change a club role; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated member administration controls.", "effects": "Refuses the role change; unreachable legacy role mutation is not an implemented effect.", "disposition": "REPAIR",
+      "rationale": "A disabled legacy role path does not establish a working standalone employee grant process.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-resend-verification", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/resend-verification checks Origin, rate limit and club session.", "actor": "Club-session holder requesting verification mail.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and mail binding; deployment unknown.",
+      "consumer": "Worker-generated account interface.", "effects": "May issue and send a verification message; an already-verified account does not need another message.", "disposition": "REPAIR",
+      "rationale": "Mail delivery, recipients and the relation to canonical membership are unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-reset-api", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/reset checks Origin, reset token and password constraints.", "actor": "Recipient holding a valid password-reset link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount bridge; deployment unknown.",
+      "consumer": "Worker-generated password-reset form.", "effects": "Changes club password state, verifies email, removes reset tokens and old club sessions, and creates a club session.", "disposition": "REPAIR",
+      "rationale": "Club password reset does not establish canonical member session state.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-sessions-revoke", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone POST /api/sessions/revoke checks Origin, JSON and support-management adminFor authority; without a callback it returns 403 after valid parsing.", "actor": "Employee seeking to revoke club sessions; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated session administration page.", "effects": "When authorized, deletes selected other club sessions and writes an audit event; current club session is protected.", "disposition": "REPAIR",
+      "rationale": "Standalone employee authority and canonical-session effects are not established.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /account requires a club session, otherwise redirects to /login; HEAD follows GET.", "actor": "Club-session holder seeking account controls.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate, without mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated navigation and login redirect.", "effects": "Renders account controls for the club user.", "disposition": "REPAIR",
+      "rationale": "A club session alone does not establish canonical membership, operational use or authority.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-account-logins", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /account/logins requires a club session; HEAD follows GET.", "actor": "Club-session holder viewing their sign-ins.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated account page.", "effects": "Reads and renders the user's recent login events.", "disposition": "REPAIR",
+      "rationale": "Club login history use and data stewardship remain unknown.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-announcements", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /announcements requires a club session; HEAD follows GET.", "actor": "Club-session holder reading announcements.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated member navigation and announcement emails.", "effects": "Reads published announcements and renders a member page.", "disposition": "REPAIR",
+      "rationale": "Source links do not establish authorized recipients or live use.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-events", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /events requires a club session; HEAD follows GET.", "actor": "Club-session holder viewing events.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated member navigation.", "effects": "Reads published past and upcoming events.", "disposition": "REPAIR",
+      "rationale": "Source presence does not establish current event authority or use.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-events-calendar", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /events.ics requires a club session; HEAD follows GET.", "actor": "Club-session holder requesting an events calendar.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated events page calendar link.", "effects": "Reads published upcoming events and returns iCalendar data.", "disposition": "REPAIR",
+      "rationale": "Calendar consumers and published-event authority are unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-forgot-page", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /forgot serves a public recovery form; HEAD follows GET.", "actor": "Visitor seeking password recovery.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated login and account emails.", "effects": "Renders the form; submission to /api/forgot is separate.", "disposition": "REPAIR",
+      "rationale": "Recovery recipients and operational email configuration are unknown.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-login-page", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /login redirects an existing club-session holder to /account or displays login; HEAD follows GET.", "actor": "Visitor or club-session holder seeking sign-in.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount bridge; deployment unknown.",
+      "consumer": "Worker-generated account redirects and navigation.", "effects": "Renders the login form or redirects; session creation occurs separately.", "disposition": "REPAIR",
+      "rationale": "The standalone credential flow does not establish canonical membership.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-prices", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /prices renders available items and vote state; HEAD follows GET. Catalog controls depend on adminFor.", "actor": "Visitor or club-session holder viewing prices.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; it does not install employee access; deployment unknown.",
+      "consumer": "Worker-generated navigation.", "effects": "Reads available item and voting data and renders the price list.", "disposition": "REPAIR",
+      "rationale": "Displayed information and votes do not establish approved prices or orders.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-privacy", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /privacy serves privacy copy without a club session; HEAD follows GET.", "actor": "Visitor reviewing privacy information.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated footer.", "effects": "Renders Worker privacy copy with environment-dependent service descriptions.", "disposition": "REPAIR",
+      "rationale": "The copy is not independent confirmation of deployed providers or approved policy.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-reset-page", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /reset validates a reset token before displaying the form; HEAD follows GET.", "actor": "Recipient of a password-reset link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated reset email.", "effects": "Reads token validity and renders a reset form or expired-link response.", "disposition": "REPAIR",
+      "rationale": "The presence of reset links does not establish delivery or authorized users.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-unsubscribe", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /unsubscribe validates a rate-limited link and renders confirmation; POST validates it and changes the preference; HEAD follows GET.", "actor": "Recipient holding an unsubscribe link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated announcement email.", "effects": "Valid POST disables announcement emails; GET does not change the preference.", "disposition": "REPAIR",
+      "rationale": "Link availability does not establish a current mailing population.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-verify-email", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /verify validates an email-verification token; HEAD explicitly bypasses GET.", "actor": "Recipient holding a verification link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated verification email.", "effects": "Valid GET marks email verified and deletes verification tokens; HEAD does not mutate them.", "disposition": "REPAIR",
+      "rationale": "Token verification does not establish canonical membership or current delivery.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-confirm-email", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /confirm-email validates the pending-email token; HEAD explicitly bypasses GET.", "actor": "Recipient holding an email-change confirmation link.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated email-change message.", "effects": "Valid GET changes the account email and removes relevant tokens; HEAD does not mutate them.", "disposition": "REPAIR",
+      "rationale": "Ownership of the standalone account and delivery path is unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-announcements", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/announcements requires broadcast-management adminFor authority; HEAD follows GET. Without an installed employee callback it falls through to 404.", "actor": "Employee seeking announcement administration; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated administrative navigation.", "effects": "When authority is supplied, reads announcement records and renders controls.", "disposition": "REPAIR",
+      "rationale": "The standalone entrypoint supplies no employee authority and deployment is unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-audit", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/audit requires support-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee seeking audit records; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated administrative navigation.", "effects": "When authority is supplied, reads and displays club audit records.", "disposition": "REPAIR",
+      "rationale": "No standalone employee grant or approved audit-data consumer is established.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-events", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/events requires broadcast-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee seeking event administration; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated administrative navigation.", "effects": "When authority is supplied, reads event records and renders controls.", "disposition": "REPAIR",
+      "rationale": "Standalone administrative authority and event stewardship remain unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-items", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/items requires catalog-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee seeking item administration; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated catalog navigation.", "effects": "When authority is supplied, reads item records and renders catalog controls.", "disposition": "REPAIR",
+      "rationale": "Standalone catalog authorization and ownership remain unresolved.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-items-csv", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/items.csv requires catalog-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee exporting item data; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated catalog administration page.", "effects": "When authority is supplied, reads item data, produces CSV and writes an export audit event, including for HEAD.", "disposition": "REPAIR",
+      "rationale": "An export branch does not establish an authorized recipient or installed employee callback.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-members", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/members requires support-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee seeking club member administration; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated administrative navigation.", "effects": "When authority is supplied, reads club user data and renders member controls.", "disposition": "REPAIR",
+      "rationale": "Operational authorization for personal-data access is not established.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-admin-sessions", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET /admin/sessions requires support-management adminFor authority; HEAD follows GET. Without an installed callback it falls through to 404.", "actor": "Employee seeking session administration; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated administrative navigation.", "effects": "When authority is supplied, reads club sessions and renders revocation controls.", "disposition": "REPAIR",
+      "rationale": "Standalone authority and authorized session-data consumers are unknown.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-event-calendar-pattern", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET matching ^/events/\\d+\\.ics$ requires a club session; HEAD follows GET.", "actor": "Club-session holder requesting one event calendar.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Standalone Node host with optional Basic gate and no mount membership enforcement; deployment unknown.",
+      "consumer": "Worker-generated event page calendar link.", "effects": "Reads a published event and returns calendar data, or falls through to not-found.", "disposition": "REPAIR",
+      "rationale": "Calendar callers and event publication authority are unknown.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-image-pattern", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET matching ^/img/\\d+$ serves an existing listed item's image; unlisted items require catalog adminFor authority. HEAD follows GET.", "actor": "Visitor viewing an item image, or catalog-authorized employee for an unlisted item.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; image binding and optional Basic gate depend on configuration; deployment unknown.",
+      "consumer": "Worker-generated price and catalog pages.", "effects": "Reads item availability and configured image storage, or returns not-found.", "disposition": "REPAIR",
+      "rationale": "Image storage, administrative authority and actual consumers are unverified.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/shim.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "id": "standalone-route-member-login-history-pattern", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Standalone GET matching ^/admin/members/\\d+/logins$ requires support-management adminFor authority; HEAD follows GET. Without a callback it falls through to 404.", "actor": "Employee reviewing a user's login history; identity and grant unverified.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Direct standalone server does not install employee access; an embedding host could supply it. Optional Basic gate; deployment unknown.",
+      "consumer": "Worker-generated member administration page.", "effects": "When authority and target exist, reads login history and writes a view audit event, including for HEAD.", "disposition": "REPAIR",
+      "rationale": "Standalone employee authority and access to login data remain unresolved.", "evidence": ["worker-app/server.mjs", "worker-app/worker.mjs", "worker-app/employee-access.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "id": "club-standalone-router", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Standalone Node adapts requests to the Worker without the optional mount's signup interception, member bridge or membership enforcement; its password gate is separate from route authorization.",
       "actor": "Standalone HTTP caller, including legacy account users; actual operating identities unknown.", "system_owner": "Unresolved", "data_owner": "Unresolved",

@@ -27,10 +27,11 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-At the B02 precommit measurement based on B01 HEAD, the checker counted
-**778 tracked paths**: 126 registered, 0 excluded, and 652 without entries or
-exclusions. The register includes 129 non-file capabilities; all 129 have
-unresolved owner evidence, and 128 have unresolved requirement status. The conservative API
+At the B02 continuation measurement based on checkpoint HEAD `b055724`, the
+checker counted **778 tracked paths**: 126 registered, 0 excluded, and 652
+without entries or exclusions. The register includes 221 non-file capabilities;
+all 221 have unresolved owner evidence, and 220 have unresolved requirement
+status. The conservative API
 scan reports 40 candidates, all 40 still unresolved. These counts do not
 establish completeness of external or non-file discovery and are not
 comparable to the earlier 506-path scan.
@@ -75,7 +76,7 @@ and labels source clients, tests, configured job callers, and unknown consumers
 separately in `feature-disposition-register.json`. Neither a literal UI
 reference nor filename dispatch proves a deployed or operational caller.
 
-### WFC-CONS-005A B02 — UI and route inventory (route coverage incomplete)
+### WFC-CONS-005A B02 — UI and route inventory (independent completion unresolved)
 
 The pre-edit target was enumerated on B01 HEAD
 `d5509206212ed214bf3263a7ae2926d5c69957ca`, against main
@@ -151,12 +152,14 @@ workers/survey/src/index.html
 workers/survey/src/worker.js
 ```
 
-CSS/assets are not in this executable page/script manifest and remain for
-B06; dependencies and evidence cited by records do not thereby become B02
-primary paths. No exclusions are applied. All 52 primary files now have
-records; no primary file IDs are omitted. **B02 route-level coverage is
-incomplete; do not proceed to B03 on this checkpoint.** Discovery of other
-route/entry mechanisms and the route universe is not complete.
+CSS/assets are not in this executable page/script manifest and their
+file-level dispositions remain for B06; the direct CSS URLs are reviewed
+below. Dependencies and evidence cited by records do not thereby become B02
+primary paths. No exclusions are applied. All 52 primary files have records;
+no primary file IDs are omitted. The enumerated local route backlog from the
+partial checkpoint is reviewed below, but independent route/integration
+completeness and external ingress remain unresolved. **B03 inventory may
+proceed by owner direction; this is not acceptance or Stage 2 authorization.**
 
 The following **118 new non-file route IDs** were individually processed; all
 have unresolved requirements and both owners unresolved:
@@ -224,9 +227,9 @@ survey-route-optout-page                   survey-route-root
 survey-route-submit
 ```
 
-There are no omitted IDs from this deliberately bounded 118-ID subset, but it
-is **not** a count of the complete B02 route target. Standalone Worker routes, direct static-file URLs and any further route
-collisions require separate individual review. The existing broad mount and
+There are no omitted IDs from this original 118-ID subset. It is not the
+complete B02 route inventory: the continuation below adds 92 individual
+standalone, direct-static and missing-target dispositions. The existing broad mount and
 survey capability records do not substitute for route-level dispositions. In particular, the
 mounted `/api/signup` interception returns 410, whereas the standalone
 Worker contains separate signup logic; these are not interchangeable. The
@@ -234,13 +237,12 @@ main `/` serves `public/index.html`, while the standalone Worker also has
 its own `/`; the mount explicitly does not claim `/`. These are source
 boundaries, not proof either server is active.
 
-#### Enumerated route-level backlog
+#### Route-level continuation based on checkpoint `b055724`
 
-The mount declares **51 exact paths and three patterns**; all 54 now have
+The mount declares **51 exact paths and three patterns**; all 54 have
 individual mounted-route records above. The following **43 exact paths and
-three patterns** are also handled by the ported Worker and remain without
-separate **standalone-mode** dispositions. They must not be counted again as
-an unresolved mounted-route backlog:
+three patterns** are also handled by the ported Worker and now have separate
+**standalone-mode** dispositions. These are not additional mounted routes:
 
 ```text
 /account                    /account/logins
@@ -272,9 +274,84 @@ an unresolved mounted-route backlog:
 The standalone club server invokes `worker-app/worker.mjs` directly rather
 than using the mount's special intercepts, bridge or membership enforcement.
 Its Worker handles `/` and its own `/api/signup`; these and the Worker host
-redirect have separate records. The listed shared paths still need separate
-standalone-mode dispositions. Route strings alone must not combine standalone
-and mounted actors or effects.
+redirect and standalone `/healthz` already had separate records. The direct
+server does not install `__clubEmployee` or `__clubProtected`: absent an
+embedding host that supplies the callbacks, administrative GET branches
+that are reached fall through to 404 and authorized-only POST branches return
+403 after applicable earlier checks. This is not a claim about a deployment or another
+host's global state. Notably, standalone logout does not revoke canonical
+member sessions, and standalone account deletion's coded last-admin branch
+is inactive because `currentUser` selects `0 AS is_admin`.
+
+The 40 tracked files directly under `public/` yield 38 direct static GET/HEAD
+dispositions. `/index.html` and `/app.html` instead have existing permanent
+redirect records: redirects precede static dispatch. The 38 include both
+stylesheets, although they were not among the 52-file primary manifest.
+Each static route has its own source path, potential actor and source
+consumer; serving a page or script is not authentication or execution of its
+subsequent requests. URL-encoded spellings, external ingress and untracked
+or subsequently added assets are not attested by this exact-path inventory.
+
+Further source link gaps are distinct from those 43 shared Worker paths:
+standalone Worker navigation points to `/join`, `/signin` and `/employee`,
+which reach its 404 fallback rather than main-server rewrites. Conversely,
+the main-site pages and scripts link to `/account`, `/admin/crosswalk`,
+`/login`, `/prices` and `/privacy`, which reach main static 404 when the
+optional club mount is absent. Some links are conditional. Gate and
+host-redirect precedence still apply, and external ingress could differ; none
+of these observations establishes the live configuration.
+
+The **92 new continuation IDs** are exactly:
+
+```text
+standalone-route-account                   standalone-route-account-delete
+standalone-route-account-email             standalone-route-account-logins
+standalone-route-account-notify            standalone-route-account-password
+standalone-route-account-update            standalone-route-admin-announcements
+standalone-route-admin-audit               standalone-route-admin-events
+standalone-route-admin-items               standalone-route-admin-items-csv
+standalone-route-admin-members             standalone-route-admin-sessions
+standalone-route-announcements             standalone-route-announcements-delete
+standalone-route-announcements-save        standalone-route-confirm-email
+standalone-route-event-calendar-pattern    standalone-route-events
+standalone-route-events-calendar           standalone-route-events-delete
+standalone-route-events-save               standalone-route-forgot-api
+standalone-route-forgot-page               standalone-route-image-pattern
+standalone-route-employee-missing          standalone-route-join-missing
+standalone-route-items-delete              standalone-route-items-image
+standalone-route-items-import              standalone-route-items-save
+standalone-route-items-vote                standalone-route-login-api
+standalone-route-login-page                standalone-route-logout
+standalone-route-me                        standalone-route-member-login-history-pattern
+standalone-route-members-disable           standalone-route-members-role-disabled
+standalone-route-prices                    standalone-route-privacy
+standalone-route-resend-verification       standalone-route-reset-api
+standalone-route-reset-page                standalone-route-sessions-revoke
+standalone-route-signin-missing            standalone-route-unsubscribe
+standalone-route-verify-email
+main-route-account-unmounted               main-route-crosswalk-unmounted
+main-route-login-unmounted                 main-route-prices-unmounted
+main-route-privacy-unmounted
+main-static-activate-html                  main-static-app-js
+main-static-auth-js                        main-static-backoffice-html
+main-static-backoffice-js                  main-static-broadcast-html
+main-static-broadcast-js                   main-static-catalog-admin-html
+main-static-catalog-admin-js               main-static-employee-html
+main-static-employee-js                    main-static-employee-stepup-intent-js
+main-static-employee-terminology-js        main-static-entry-journey-guard-js
+main-static-governed-fetch-extension-js    main-static-household-html
+main-static-join-html                      main-static-member-auth-js
+main-static-member-bridge-js               main-static-member-links-js
+main-static-member-shell-js                main-static-notifications-js
+main-static-offer-intent-js                main-static-operator-fulfillment-html
+main-static-operator-fulfillment-js       main-static-operator-html
+main-static-owner-bootstrap-html           main-static-promotions-html
+main-static-redeem-invite-html             main-static-service-settings-js
+main-static-settings-html                  main-static-signin-html
+main-static-site-css                       main-static-site-nav-js
+main-static-styles-css                     main-static-ui-convergence-js
+main-static-workforce-html                 main-static-workforce-js
+```
 
 The recovered survey Worker's `/api/admin/` dispatch has the following **32
 named operations**, all now individually recorded above. It first
@@ -302,23 +379,22 @@ that these operations are active or authorized:
 ```
 
 Main configured rewrites and redirects have records, including the four API
-aliases retained from B01. Direct static paths still require route-level
-review beyond their file records. Survey `/`, `/index.html`, `/admin`,
+aliases retained from B01. Survey `/`, `/index.html`, `/admin`,
 `/api/config`, `/api/submit`, `/optout` and `/api/optout` have separate
 records; unknown survey admin suffixes follow the Worker's fallback behavior
 and are not claimed as supported operations. The B01 exact set comparison
 reported zero overlaps with the 67 shallow API filenames; it does not prove
 the absence of other collisions, external routing or consumers.
 
-| Checker measure | Before B02 | B02 precommit measurement | Change |
-|---|---:|---:|---:|
-| Tracked paths / registered / excluded / unmapped | 778 / 77 / 0 / 701 | 778 / 126 / 0 / 652 | 0 / +49 / 0 / -49 |
-| File requirement statuses: working baseline / unresolved | 3 / 74 | 3 / 123 | 0 / +49 |
-| File owner fields unresolved | 154 | 252 | +98 |
-| Non-file capabilities / unresolved capabilities | 11 / 11 | 129 / 129 | +118 / +118 |
-| Non-file requirements: working baseline / unresolved | 1 / 10 | 1 / 128 | 0 / +118 |
-| Non-file owner fields unresolved | 22 | 258 | +236 |
-| Conservative orphan candidates / unresolved | 40 / 40 | 40 / 40 | 0 / 0 |
+| Checker measure | Before B02 | Committed B02 partial | Continuation precommit | Total B02 change |
+|---|---:|---:|---:|---:|
+| Tracked paths / registered / excluded / unmapped | 778 / 77 / 0 / 701 | 778 / 126 / 0 / 652 | 778 / 126 / 0 / 652 | 0 / +49 / 0 / -49 |
+| File requirement statuses: working baseline / unresolved | 3 / 74 | 3 / 123 | 3 / 123 | 0 / +49 |
+| File owner fields unresolved | 154 | 252 | 252 | +98 |
+| Non-file capabilities / unresolved capabilities | 11 / 11 | 129 / 129 | 221 / 221 | +210 / +210 |
+| Non-file requirements: working baseline / unresolved | 1 / 10 | 1 / 128 | 1 / 220 | 0 / +210 |
+| Non-file owner fields unresolved | 22 | 258 | 442 | +420 |
+| Conservative orphan candidates / unresolved | 40 / 40 | 40 / 40 | 40 / 40 | 0 / 0 |
 
 Working-baseline links are source evidence, **not ratification**; no new
 ratified or proposed requirement or owner assignment is claimed. Documentation
@@ -383,6 +459,22 @@ with the B02 documentation changes, **not on an exact committed B02 head**:
   expected for incomplete coverage; the report has zero structural errors.
 * No CodeQL run for these documentation-only edits; no Actions approval,
   hosted verification or independent review is claimed.
+
+For the continuation based on `b055724`, Node `v22.23.5` and npm `10.9.9`
+were used against the documentation changes before a continuation commit:
+
+* `/usr/local/bin/node --test tests/node/feature-dispositions.test.mjs tests/enrollment-wiring.test.mjs tests/node/j14-household-beneficiary-contract.test.mjs tests/broadcast-ui-wiring.test.mjs tests/fulfillment-release-wiring.test.mjs tests/offer-intent-ui-wiring.test.mjs tests/workforce-ui-wiring.test.mjs tests/node/entry-journey-j1-j2.test.mjs tests/node/ui-auth-convergence.test.mjs tests/node/ui-guest-shell.test.mjs tests/node/ui-member-links.test.mjs tests/node/ui-no-internal-copy.test.mjs tests/node/ui-preview-privilege-boundary.test.mjs tests/node/ui-source-backlog.test.mjs`:
+  75 passed, 0 failed, 0 skipped. The site-gate and survey characterization
+  suites were not rerun; they create temporary files.
+* Two inline Node probes made 18 standalone Worker branch assertions without
+  a database or employee callback and 19 local main-server static/redirect
+  assertions; all passed. These do not replace database-backed, hosted or
+  authorized-employee testing.
+* `PATH=/usr/local/bin:/usr/bin:/bin npm run features:check`: exit 1 for
+  incomplete coverage, with zero structural errors. PostgreSQL-backed club
+  tests were not run; `pg` was absent in the earlier attempt and no scratch
+  database was provisioned. No CodeQL, hosted Actions approval or independent
+  verification is claimed for this documentation continuation.
 
 ### WFC-CONS-005A B01 — shallow Node API inventory
 
