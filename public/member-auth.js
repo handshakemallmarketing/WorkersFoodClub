@@ -9,21 +9,24 @@
   //   club: none | pending | ok | review | restricted | denied | unavailable | unmounted
   let club = 'none', clubHint = false, notice = null, generation = 0, inflight = null, retries = 0, retryTimer = null, bridgeCtl = null, queue = Promise.resolve(), lastReconcile = 0, reconcileOwed = false;
   const el = id => document.getElementById(id);
+  let verificationAttempt = 0;
+  // An asynchronous answer owns only the identity that sent it, never whatever identity is current when it arrives.
+  const current = (gen, sent) => generation === gen && token === sent;
   function pathOf(input) { try { const u = typeof input === 'string' ? new URL(input, location.origin) : input instanceof Request ? new URL(input.url) : null; return u?.origin === location.origin ? u.pathname : ''; } catch { return ''; } }
   window.fetch = (input, init = {}) => {
     const path = pathOf(input);
     if (!(token && ((memberAccess && protectedPaths.has(path)) || remediationPaths.has(path)))) return upstream(input, init);
-    const sent = token, headers = new Headers(init.headers || {}); headers.set('Authorization', `Bearer ${sent}`);
-    return upstream(input, { ...init, headers }).then(async response => { if (response.status === 401 && token === sent && path !== '/api/club-session' && await sessionInvalid(response, sent)) sessionEnded(); return response; });
+    const sent = token, gen = generation, headers = new Headers(init.headers || {}); headers.set('Authorization', `Bearer ${sent}`);
+    return upstream(input, { ...init, headers }).then(async response => { if (response.status === 401 && current(gen, sent) && path !== '/api/club-session' && await sessionInvalid(response, sent) && current(gen, sent)) sessionEnded(); return response; });
   };
   // A 401 from an endpoint is not by itself the end of the member session: an endpoint can refuse this credential type, or a gateway can answer 401. The session ends only when the
   // server says so about the session (MEMBER_SESSION_INVALID / MEMBER_SESSION_EXPIRED), or, for any other 401, when the authoritative session check (/api/membership-status) says so.
   // Anything else leaves the session as it is; the refused request itself still fails closed for its caller.
   const SESSION_CODES = new Set(['MEMBER_SESSION_INVALID', 'MEMBER_SESSION_EXPIRED']);
-  async function sessionInvalid(response, sent) {
+  async function sessionInvalid(response, sent, outer) {
     const body = await response.clone().json().catch(() => null);
     if (SESSION_CODES.has(body?.error)) return true;
-    try { const r = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${sent}` }, cache: 'no-store' }); const b = r.status === 401 ? await r.json().catch(() => null) : null; return r.status === 401 && SESSION_CODES.has(b?.error); } catch { return false; }
+    try { return await bounded(async signal => { const r = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${sent}` }, cache: 'no-store', signal }); const b = r.status === 401 ? await r.json().catch(() => null) : null; return r.status === 401 && SESSION_CODES.has(b?.error); }, outer); } catch { return false; }
   }
   // The browser applies Set-Cookie when a response's headers arrive, whether or not this script still wants the result, and aborting a request does not prove the server or the
   // cookie jar stopped. So no response can be trusted to be harmless, and the cookie jar is treated as shared state that only ONE request at a time may change:
@@ -93,7 +96,7 @@
   function open() { const modal = el('auth-modal'); if (!modal) return; modal.hidden = false; document.querySelectorAll('.app-shell').forEach(node => { node.inert = true; }); render(); }
   async function signOut() {
     const ended = token; generation += 1; reconcileOwed = false; abortBridge(); inflight = null; clearTimeout(retryTimer); retries = 0;
-    token = null; memberAccess = false; status = null; club = 'none'; clubHint = false; notice = null; emit(); render();
+    const gen = generation; token = null; memberAccess = false; status = null; club = 'none'; clubHint = false; notice = null; emit(); render();
     // one sign-out, both representations: the club cookie and the canonical member session. Each call is idempotent and tolerates the other already being gone.
     const headers = ended ? { Authorization: `Bearer ${ended}` } : {}; let failed = false;
     // queued behind any open request, so a Set-Cookie that request already caused is cleared by this one rather than left behind
@@ -101,7 +104,7 @@
     await exclusive(async () => { try { await bounded(async signal => { const r = await upstream('/api/club-session-end', { method: 'POST', headers, credentials: 'same-origin', cache: 'no-store', signal }); const b = r.ok ? await r.json().catch(() => null) : null; if (!(r.ok && b?.ok === true) && r.status !== 404) failed = true; }); } catch { failed = true; } });
     if (ended) { try { await bounded(async signal => { const r = await upstream('/api/member-session-end', { method: 'POST', headers, cache: 'no-store', signal }); const b = r.ok ? await r.json().catch(() => null) : null; if (!(r.ok && b?.ok === true)) failed = true; }); } catch { failed = true; } }
     announce();
-    if (failed) { notice = 'You are signed out on this device, but the server could not confirm it. Your session ends on its own at its expiry time.'; render(); }
+    if (failed && current(gen, null)) { notice = 'You are signed out on this device, but the server could not confirm it. Your session ends on its own at its expiry time.'; render(); }
   }
   const CLUB_NOTES = { review: 'A club account with your details needs a staff check before it can be linked. Your membership is not affected.', restricted: 'Your account pages open once your membership is active.', denied: 'Your club account is disabled. Contact support.', unavailable: 'We could not open your account pages. Your member session is fine; try again.', unmounted: 'Account pages are not available yet.' };
   function classify(status, error) {
@@ -119,7 +122,7 @@
     if (signal.aborted) return 'unavailable';
     return bounded(async sig => {
       const c = await upstream('/api/club-session-check', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: sig });
-      if (c.status === 401) return 'expired';
+      if (c.status === 401) return await sessionInvalid(c, sent, sig) ? 'expired' : 'unavailable';
       const verdict = c.ok ? await c.json().catch(() => null) : null;
       if (verdict?.ok === true && verdict.bound === true) return 'ok';
       return verdict?.ok === true ? 'conflict' : 'unavailable';
@@ -157,12 +160,12 @@
     lastReconcile = Date.now(); const gen = generation, sent = token, ctl = new AbortController();
     return exclusive(async () => {
       if (gen !== generation) return club;
-      let verdict = null, status = 0;
+      let verdict = null, expired = false;
       try {
-        await bounded(async signal => { const c = await upstream('/api/club-session-check', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal }); status = c.status; verdict = c.ok ? await c.json().catch(() => null) : null; }, ctl.signal);
+        await bounded(async signal => { const c = await upstream('/api/club-session-check', { method: 'POST', headers: { Authorization: `Bearer ${sent}`, Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal }); expired = c.status === 401 && await sessionInvalid(c, sent, signal); verdict = c.ok ? await c.json().catch(() => null) : null; }, ctl.signal);
       } catch { return club; /* unreachable is not evidence of a change: keep what was verified */ }
       if (gen !== generation) return club;
-      if (status === 401) { sessionEnded(); return club; }
+      if (expired) { sessionEnded(); return club; }
       if (verdict?.ok === true && verdict.bound !== true) identityChanged(verdict.state === 'other' ? 'other' : 'ended');
       return club;
     });
@@ -181,24 +184,40 @@
   if (channel) channel.onmessage = () => { lastReconcile = 0; reconcile(); };
   window.addEventListener('focus', reconcile); document.addEventListener('visibilitychange', reconcile);
   function retryClub() { if (!token || !memberAccess || inflight || club === 'ok' || club === 'pending') return Promise.resolve(club); club = 'none'; return bridge(); }
-  async function check() {
-    const response = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, cache: 'no-store' });
-    const body = await response.json().catch(() => null); if (!response.ok || body?.ok !== true) throw new Error(body?.error || 'MEMBERSHIP_STATUS_FAILED');
+  async function check(gen = generation, sent = token) {
+    if (!sent || !current(gen, sent)) return;
+    const { response, body } = await bounded(async signal => { const response = await upstream('/api/membership-status', { headers: { Accept: 'application/json', Authorization: `Bearer ${sent}` }, cache: 'no-store', signal }); return { response, body: await response.json().catch(() => null) }; });
+    if (!current(gen, sent)) return;
+    if (!response.ok || body?.ok !== true) throw new Error(body?.error || 'MEMBERSHIP_STATUS_FAILED');
     status = body; memberAccess = body.memberAccessAvailable === true; emit(); if (memberAccess) { close(); await bridge(); } else render();
   }
   async function begin(memberId, body) {
+    const gen = generation, attempt = ++verificationAttempt;
     const response = await upstream('/api/member-auth-challenge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId, channel: 'PHONE' }) });
-    const challenge = await response.json().catch(() => null); if (!response.ok) throw new Error(challenge?.error || 'CHALLENGE_FAILED'); renderCode(challenge, body);
+    const challenge = await response.json().catch(() => null);
+    if (gen !== generation || attempt !== verificationAttempt) return;
+    if (!response.ok) throw new Error(challenge?.error || 'CHALLENGE_FAILED'); renderCode(challenge, body, gen, attempt);
   }
   async function verify(challengeId, code) {
+    const gen = generation, attempt = ++verificationAttempt;
     const response = await upstream('/api/member-auth-verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId, code }) });
-    const body = await response.json().catch(() => null); if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED'); const previous = token; generation += 1; reconcileOwed = false; abortBridge(); inflight = null; clearTimeout(retryTimer); club = 'none'; clubHint = false; retries = 0; if (previous && previous !== body.sessionToken) endClubFor(previous); notice = null; token = body.sessionToken; await check();
+    const body = await response.json().catch(() => null);
+    // Verification may have minted a session even after logout or a newer attempt. End just that superseded credential.
+    if (gen !== generation || attempt !== verificationAttempt) {
+      if (response.ok && body?.sessionToken && body.sessionToken !== token) endClubFor(body.sessionToken);
+      return;
+    }
+    if (!response.ok || !body?.sessionToken) throw new Error(body?.error || 'VERIFY_FAILED');
+    const previous = token; generation += 1; reconcileOwed = false; abortBridge(); inflight = null; clearTimeout(retryTimer);
+    club = 'none'; clubHint = false; retries = 0; memberAccess = false; status = null;
+    if (previous && previous !== body.sessionToken) endClubFor(previous);
+    notice = null; token = body.sessionToken; emit(); await check(generation, token);
   }
-  function renderCode(challenge, body) {
+  function renderCode(challenge, body, gen, attempt) {
     body.innerHTML = ''; const message = document.createElement('p'); message.textContent = 'Enter the 6-digit code sent to your registered phone.';
     const input = document.createElement('input'); input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '6-digit code';
     const button = document.createElement('button'); button.className = 'primary'; button.textContent = 'Verify and sign in';
-    button.onclick = async () => { button.disabled = true; try { await verify(challenge.challengeId, input.value); } catch { message.textContent = 'Verification failed. Check the code and try again.'; } finally { button.disabled = false; } };
+    button.onclick = async () => { if (gen !== generation || attempt !== verificationAttempt) return; button.disabled = true; try { const result = verify(challenge.challengeId, input.value); attempt = verificationAttempt; await result; } catch { message.textContent = 'Verification failed. Check the code and try again.'; } finally { button.disabled = false; } };
     body.append(message, input, button); if (challenge.previewCode) { const hint = document.createElement('code'); hint.textContent = `Preview code: ${challenge.previewCode}`; body.appendChild(hint); }
   }
   function recovery(body, subtitle) {
@@ -225,13 +244,15 @@
     try { localStorage.setItem(key, created); } catch { throw new Error('DURABLE_REQUEST_ID_STORAGE_UNAVAILABLE'); }
     return created;
   }
-  async function paySandbox(invoiceId, message, button) {
+  async function paySandbox(invoiceId, message, button, gen, sent) {
+    if (!sent || !current(gen, sent)) return;
     button.disabled = true;
     try {
-      const response = await upstream('/api/membership-subscription-pay-sandbox', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Request-ID': sandboxRequestId(invoiceId) }, body: JSON.stringify({ invoiceId }) });
+      const response = await upstream('/api/membership-subscription-pay-sandbox', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sent}`, 'X-Request-ID': sandboxRequestId(invoiceId) }, body: JSON.stringify({ invoiceId }) });
       const result = await response.json().catch(() => null);
+      if (!current(gen, sent)) return;
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || 'SANDBOX_PAYMENT_FAILED');
-      message.textContent = 'Sandbox payment simulated. Refreshing membership status…'; await check();
+      message.textContent = 'Sandbox payment simulated. Refreshing membership status…'; await check(gen, sent);
     } catch (error) { message.textContent = `Sandbox payment failed: ${error.message}`; button.disabled = false; }
   }
   function renderRestricted(body, title, subtitle) {
@@ -243,7 +264,7 @@
     if (status?.sandboxPaymentAvailable === true && invoiceId) {
       const message = document.createElement('p');
       const pay = document.createElement('button'); pay.className = 'primary'; pay.textContent = 'Pay now (sandbox)';
-      pay.onclick = () => paySandbox(invoiceId, message, pay);
+      const gen = generation, sent = token; pay.onclick = () => paySandbox(invoiceId, message, pay, gen, sent);
       body.append(pay, message);
     }
     body.append(out);
@@ -264,7 +285,8 @@
   }
   async function restoreClubState() {
     // A reload drops the in-memory member token but not the club cookie. Ask the server which is true, so /app, /account and the homepage agree.
-    try { const r = await upstream('/api/me', { credentials: 'same-origin', cache: 'no-store' }); const j = r.ok ? await r.json().catch(() => null) : null; if (j?.user && !token) { club = 'ok'; clubHint = true; emit(); } } catch { /* unmounted or offline: stay anonymous */ }
+    const gen = generation, attempt = verificationAttempt;
+    try { const r = await upstream('/api/me', { credentials: 'same-origin', cache: 'no-store' }); const j = r.ok ? await r.json().catch(() => null) : null; if (j?.user && current(gen, null) && attempt === verificationAttempt) { club = 'ok'; clubHint = true; emit(); } } catch { /* unmounted or offline: stay anonymous */ }
   }
   function init() { restoreClubState(); el('auth-chip')?.addEventListener('click', open); el('auth-modal-close')?.addEventListener('click', close); el('auth-modal')?.addEventListener('click', event => { if (event.target === el('auth-modal')) close(); }); emit(); const query = new URLSearchParams(location.search); if (query.get('auth') === 'member') { open(); if (history.replaceState) { const clean = new URL(location.href); clean.searchParams.delete('auth'); history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } } }
   window.FoodClubAuth = Object.freeze({ budget: Object.freeze({ requestTimeoutMs: REQUEST_TIMEOUT_MS, retryDelayMs: RETRY_DELAY_MS, endDelaysMs: Object.freeze([...END_DELAYS]), slackMs: SLACK_MS, endBudgetMs: (END_DELAYS.length + 1) * REQUEST_TIMEOUT_MS + END_DELAYS.reduce((a, b) => a + b, 0) + SLACK_MS }), retryClub, get clubSession() { return club; }, get hasToken() { return Boolean(token); }, get mode() { return 'WFC_MEMBER_SESSION'; }, get memberAccessAvailable() { return memberAccess; }, get operatorAccessAvailable() { return false; }, get superUserAccessAvailable() { return false; }, signOut });

@@ -1,0 +1,15 @@
+{
+  // Deliberately incomplete so it cannot deploy by accident: it has no
+  // database_id, no routes and no vars. The live Worker `foodclub-survey`
+  // keeps its settings in Cloudflare. See README.md for the full list of
+  // bindings and where each value comes from.
+  "name": "foodclub-survey-recovered",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "foodclub-survey-test" }
+  ]
+}
