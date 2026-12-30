@@ -66,6 +66,13 @@ These are investigation notes, not retirement dispositions or evidence of
 live use. A job definition and rehearsal do not establish deployment, schedule
 activation, authority, or successful operation.
 
+The conservative reference scanner also reports `household-activate`,
+`household-invite`, and `system-service-settings`. Direct calls are present
+in `public/activate.html`, `public/household.html`, and
+`public/service-settings.js` respectively; these are scanner false positives,
+not proof that any page is enabled or operational. Review their policy,
+effects and owners separately.
+
 ### Non-file entry points and integrations: initial review
 
 | Surface | Tracked evidence | Boundary and remaining decision |
