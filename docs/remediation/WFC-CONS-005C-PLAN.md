@@ -10,6 +10,8 @@ started from that commit. Issue #201 and its draft PR #214 are still open;
 the register is not independently accepted. Stage 2 is blocked until it is
 accepted and available. Then reconcile against that exact accepted baseline
 and re-inventory main and open PRs before implementing anything.
+Draft PR #216 carries this Stage 1 plan; it is not an acceptance or
+completion record.
 
 PR #189 covers payment-evidence immutability; draft PR #194 builds on it and
 requires credit-rule ratification. Neither establishes approval for credit,
@@ -64,18 +66,21 @@ entry-point mechanisms rather than silently treating that exclusion as policy.
   assumed equivalence of their policies.
 * `server/site-gate.mjs` handles `/_site-gate` and exempts the two scheduler
   paths from the preview password gate; exemption is not scheduler
-  authorization. Non-API static files are served for GET/HEAD from `public/`.
-  These surfaces must be accounted for even if their eventual registry model
-  differs from API capabilities.
+  authorization. In production the site gate returns immediately and is not
+  an access control. Non-API static files are served for GET/HEAD from
+  `public/`. These surfaces must be accounted for even if their eventual
+  registry model differs from API capabilities.
 * `worker-app/mount.mjs` claims its `EXACT` set and three patterns
   (`/events/<digits>.ics`, `/img/<digits>`, and
   `/admin/members/<digits>/logins`) when enabled. Categories include public
   pages and email links; member account, events and announcements; admin
   pages and mutations; club/member and employee session bridges; crosswalk;
-  and legacy signup, which returns 410 at `/api/signup`. The exact paths in
-  that file are the enumeration to reconcile, not just these categories.
+  and legacy signup, which returns 410 at `/api/signup` in this mount. The
+  exact paths in that file are the enumeration to reconcile, not just these
+  categories.
   The mount dispatches some paths itself and delegates others to
-  `worker-app/worker.mjs`, which also emits response-level redirects. Inventory
+  `worker-app/worker.mjs`, which also emits response-level redirects,
+  including a hostname-based `www.workersfoodclub.com` to apex redirect. Inventory
   methods, patterns, HEAD handling and redirects for both layers, and test
   extension enabled and disabled. Mount initialization can run migrations;
   use isolated synthetic fixtures, never a live database.
@@ -89,7 +94,25 @@ entry-point mechanisms rather than silently treating that exclusion as policy.
   discovered by the Node API scan. Its deployment relationship and ownership
   need reconciliation with the survey workstream. Likewise, review the
   standalone club worker entry separately from the Node mount; do not assume
-  the two have identical externally exposed paths.
+  the two have identical externally exposed paths. In particular, the
+  standalone worker contains a signup handler as well as login and forgot
+  handlers; the mounted signup 410 is not a standalone disposition.
+
+The top-level HTML files and rewrite sources at this baseline are:
+
+| Static file | Rewrite source(s), if any |
+| --- | --- |
+| `activate.html`, `app.html`, `backoffice.html`, `broadcast.html` | `/activate`, `/app`, `/backoffice`, `/broadcast` respectively |
+| `catalog-admin.html`, `employee.html`, `household.html` | `/catalog-admin`, `/employee`, `/household` respectively |
+| `index.html` | `/` via static fallback |
+| `join.html` | `/join`, `/apply` |
+| `operator-fulfillment.html`, `promotions.html`, `settings.html`, `signin.html`, `workforce.html` | `/operator-fulfillment`, `/promotions`, `/settings`, `/signin`, `/workforce` respectively |
+| `operator.html`, `owner-bootstrap.html`, `redeem-invite.html` | None |
+
+Direct GET/HEAD file paths also reach the static fallback, except
+`/index.html` and `/app.html`, which first redirect to `/` and `/app`.
+The extension and site gate can affect dispatch; listing a file does not
+assert access or authorization.
 
 `lib/app-environment.js` recognizes only `preview` and `production`.
 `lib/application-auth.js` has distinct preview, member-session and production
@@ -135,11 +158,11 @@ expected responses and supported routes require the accepted register.
 | Area | Cases and intended assertions |
 | --- | --- |
 | Completeness/default deny | Compare discovered handler files, route config, mount exact paths/patterns, gate/static entry points, job declarations and separately deployed worker routers to records. Add an unregistered synthetic handler, mount path and trigger: validation or dispatch fails closed. Detect duplicates, overlapping patterns, aliases, and stale records. |
-| Environments/activation | Missing, malformed and unapproved environment; disabled/pending capability; preview versus production; production flag off, missing/malformed/mismatched SHA and stale authorization. Deny without effects; separately verify approved synthetic cases. |
+| Environments/activation | Missing, malformed and unapproved environment, including mounted `/api/` paths; disabled/pending capability; preview versus production; production flag off, missing/malformed/mismatched SHA and stale authorization. Deny without effects; separately verify approved synthetic cases. |
 | Actors and freshness | Anonymous, member, employee, operator and scheduler in wrong roles/scopes; cross-member access; expired/revoked session or binding; stale employee authority; invalid scheduler credentials. Deny without leakage or fallback to a different credential type. |
 | Method/effect | For each route/environment, test allowed method and mismatches, including GET/HEAD, POST and unsupported methods. Authorized reads continue while adjacent deferred writes remain denied; do not equate unsupported with read-only. |
 | Compatibility | Exercise public, member, employee and scheduler journeys that the accepted register validates, including existing preview simulated journeys, member-session read restrictions and production binding. Preserve response contracts and assert no added production authority. |
-| Dispatch boundaries | Test direct target and all aliases/probes, query collisions, extension on/off, mount pattern boundaries and overlap precedence. Check compatibility redirects GET/HEAD only, preserved safe queries, excluded paths and unsafe destinations; cover extension response redirects and retired signup. |
+| Dispatch boundaries | Test direct target and all aliases/probes, query collisions, extension on/off, mount pattern boundaries and overlap precedence. Check compatibility redirects GET/HEAD only and their 308 status, preserved safe queries, excluded paths and unsafe destinations; cover extension response redirects, the hostname redirect, and mounted versus standalone signup. |
 | Deferred mutations | For every deferred financial/payroll capability, test each relevant actor, environment and method with synthetic fixtures; verify no database, queue or external-provider mutation on denial. Review #189/#194 interactions privately without duplicating their changes. |
 | Jobs | Test job runner authentication, wrong method, disabled/unapproved execution, repeat/concurrent behavior and failure handling without triggering a real scheduler. |
 
