@@ -3,6 +3,39 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares ratified membership admission and verify-before-provision policy; contact verification alone does not grant active membership rights.",
+      "actor": "Guest, member, operator and System Owner roles; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository policy declaration; runtime compliance and independent authority verification unresolved.",
+      "consumer": "Membership, billing and authorization policy reviewers and implementers.",
+      "effects": "Documentation only; no provisioning, verification or settlement.", "disposition": "KEEP",
+      "rationale": "Retain the declared policy and its distinction between verified contact, identity, billing and confirmed settlement without treating the declaration as independent certification.",
+      "evidence": ["docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/policies/GH-PILOT-TITLE-RISK-v1.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares owner-ratified pilot policy with legal and governance evidence pending; title and ordinary risk transfer on canonical acceptance of the relevant quantity, not payment or handover.",
+      "actor": "System Owner and legal/governance reviewers; named system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository pilot policy; production and legal evidence gates remain open.",
+      "consumer": "Fulfilment, financial and legal policy reviewers.",
+      "effects": "Documentation only; no acceptance, payment or title transfer.", "disposition": "KEEP",
+      "rationale": "Owner ratification is declared in the document and does not establish legal approval, executable conformance or live authorization.",
+      "evidence": ["docs/policies/GH-PILOT-TITLE-RISK-v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/policies/OFFER-INTENT-001-guest-offer-interest.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed repository-only non-commitment interest policy; verified guest interest is not membership or settlement.",
+      "actor": "Guest, member and operator; policy decision and system/data ownership unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Proposal; the document explicitly disclaims hosted runtime verification.",
+      "consumer": "Offer-interest, retention and privacy policy reviewers.",
+      "effects": "Documentation only; no interest submission, message, purge or transaction.", "disposition": "KEEP",
+      "rationale": "Retain the proposed retention and enablement conditions without adopting them as approved policy or instructions for live action.",
+      "evidence": ["docs/policies/OFFER-INTENT-001-guest-offer-interest.md", "docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/acquisition/CAI-001A-AUDIT.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Historical read-only acquisition audit separates reviewed sources from unavailable business inputs.",

@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the acquisition documentation sub-batch, the checker counts **778 tracked paths**:
-681 registered, 0 excluded, and 97 (all under `docs/`) without entries or
+After the policy documentation sub-batch, the checker counts **778 tracked paths**:
+684 registered, 0 excluded, and 94 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -573,6 +573,13 @@ ownership. `DESIGN.md` proposes no separate outreach application, while
 DEC-CAI-09. The decision owner must reconcile the texts; neither is evidence of
 an active interface or permission to send. The existing CAI-R01 eligibility
 versus DEC-CAI-01 architecture-reference conflict also remains unresolved.
+
+The policy sub-batch processed all three `docs/policies/` paths: registered
+paths rose from 681 to 684, unmapped fell from 97 to 94, and exclusions stayed
+zero. The records distinguish documents' own ratification declarations from
+independently verified authority, and retain unresolved requirement and owner
+fields. The title/risk policy expressly leaves legal and production evidence
+gates open; offer interest remains a proposed non-commitment.
 
 Processed 263 of 459 remaining paths: 203 test files, 45 JSON release records,
 one release warning note, and 14 canon, constitution, stylesheet and
