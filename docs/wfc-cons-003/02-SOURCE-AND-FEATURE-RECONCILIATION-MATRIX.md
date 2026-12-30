@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After four B06 traceability sub-batches, the checker counts **778 tracked paths**:
-612 registered, 0 excluded, and 166 (all under `docs/`) without entries or
+After five B06 traceability sub-batches, the checker counts **778 tracked paths**:
+620 registered, 0 excluded, and 158 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -508,6 +508,13 @@ remained zero; 232 capabilities and 40 candidates remain unresolved. All eight
 requirements and owners remain unresolved. The RC3 historical NO_GO and the
 subsequent bounded rereview are distinct from present-day acceptance, and the
 separate legal title/risk policy gate must not be inferred resolved.
+
+A fifth sub-batch processed the eight SW1-01 through SW1-07 records, including
+SW1-04A: 38/93 traceability paths. Registered paths increased from 612 to 620,
+unmapped decreased from 166 to 158 and excluded remained zero; 232 capabilities
+and 40 orphan candidates remain unresolved. All eight requirement authorities
+and system/data owners remain unresolved. The records describe bounded pilot
+evidence, not current live operation or authorization.
 
 Processed 263 of 459 remaining paths: 203 test files, 45 JSON release records,
 one release warning note, and 14 canon, constitution, stylesheet and

@@ -3,6 +3,86 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-01-auth-participant-membership-authority.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Provider identity and canonical participant remain distinct; membership verification needs delegated authority.",
+      "actor": "Identity and membership reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice evidence.", "consumer": "Reviewers of the identity package and negative-path tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Records a bounded product boundary and explicitly withholds production authorization.",
+      "evidence": ["docs/traceability/SW1-01-auth-participant-membership-authority.json", "packages/identity/src/index.ts", "tests/node/sw1-01.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-02-governed-catalog.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Catalog publication is authority-gated; displayed benchmark evidence is not final savings.",
+      "actor": "Catalog and economics reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice evidence.", "consumer": "Reviewers of the pilot catalog and test.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Records bounded offer and benchmark claims with production authorization explicitly false.",
+      "evidence": ["docs/traceability/SW1-02-governed-catalog.json", "packages/pilot-catalog/src/index.ts", "tests/node/sw1-02.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-03-cart-preorder-checkout.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Cart and preorder are non-binding; verified authorized checkout creates the obligation.",
+      "actor": "Checkout and demand reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice evidence.", "consumer": "Reviewers of the checkout and demand packages.",
+      "effects": "Documentation only; no obligation is created by the record.", "disposition": "KEEP",
+      "rationale": "The artifact retains partial-green claims and expressly withholds production authorization.",
+      "evidence": ["docs/traceability/SW1-03-cart-preorder-checkout.json", "packages/pilot-checkout/src/index.ts", "packages/demand/src/index.ts", "tests/node/sw1-03.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-04-sandbox-payments.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Payment evidence is verified, idempotent and linked to an authorized commitment; member prepayment stays restricted.",
+      "actor": "Payment and reconciliation reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical sandbox-only product-slice evidence.", "consumer": "Reviewers of the pilot payment package and test.",
+      "effects": "Documentation only; no live payment or funds movement.", "disposition": "KEEP",
+      "rationale": "The artifact explicitly excludes live provider, funds, production signature scheme and launch authorization.",
+      "evidence": ["docs/traceability/SW1-04-sandbox-payments.json", "packages/pilot-payments/src/index.ts", "tests/node/sw1-04.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-04A-integration-remediation.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records bounded remediation claims for checkout, identity and sandbox payment integration findings.",
+      "actor": "Integration reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation record.", "consumer": "Reviewers of the three named pilot package tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Production authorization is false and production webhook verification remains separately gated.",
+      "evidence": ["docs/traceability/SW1-04A-integration-remediation.json", "tests/node/sw1-03.test.mjs", "tests/node/sw1-01.test.mjs", "tests/node/sw1-04.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-05-inventory-operations.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Inventory actions require bounded authority; transformed quantities cannot also be allocated as source quantities.",
+      "actor": "Inventory operations reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical in-memory pilot workflow.", "consumer": "Reviewers of pilot inventory and lineage tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record excludes production warehouse integration, independent stale-command fencing proof and launch authorization.",
+      "evidence": ["docs/traceability/SW1-05-inventory-operations.json", "packages/pilot-inventory/src/index.ts", "tests/node/sw1-05.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-06-fulfillment-pickup-exception.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Handover, member acceptance and discharge are distinct; only accepted quantity is performed.",
+      "actor": "Fulfillment and member acceptance reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice evidence.", "consumer": "Reviewers of the pilot fulfillment package and test.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Exception capture does not automatically complete a remedy and the artifact withholds production authorization.",
+      "evidence": ["docs/traceability/SW1-06-fulfillment-pickup-exception.json", "packages/pilot-fulfillment/src/index.ts", "tests/node/sw1-06.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-07-remedies-obligation-resolution.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Remedies are authority- and evidence-bounded; performed and remedied quantities cannot exceed the obligation.",
+      "actor": "Remedy and obligation reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice evidence.", "consumer": "Reviewers of pilot remedy and resolution tests.",
+      "effects": "Documentation only; no refund is executed.", "disposition": "KEEP",
+      "rationale": "Credit is not automatically stored value; substitution requires consent and economic recomputation. Production authorization is false.",
+      "evidence": ["docs/traceability/SW1-07-remedies-obligation-resolution.json", "packages/pilot-remedies/src/index.ts", "packages/resolution/src/index.ts", "tests/node/sw1-07.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW0-RC2A-durable-explicit-lineage.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records explicit per-input and per-output quantities and bounded physical lineage conservation.",
