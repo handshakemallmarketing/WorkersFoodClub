@@ -3,6 +3,135 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/wfc-cons-003/01-MASTER-EXECUTION-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates observed, historical and independently reviewed evidence; declares certification incomplete.",
+      "actor": "Execution and release reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated master checkpoint; current related PR and host status may differ.",
+      "consumer": "Programme reviewers tracking decisions and dependencies.", "effects": "Documentation only; no release or financial action.",
+      "disposition": "KEEP", "rationale": "Retain the historical checkpoint without treating its earlier baseline as current certification.",
+      "evidence": ["docs/wfc-cons-003/01-MASTER-EXECUTION-REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/02-SOURCE-AND-FEATURE-RECONCILIATION-MATRIX.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Tracks pinned baseline, related PR boundaries, inventory batches and unresolved evidence.",
+      "actor": "Traceability and independent reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Working reconciliation matrix; not independent certification.", "consumer": "Reviewers comparing register counts and unresolved coverage.",
+      "effects": "Documentation only; no system mutation.", "disposition": "KEEP",
+      "rationale": "The matrix is a maintained inventory checkpoint, not proof of completeness or operational readiness.",
+      "evidence": ["docs/wfc-cons-003/02-SOURCE-AND-FEATURE-RECONCILIATION-MATRIX.md", "docs/wfc-cons-003/feature-disposition-register.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/03-APPLICATION-AND-INFRASTRUCTURE-ARCHITECTURE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a dated architecture observation and distinguishes system boundaries.",
+      "actor": "Application and infrastructure reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical infrastructure observations; present services not inspected.",
+      "consumer": "Architecture, operations and recovery reviewers.", "effects": "Documentation only; no infrastructure action.",
+      "disposition": "REPAIR", "rationale": "Historical hosted topology requires authorized revalidation; do not copy operational identifiers into the inventory.",
+      "evidence": ["docs/wfc-cons-003/03-APPLICATION-AND-INFRASTRUCTURE-ARCHITECTURE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/04-CUSTOMER-ACQUISITION-INTEGRATION-SPECIFICATION.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Draft acquisition skeleton separates survey participation, interest, identity, membership and order commitment.",
+      "actor": "Acquisition and privacy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft integration specification.", "consumer": "Acquisition integration and requirement reviewers.",
+      "effects": "Documentation only; no campaign, reward or customer contact.", "disposition": "KEEP",
+      "rationale": "The skeleton defers detailed requirements and decisions to acquisition records and is not implementation proof.",
+      "evidence": ["docs/wfc-cons-003/04-CUSTOMER-ACQUISITION-INTEGRATION-SPECIFICATION.md", "docs/acquisition/REGISTERS.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/05-CANONICAL-IDENTITY-AND-DATA-OWNERSHIP-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Draft identity map prohibits merging on unverified contact or survey data and separates administrative authority from membership.",
+      "actor": "Identity and data governance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Proposed data-source mapping; current implementation and ownership unverified.",
+      "consumer": "Identity, migration and data ownership reviewers.", "effects": "Documentation only; no identity merge or data migration.",
+      "disposition": "KEEP", "rationale": "Proposed systems of record do not assign owners or establish verified crosswalks.",
+      "evidence": ["docs/wfc-cons-003/05-CANONICAL-IDENTITY-AND-DATA-OWNERSHIP-REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/06-CREDENTIAL-REMEDIATION-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Tracks credential remediation as unresolved and explicitly excludes credential values and reach from the public record.",
+      "actor": "Owner and security remediation reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation record; current credential state not inspected.",
+      "consumer": "Security and authorization reviewers.", "effects": "Documentation only; no credential inspection, rotation or revocation.",
+      "disposition": "KEEP", "rationale": "Escalate through an approved private channel; this inventory does not repeat sensitive details or authorize remediation.",
+      "evidence": ["docs/wfc-cons-003/06-CREDENTIAL-REMEDIATION-REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/07-DISASTER-RECOVERY-CERTIFICATION-REPORT.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical report says restore was not demonstrated and exercises were not authorized.",
+      "actor": "Recovery owner and independent reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated read-only recovery assessment, not current host verification.",
+      "consumer": "Disaster recovery and release reviewers.", "effects": "Documentation only; no backup job or restore.",
+      "disposition": "KEEP", "rationale": "A backup inventory is not restore certification; later authorization and independent evidence remain required.",
+      "evidence": ["docs/wfc-cons-003/07-DISASTER-RECOVERY-CERTIFICATION-REPORT.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/08-RAILWAY-OPERATIONAL-READINESS-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dated service and scheduler inventory identifies unresolved ownership and operational checks.",
+      "actor": "Hosting and scheduler reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical hosting snapshot; no current services inspected.",
+      "consumer": "Operations and release readiness reviewers.", "effects": "Documentation only; no service or scheduler change.",
+      "disposition": "REPAIR", "rationale": "Prior service and scheduler observations require authorized current verification without disclosing live configuration.",
+      "evidence": ["docs/wfc-cons-003/08-RAILWAY-OPERATIONAL-READINESS-REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/09-COMMERCIAL-READINESS-SCORECARD.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes application certification from commercial readiness and withholds live financial operation.",
+      "actor": "Commercial and journey reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated scorecard against an earlier journey baseline.", "consumer": "Commercial readiness and policy decision reviewers.",
+      "effects": "Documentation only; no payment, credit or incentive.", "disposition": "REPAIR",
+      "rationale": "Earlier test and matrix classifications require current-head reconciliation rather than an inferred readiness score.",
+      "evidence": ["docs/wfc-cons-003/09-COMMERCIAL-READINESS-SCORECARD.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/10-EXACT-COMMIT-CERTIFICATION-PACKAGE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Requires exact-candidate CI, hosted and independent review evidence, with justified carry-forward exceptions.",
+      "actor": "Certification and independent reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical candidate certification package.", "consumer": "Release evidence reviewers.", "effects": "Documentation only; no deployment or review approval.",
+      "disposition": "KEEP", "rationale": "Evidence for a previous candidate is not exact-head certification of this branch.",
+      "evidence": ["docs/wfc-cons-003/10-EXACT-COMMIT-CERTIFICATION-PACKAGE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/11-PRODUCTION-MIGRATION-AND-ROLLBACK-RUNBOOK.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Non-executable skeleton requires proven recovery and owner approval; DNS rollback alone cannot reverse accepted writes.",
+      "actor": "Migration and recovery decision makers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft production migration plan.", "consumer": "Migration, rollback and identity reviewers.",
+      "effects": "Documentation only; no migration, DNS or rollback action.", "disposition": "REPAIR",
+      "rationale": "The runbook itself states prerequisites and operational steps are incomplete.",
+      "evidence": ["docs/wfc-cons-003/11-PRODUCTION-MIGRATION-AND-ROLLBACK-RUNBOOK.md", "docs/wfc-cons-003/07-DISASTER-RECOVERY-CERTIFICATION-REPORT.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/12-OUTSTANDING-DECISIONS-AND-AUTHORIZATION-REGISTER.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes recorded decisions, uncertain provenance and actions requiring separate owner authorization.",
+      "actor": "Owner and decision reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated decision register; current decisions require verification.", "consumer": "Governance and release reviewers.",
+      "effects": "Documentation only; no approval or infrastructure mutation.", "disposition": "KEEP",
+      "rationale": "Prior reported decisions are not invented current assignees or blanket authorization.",
+      "evidence": ["docs/wfc-cons-003/12-OUTSTANDING-DECISIONS-AND-AUTHORIZATION-REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/wfc-cons-003/feature-disposition-register.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Stores path and non-file dispositions with explicit unresolved evidence, authority and ownership.",
+      "actor": "Inventory maintainer and independent reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Working repository inventory bound to a pinned baseline and checked against tracked paths.",
+      "consumer": "Feature-disposition checker and programme reviewers.", "effects": "Repository evidence data only; no production mutation.",
+      "disposition": "KEEP", "rationale": "Self-inventory is not independent approval; missing evidence and unresolved records must continue to fail the strict check.",
+      "evidence": ["docs/wfc-cons-003/feature-disposition-register.json", "scripts/check-feature-dispositions.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/sw1/SW1-PRODUCTION-ACCESS-V2-PERSISTENT-GATE.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Candidate persistent application-access gate requires fail-closed authentication and does not authorize live funds.",
