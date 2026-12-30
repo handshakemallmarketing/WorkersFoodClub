@@ -139,6 +139,14 @@ proof that protection is applied. Whole-tree path coverage is not independent
 certification: non-file capabilities, orphan review, authority and ownership
 remain unresolved and the strict gate must fail closed. The precommit B02 measurement based on that HEAD includes
 
+Two orphan candidates have additional source-backed reviews:
+`api/membership-renewal-cron.js` and `api/offer-intent-purge.js` are each
+called by their respective scheduled runner using an enabled-only GET to the
+exact route. The conservative scanner does not recognize the runners'
+`fetchImpl(new URL(...))` form, so both remain in its unresolved count; neither
+source call proves scheduler deployment or execution. The other candidates
+remain unresolved. No retirement decision is implied. The precommit B02 measurement based on that HEAD includes
+
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
 stayed zero. All nine retain unresolved requirement authority and system/data

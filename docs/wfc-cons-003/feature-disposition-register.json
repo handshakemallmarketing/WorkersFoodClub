@@ -2604,6 +2604,10 @@
       "effects": "May create annual membership invoices and update membership standing with corresponding access-audit rows.",
       "disposition": "REPAIR",
       "rationale": "The code and local contract tests describe bounded renewal behavior, but the journey remains partial and hosted runtime, recovery, ownership, and current activation evidence are absent.",
+      "orphan_review": {
+        "rationale": "The scheduled runner contains an exact GET call to this route when enabled; the job configuration names the same route. Source evidence does not establish a deployed scheduler or active invocation.",
+        "evidence": ["scripts/run-renewal-cron.mjs", "config/jobs.json", "ops/jobs/renewal.railway.json"]
+      },
       "evidence": [
         "api/membership-renewal-cron.js",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml",
@@ -2695,6 +2699,10 @@
       "effects": "Deletes stale verified or unverified guest leads, cascaded dependent rows, closed challenges older than one day, and rate-limit events older than one day.",
       "disposition": "REPAIR",
       "rationale": "The handler and retention constants are directly evidenced, but no exact matrix requirement, data owner, active scheduler, or hosted execution is established.",
+      "orphan_review": {
+        "rationale": "The scheduled runner contains an exact GET call to this route when enabled; the job configuration names the same route. Source evidence does not establish a deployed scheduler or active invocation.",
+        "evidence": ["scripts/run-offer-intent-purge.mjs", "config/jobs.json", "ops/jobs/purge.railway.json"]
+      },
       "evidence": [
         "api/offer-intent-purge.js",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml",
