@@ -3,6 +3,78 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW0-12B-postgres-durable-adapter.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a serializable adapter contract with idempotency ownership and lease takeover.", "actor": "Durability reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical adapter record and local tests.",
+      "consumer": "Reviewers of the PostgreSQL adapter and its test.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact does not claim PostgreSQL CI integration, domain co-commit or universal expected-version enforcement.",
+      "evidence": ["docs/traceability/SW0-12B-postgres-durable-adapter.json", "packages/durability/src/postgres.ts", "packages/durability/sql/001_durable_command_execution.sql", "tests/node/sw0-12b.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-12C-postgres-domain-co-commit.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes atomic co-commit of canonical event, aggregate version and command result.", "actor": "Durability reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical adapter record.",
+      "consumer": "Reviewers of the referenced PostgreSQL implementation and schema.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record does not claim PostgreSQL CI execution, universal domain wiring or release readiness.",
+      "evidence": ["docs/traceability/SW0-12C-postgres-domain-co-commit.json", "packages/durability/src/postgres.ts", "packages/durability/sql/002_canonical_event_store.sql", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-12D-live-postgres-conformance.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a CI PostgreSQL exercise of idempotency, version conflict and rollback boundaries.", "actor": "Database conformance reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical CI database record; current CI not established.",
+      "consumer": "Reviewers of the conformance workflow and database test.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "A historical PostgreSQL exercise does not prove universal domain wiring or production multi-node behavior.",
+      "evidence": ["docs/traceability/SW0-12D-live-postgres-conformance.json", "scripts/test-postgres-durability.sh", ".github/workflows/conformance.yml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-12E-adversarial-fixture-closure.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Fixture claims preserve restricted prepayment and distinguish credit from refund settlement.", "actor": "Conformance reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical bounded fixture record.",
+      "consumer": "Reviewers of the cited adversarial fixture tests.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Fixture closure is bounded; production multi-node allocation, universal provider adapters and overall release GO are explicitly not claimed.",
+      "evidence": ["docs/traceability/SW0-12E-adversarial-fixture-closure.json", "tests/node/sw0-12e.test.mjs", "packages/conformance/src/index.ts", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC1-independent-review.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a bounded kernel verdict with release blockers, not authorization for production transactions.", "actor": "Historical independent reviewer; current decision owner unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical review of the commit named in the artifact.",
+      "consumer": "Release and policy reviewers comparing the later rereview.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Captures transactional routing, fencing, matrix freshness, title/risk and lineage blockers at that review; later records must be consulted for subsequent dispositions.",
+      "evidence": ["docs/traceability/SW0-RC1-independent-review.json", "docs/traceability/SW0-RC2-independent-rereview.json", "canon/invariants.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC1A-command-fencing.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records monotonic fencing and validation of the current fence on a domain co-commit.", "actor": "Durability reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical fencing slice.",
+      "consumer": "Reviewers of the referenced migration, adapter and database test.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record claims bounded closure of the fencing blocker but explicitly not universal routing or production-complete exactly-once execution.",
+      "evidence": ["docs/traceability/SW0-RC1A-command-fencing.json", "packages/durability/sql/003_command_fencing.sql", "packages/durability/src/postgres.ts", "scripts/test-postgres-durability.sh", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC1B-transactional-routing-and-freshness.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Actions explicitly classified consequential require a transactional executor; release index and cumulative matrix are coupled.", "actor": "Application and traceability reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical application command-boundary record.",
+      "consumer": "Reviewers of the application boundary and traceability check.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The record limits closure to explicitly classified actions and leaves title/risk and general durable lineage unresolved.",
+      "evidence": ["docs/traceability/SW0-RC1B-transactional-routing-and-freshness.json", "packages/application/src/index.ts", "tests/node/sw0-rc1b.test.mjs", "scripts/check-traceability.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC2-independent-rereview.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The recorded verdict is bounded; transaction-specific title/risk and durable physical lineage remained gates.", "actor": "Historical independent reviewer; current decision owner unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical rereview of the named commit.",
+      "consumer": "Release reviewers examining the bounded prior blocker dispositions.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact reports bounded closure of earlier engineering blockers, not production authorization or full invariant conformance.",
+      "evidence": ["docs/traceability/SW0-RC2-independent-rereview.json", "docs/traceability/SW0-RC1-independent-review.json", "docs/traceability/SW0-RC1B-transactional-routing-and-freshness.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/J26-J29-ratified-policy-2026-09-19.md",
       "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
