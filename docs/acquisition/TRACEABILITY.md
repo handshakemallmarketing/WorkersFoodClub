@@ -30,10 +30,11 @@ CAI-R01, R09 and R29 were reviewed against the tracked audit, decision register
 and Worker schema at `f6ebe55`. CAI-R11, R12, R15, R21, R23, R24, R33,
 R41, R42, R43 and R48 were further checked against Worker source and local
 test assertions at `1d9d4d3`. Their notes do not establish deployment parity.
-Their classifications
-also remain historical and unchanged. All other row evidence and the full
-48-row classification set remain UNREVIEWED as a complete current-head
-reconciliation. Historical operational observations require
+CAI-R16, R18, R19 and R20 were rechecked at `1d9d4d3`. All 48 rows now
+have a scoped repository source review, but their classifications remain
+historical and unchanged. External requirement authority, exhaustive test
+coverage and the complete 48-row current-head reconciliation remain
+UNREVIEWED. Historical operational observations require
 separate private revalidation and are not asserted in these row edits. Tracked
 Worker source and local tests do not establish which version is live, deployment
 parity, or a named accountable engineering/data owner. Do not treat this table
@@ -69,11 +70,11 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | CAI-R13 | Capture frequently purchased products | PART | Source: `workers/survey/src/worker.js` defines 15 staples, place and frequency options and validates selections; `workers/survey/src/index.html` asks the corresponding questions. `tests/node/cai-survey-worker-characterization.test.mjs` submits a synthetic response but does not independently prove every option or hosted use. | CAI-1, CAI-6 (price-book keyed) |
 | CAI-R14 | Capture current locations and expenditure | PART | Source: `workers/survey/src/index.html` asks where selected items are bought and for a four-week spend band; `workers/survey/src/worker.js` validates selected places and the band. Complete actual expenditure and hosted use are not established. | CAI-1 |
 | CAI-R15 | Capture preferred products, pack sizes, quantities | PART | `workers/survey/src/index.html` builds item, pack and quantity questions from configured products; `workers/survey/src/worker.js` validates demand lines. The reviewed characterization tests do not establish actual configured products or hosted browser completion. | CAI-6 |
-| CAI-R16 | Capture buying windows and frequency | PART (historical) | `workers/survey/src/worker.js` validates a buying window and quantity basis and stores them on demand lines; this source evidence does not establish current deployment or full frequency coverage | CAI-1 |
+| CAI-R16 | Capture buying windows and frequency | PART (historical) | `workers/survey/src/worker.js` validates a buying window and quantity basis and stores them on demand lines; `workers/survey/src/index.html` asks the window and per-item frequency. The reviewed characterization tests do not establish full frequency coverage or current deployment. | CAI-1 |
 | CAI-R17 | Capture payday-related behaviour | MISS | Reviewed `workers/survey/src/index.html` survey definition: no payday question identified. No affirmative implementation or synthetic test for this requirement was found in the reviewed survey sources; this is not a claim about unreviewed systems. | CAI-1 (new question, versioned g2) |
-| CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART (historical) | `workers/survey/src/worker.js` includes `fulfil_window` and validates a supplied pickup point against configuration; full channel coverage and deployed configuration remain unverified | CAI-1 |
-| CAI-R19 | Capture reasons for switching | PART (historical) | `workers/survey/src/worker.js` defines `motive` values; whether they capture reasons for leaving a current seller remains unresolved | CAI-1 (g2) |
-| CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART (historical) | `workers/survey/src/worker.js` defines `barrier` options including trust, price, quality and delivery; source presence does not establish deployment or comprehensive coverage | CAI-1 |
+| CAI-R18 | Capture pickup and delivery preferences and ordering channel | PART (historical) | `workers/survey/src/index.html` asks ordering method and fulfilment preferences; `workers/survey/src/worker.js` validates a supplied pickup point against configuration. The reviewed characterization tests do not establish complete channel coverage or deployed configuration. | CAI-1 |
+| CAI-R19 | Capture reasons for switching | PART (historical) | `workers/survey/src/worker.js` defines `motive` values; whether they capture reasons for leaving a current seller remains unresolved. The reviewed characterization tests do not establish that distinction or hosted wording. | CAI-1 (g2) |
+| CAI-R20 | Capture trust, price, quality and fulfilment barriers | PART (historical) | `workers/survey/src/worker.js` defines `barrier` options including trust, price, quality and delivery. The reviewed characterization tests do not establish comprehensive barrier coverage or deployment. | CAI-1 |
 | CAI-R21 | Capture acceptance of specific, accurately described offers | PART | `workers/survey/src/index.html` renders an offer card and answer when configured; `workers/survey/src/worker.js` checks an offer belongs to the chosen product and is in-survey. Availability, accuracy of live offer data and end-to-end offer tests remain unverified. | CAI-6 |
 | CAI-R22 | Initial survey short and mobile-friendly | PART | `workers/survey/src/index.html` states an estimated 3–4 minutes; the estimate is not a measurement. `tests/node/cai-survey-worker-characterization.test.mjs` exercises the synthetic Worker, not a mobile browser or completion-time study. | CAI-1 browser test at 360 px width and timing |
 | CAI-R23 | Separate survey participation, product-specific follow-up consent and ongoing marketing consent | PART | `workers/survey/src/worker.js` records separate purposes; `tests/node/cai-survey-worker-characterization.test.mjs` asserts four synthetic consent rows, including separately denied follow-up and marketing. Follow-up wording is generic, not per product; deployed consent and historical import are unverified. | CAI-2, CAI-1 (g2) |
