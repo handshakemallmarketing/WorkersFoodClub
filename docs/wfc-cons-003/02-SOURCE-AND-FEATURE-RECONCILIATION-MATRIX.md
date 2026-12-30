@@ -282,12 +282,20 @@ remain unresolved and the strict gate must fail closed.
 ### Conservative orphan candidate reviews
 
 The review-fix checker separates source-only public references from approved
-reviews. On the 780-path inventory it reports 27 handlers with lexical public
+reviews. At checkpoint `1487412a9c6e9cc4684e6223d0dc8b959d9c804c` on the 780-path inventory it reported 27 handlers with lexical public
 references and 40 without them; all 67 handler reviews remain unresolved
 without independent approval. These categories are heuristics, not proof of
 reachability, retirement, or absence of other consumers. The CLI has no
 configured approval verifier. The older 40-candidate reviews below remain
 historical source observations, not closure of the other 27 reviews.
+
+The follow-up checker rejects inert template/raw-text markup and nested
+constant-false branches as lexical consumer evidence. An orphan review's
+independent approval must bind the exact handler path, handler SHA-256 and route
+in addition to the consumer source digest; a modified handler invalidates that
+approval. No verifier or independent approvals were supplied. Source candidates
+remain heuristic, and no new operational certification or retirement is implied.
+Re-run the report at the current head for updated lexical candidate counts.
 
 Two orphan candidates have additional source-backed reviews:
 `api/membership-renewal-cron.js` and `api/offer-intent-purge.js` are each

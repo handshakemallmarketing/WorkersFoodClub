@@ -31,7 +31,10 @@ const workingBaselineSource = 'docs/business-logic-v2/master-journey-truth-matri
 // since that commit. register.evidence_approvals maps each evidence path to a
 // separate tracked JSON approval path, with {type:"feature-disposition-review-approval",
 // version:1,evidence_path,evidence_sha256,author,reviewer}. The digest binds exact
-// evidence bytes and author and reviewer must differ. An injected trusted verifier
+// evidence bytes and author and reviewer must differ. For orphan-review closure,
+// the approval additionally contains orphan_reviews: [{handler_path,
+// handler_sha256, route}], binding an exact handler at the evidence commit to
+// the approved consumer source. An unrelated approval cannot close the review. An injected trusted verifier
 // must authenticate the approval, reviewer identity, authority and independence
 // from the true author, using an independently configured trust root. The CLI has
 // no such verifier or trust root and therefore cannot accept these attestations.
@@ -117,6 +120,7 @@ function tokens(source) {
       const end = source.indexOf('\n', i + 1);
       i = end < 0 ? source.length : end + 1;
     } else if (source[i] === '"' || source[i] === "'" || source[i] === '`') {
+      const startOfString = i;
       const quote = source[i++];
       let value = '', valid = true, closed = false;
       while (i < source.length) {
@@ -126,15 +130,16 @@ function tokens(source) {
         if (quote === '`' && ch === '$' && source[i] === '{') valid = false;
         value += ch;
       }
-      if (closed) out.push({ type: 'string', value: valid ? value : null });
+      if (closed) out.push({ type: 'string', value: valid ? value : null, offset: startOfString, end: i });
     } else if (/[A-Za-z_$]/.test(source[i])) {
       const start = i++;
       while (i < source.length && /[A-Za-z0-9_$]/.test(source[i])) i++;
-      out.push({ type: 'word', value: source.slice(start, i) });
+      out.push({ type: 'word', value: source.slice(start, i), offset: start, end: i });
     } else if (/\s/.test(source[i])) {
       i++;
     } else {
-      out.push({ type: 'punct', value: source[i++] });
+      out.push({ type: 'punct', value: source[i], offset: i, end: i + 1 });
+      i++;
     }
   }
   return out;
@@ -161,31 +166,67 @@ function hasConsumerCall(source, path, exact = false) {
   });
 }
 
+// A bounded lexical HTML scanner, not a DOM or proof of execution. Consume whole
+// tags (including quoted attributes) and raw-text elements before looking for
+// inline scripts; template contents are inert until explicitly instantiated.
 function executableScriptSources(path, source) {
   if (typeof source !== 'string') return [];
   if (!/\.html$/i.test(path)) return [source];
   const scripts = [];
-  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-  let match;
-  while ((match = scriptPattern.exec(source))) {
-    const commentStart = source.lastIndexOf('<!--', match.index);
-    const commentEnd = commentStart < 0 ? -1 : source.indexOf('-->', commentStart + 4);
-    if (commentStart >= 0 && (commentEnd < 0 || commentEnd > match.index)) continue;
-    const attributes = match[1];
-    if (/\bsrc\s*=/i.test(attributes)) continue;
-    const typeMatch = /\btype\s*=\s*(["']?)([^"' >]+)/i.exec(attributes);
-    const type = typeMatch?.[2]?.toLowerCase();
+  const tagPattern = /<!--[\s\S]*?(?:-->|$)|<\/?([a-z][\w:-]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+  const rawText = new Set(['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript']);
+  let templateDepth = 0, match;
+  while ((match = tagPattern.exec(source))) {
+    if (!match[1]) continue; // comment
+    const name = match[1].toLowerCase();
+    const closing = match[0].startsWith('</');
+    if (name === 'template') {
+      templateDepth = Math.max(0, templateDepth + (closing ? -1 : 1));
+      continue;
+    }
+    if (closing) continue;
+    if (name === 'plaintext') break;
+    if (!rawText.has(name)) continue;
+    const closePattern = new RegExp('</' + name + '\\s*>', 'gi');
+    closePattern.lastIndex = tagPattern.lastIndex;
+    const close = closePattern.exec(source);
+    if (!close) break; // ambiguous/unclosed raw text: no further candidates
+    const body = source.slice(tagPattern.lastIndex, close.index);
+    tagPattern.lastIndex = closePattern.lastIndex;
+    if (name !== 'script' || templateDepth) continue;
+    const attributes = new Map();
+    const attrPattern = /([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g;
+    for (const attr of match[2].matchAll(attrPattern)) {
+      const key = attr[1].toLowerCase();
+      if (!attributes.has(key)) attributes.set(key, attr[2] ?? attr[3] ?? attr[4] ?? '');
+    }
+    // A src attribute, even blank, means inline body is not the external script.
+    if (attributes.has('src') || attributes.has('nomodule')) continue;
+    const type = (attributes.get('type') ?? '').trim().toLowerCase();
     if (type && !/^(?:text\/javascript|application\/javascript|application\/ecmascript|module|text\/ecmascript)$/.test(type)) continue;
-    if (/<!--|-->/u.test(match[2])) continue;
-    scripts.push(match[2]);
+    if (/<!--|-->/u.test(body)) continue;
+    scripts.push(body);
   }
   return scripts;
 }
 
 function withoutPlainDeadCode(source) {
   const ranges = [];
-  for (const match of source.matchAll(/(?:if|while)\s*\(\s*(?:false|0)\s*\)\s*\{[^{}]*\}/gi)) {
-    ranges.push([match.index, match.index + match[0].length]);
+  const parts = tokens(source);
+  for (let i = 0; i < parts.length - 4; i++) {
+    if (parts[i].type !== 'word' || !['if', 'while'].includes(parts[i].value)
+        || parts[i + 1].value !== '(' || !['false', '0'].includes(parts[i + 2].value)
+        || parts[i + 2].type === 'string' || parts[i + 3].value !== ')' || parts[i + 4].value !== '{') continue;
+    let depth = 0;
+    for (let j = i + 4; j < parts.length; j++) {
+      if (parts[j].type !== 'punct') continue;
+      if (parts[j].value === '{') depth++;
+      if (parts[j].value === '}' && --depth === 0) {
+        // Keep else/control syntax and replace only the body.
+        ranges.push([parts[i + 4].offset, parts[j].end]);
+        break;
+      }
+    }
   }
   const declarationPattern = /(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/g;
   let match;
@@ -305,9 +346,15 @@ export function inspectRegister({ paths, baselinePaths, baselineTree, register, 
           || approval.evidence_sha256 !== createHash('sha256').update(current).digest('hex')
           || !nonempty(approval.author) || !nonempty(approval.reviewer)
           || approval.author.trim() === approval.reviewer.trim()) return false;
+      const handler = readTracked(handlerPath);
+      if (typeof handler !== 'string' || !evidenceSet.has(handlerPath) || handler !== evidenceReader(handlerPath)) return false;
+      const handlerDigest = createHash('sha256').update(handler).digest('hex');
+      if (!Array.isArray(approval.orphan_reviews) || !approval.orphan_reviews.some(record =>
+        record && record.handler_path === handlerPath && record.handler_sha256 === handlerDigest
+        && record.route === route)) return false;
       const context = { approval, approvalPath, approvalSource, evidencePath: path, evidenceSource: current,
         evidenceCommit: register.evidence_commit ?? BASELINE,
-        handlerPath, consumerPath: path, route };
+        handlerPath, handlerDigest, consumerPath: path, route };
       return verifyApproval(context) === true;
     } catch { return false; }
   }

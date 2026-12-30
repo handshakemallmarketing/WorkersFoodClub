@@ -92,9 +92,24 @@ test('inert HTML and plainly dead functions cannot clear orphan reviews', () => 
     '<script><!-- fetch("/api/example") //--></script>',
     '<!-- <script>fetch("/api/example")</script> -->',
     '<script>if(false){fetch("/api/example")}</script>',
+    '<template><script>fetch("/api/example")</script></template>',
+    '<template><template></template><script>fetch("/api/example")</script></template>',
+    '<textarea><script>fetch("/api/example")</script></textarea>',
+    '<style>/*<script>fetch("/api/example")</script>*/</style>',
+    `<div data-example='<script>fetch("/api/example")</script>'></div>`,
+    '<script type="text/plain; charset=utf-8">fetch("/api/example")</script>',
+    '<script>if(false){if(true){fetch("/api/example")}}</script>', 
   ]) {
     const result = inspect([entry], { read: path => path === 'public/index.html' ? content : files[path] ?? '' });
     assert.ok(result.orphanCandidates.includes('api/example.js'), content);
+  }
+  for (const content of [
+    '<template><script>fetch("/api/other")</script></template><script type="module">fetch("/api/example")</script>',
+    '<script data-type="text/plain" data-x=">">fetch("/api/example")</script>',
+  ]) {
+    const result = inspect([entry], { read: path => path === 'public/index.html' ? content : files[path] ?? '' });
+    assert.ok(result.lexicalReferences.includes('api/example.js'), content);
+    assert.ok(result.unresolvedOrphans.includes('api/example.js'), content);
   }
   const orphan = { ...entry, path: 'api/other.js',
     orphan_review: { rationale: 'Consumer verified', evidence: ['workers/consumer.mjs'] } };
@@ -114,7 +129,8 @@ test('orphan review closure requires independently approved immutable evidence',
   const evidence = 'export async function refresh(){return fetch("/api/other")}';
   const approval = { type: 'feature-disposition-review-approval', version: 1,
     evidence_path: 'workers/consumer.mjs', evidence_sha256: createHash('sha256').update(evidence).digest('hex'),
-    author: 'synthetic-author', reviewer: 'synthetic-reviewer' };
+    author: 'synthetic-author', reviewer: 'synthetic-reviewer',
+    orphan_reviews: [{ handler_path: 'api/other.js', handler_sha256: createHash('sha256').update('').digest('hex'), route: '/api/other' }] };
   const fixtureFiles = { ...files, 'workers/consumer.mjs': evidence,
     [approvalPath]: JSON.stringify(approval) };
   const register = { baseline: BASELINE, baseline_tree: BASELINE_TREE, entries: [orphan],
@@ -134,6 +150,21 @@ test('orphan review closure requires independently approved immutable evidence',
   assert.deepEqual(inspect([orphan], { ...baseOptions,
     verifyApproval: context => context.handlerPath === 'api/example.js'
   }).unresolvedOrphans, ['api/example.js', 'api/other.js']);
+  assert.deepEqual(inspect([orphan], { ...baseOptions,
+    read: path => path === 'api/other.js' ? 'changed handler' : fixtureFiles[path] ?? '',
+    verifyApproval: () => true,
+  }).unresolvedOrphans, ['api/example.js', 'api/other.js']);
+  for (const bad of [
+    { ...approval, orphan_reviews: undefined },
+    { ...approval, orphan_reviews: [{ ...approval.orphan_reviews[0], route: '/api/example' }] },
+    { ...approval, orphan_reviews: [{ ...approval.orphan_reviews[0], handler_sha256: 'wrong' }] },
+  ]) {
+    const changed = { ...fixtureFiles, [approvalPath]: JSON.stringify(bad) };
+    assert.deepEqual(inspect([orphan], { ...baseOptions,
+      read: path => changed[path] ?? '', readBaseline: path => changed[path] ?? '',
+      verifyApproval: () => true,
+    }).unresolvedOrphans, ['api/example.js', 'api/other.js']);
+  }
   const commentedEvidence = '<!-- <script>fetch("/api/other")</script> -->';
   const commentedFiles = { ...fixtureFiles, 'workers/consumer.mjs': commentedEvidence };
   const commentedApproval = { ...approval,
@@ -208,7 +239,9 @@ test('orphan review needs independent tracked source referencing the exact route
       for (const [path, approvalPath] of Object.entries(approvalPaths)) {
         allFiles[approvalPath] = JSON.stringify({ type: 'feature-disposition-review-approval', version: 1,
           evidence_path: path, evidence_sha256: createHash('sha256').update(allFiles[path]).digest('hex'),
-          author: 'synthetic-author', reviewer: 'synthetic-reviewer' });
+          author: 'synthetic-author', reviewer: 'synthetic-reviewer',
+          ...(path === publicPath ? { orphan_reviews: [{ handler_path: apiPath,
+            handler_sha256: createHash('sha256').update(allFiles[apiPath]).digest('hex'), route: '/api/example' }] } : {}) });
       }
       const fixturePaths = Object.keys(allFiles);
       const register = { baseline: BASELINE, baseline_tree: BASELINE_TREE, integration_inventory: integrationsPath,
