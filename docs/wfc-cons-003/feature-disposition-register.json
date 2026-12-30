@@ -3,6 +3,86 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/sw1/RAILWAY-runbook.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes web and renewal-job configuration and operational checks for a hosting transition.",
+      "actor": "Release and service operators; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Runbook instructions; current hosting and schedules not inspected.",
+      "consumer": "Hosting and recovery reviewers.", "effects": "Documentation only; no deployment, scheduled job or settings mutation.",
+      "disposition": "KEEP", "rationale": "Do not interpret the runbook as proof of current configuration or authority to make live changes.",
+      "evidence": ["docs/sw1/RAILWAY-runbook.md", "scripts/run-renewal-cron.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-00-pilot-product-boundary-and-acceptance.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed pilot entry gate builds on the declared kernel without bypassing authority and evidence boundaries.",
+      "actor": "Pilot product and governance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical proposed pilot acceptance contract.", "consumer": "Pilot scope and architecture reviewers.",
+      "effects": "Documentation only; no user, fulfilment or financial action.", "disposition": "KEEP",
+      "rationale": "Proposed entry criteria do not certify operational pilot readiness or current authority.",
+      "evidence": ["docs/sw1/SW1-00-pilot-product-boundary-and-acceptance.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-04A-remediation-summary.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Reports historical remediation for checkout concurrency, identity binding and webhook idempotency.",
+      "actor": "Commerce, identity and payment reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation review against an earlier baseline.",
+      "consumer": "Reviewers tracing the three remediation claims.", "effects": "Documentation only; no checkout, login or provider action.",
+      "disposition": "KEEP", "rationale": "Reported fixes do not establish current exact-head or runtime conformance.",
+      "evidence": ["docs/sw1/SW1-04A-remediation-summary.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-06-pick-pack-pickup-acceptance-exception.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes authorized allocation and handover from member acceptance and separate remedy authority.",
+      "actor": "Warehouse actor, member and fulfilment reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical pilot fulfilment slice.", "consumer": "Fulfilment and title-risk reviewers.",
+      "effects": "Documentation only; no allocation, handover or acceptance.", "disposition": "KEEP",
+      "rationale": "The document explicitly does not claim legal title transfer or complete production durability.",
+      "evidence": ["docs/sw1/SW1-06-pick-pack-pickup-acceptance-exception.md", "docs/policies/GH-PILOT-TITLE-RISK-v1.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-07-remedies-obligation-resolution.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposes separately authorized, evidence-backed and idempotent remedies after fulfilment exceptions.",
+      "actor": "Remedy decision maker and fulfilment reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Implementation-in-progress slice on an earlier baseline.", "consumer": "Refund, replacement and obligation reviewers.",
+      "effects": "Documentation only; no refund, replacement or credit.", "disposition": "KEEP",
+      "rationale": "Remedy targets and prior progress do not authorize a financial mutation.",
+      "evidence": ["docs/sw1/SW1-07-remedies-obligation-resolution.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-08B-inventory-transform-conservation.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records conservation criteria preventing allocated inventory from also being consumed by a transform.",
+      "actor": "Inventory and lineage reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation-complete claim.", "consumer": "Inventory transformation and allocation reviewers.",
+      "effects": "Documentation only; no stock or lineage mutation.", "disposition": "KEEP",
+      "rationale": "Retain the conservation criteria without interpreting the historical status as current integrated conformance.",
+      "evidence": ["docs/sw1/SW1-08B-inventory-transform-conservation.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-09-implementation-notes.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes an administrative façade with attributable, idempotent audit and existing constitutional boundaries.",
+      "actor": "Operations and audit reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation notes.", "consumer": "Pilot operations and recovery reviewers.",
+      "effects": "Documentation only; no administrative action or audit mutation.", "disposition": "KEEP",
+      "rationale": "The implementation claim does not itself prove present integrated replay or runtime authority.",
+      "evidence": ["docs/sw1/SW1-09-implementation-notes.md", "docs/sw1/SW1-09-pilot-operations-admin-audit-recovery.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-09-pilot-operations-admin-audit-recovery.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Defines pilot administrative controls, audit views and recovery without replacing canonical domain ledgers.",
+      "actor": "Pilot operator and independent release reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation-in-progress scope.", "consumer": "Operations, audit and recovery reviewers.",
+      "effects": "Documentation only; no administrative or recovery operation.", "disposition": "KEEP",
+      "rationale": "Independent integrated replay and release evidence remain separate from the scope document.",
+      "evidence": ["docs/sw1/SW1-09-pilot-operations-admin-audit-recovery.md", "docs/sw1/SW1-09-implementation-notes.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/DATABASE.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Describes PostgreSQL access and migration verification; the documented database test creates and drops a table.",
