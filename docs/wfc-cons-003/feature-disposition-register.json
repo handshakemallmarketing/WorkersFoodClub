@@ -3,6 +3,145 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/consolidation/OPERATIONAL_GAPS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dated read-only operations gap register records backup and scheduler concerns.",
+      "actor": "Owner and operational reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical infrastructure observations; current host not inspected.", "consumer": "Backup and release decision reviewers.",
+      "effects": "Documentation only; no schedule or infrastructure change.", "disposition": "KEEP",
+      "rationale": "Recorded gaps require authorized current verification and do not authorize a live operational change.",
+      "evidence": ["docs/consolidation/OPERATIONAL_GAPS.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/PRIVACY_WORDING.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Describes privacy text derived from each deployment's configuration rather than a future plan.",
+      "actor": "Privacy, legal and application reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository implementation description; deployed wording unverified.", "consumer": "Privacy notice and deployment reviewers.",
+      "effects": "Documentation only; no collection or configuration change.", "disposition": "KEEP",
+      "rationale": "Source and test references do not establish legal approval or current hosted processing.",
+      "evidence": ["docs/consolidation/PRIVACY_WORDING.md", "tests/node/privacy-state.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/RAILWAY_READINESS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical test-environment readiness assessment describes build, migrations and runtime prerequisites.",
+      "actor": "Hosting and readiness reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated test-host assessment.", "consumer": "Operations and release reviewers.", "effects": "Documentation only; no host or database action.",
+      "disposition": "REPAIR", "rationale": "Branch-era readiness statements require current-head and authorized environment evidence.",
+      "evidence": ["docs/consolidation/RAILWAY_READINESS.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/README.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical consolidation overview links source, feature and test evidence and marks its review branch status.",
+      "actor": "Consolidation and source reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Earlier review branch overview.", "consumer": "Readers navigating Worker integration evidence.",
+      "effects": "Documentation only; no deployment.", "disposition": "KEEP",
+      "rationale": "Its branch status is historical and not a claim about the current main or production.",
+      "evidence": ["docs/consolidation/README.md", "docs/consolidation/SOURCE_INVENTORY.md", "docs/consolidation/FEATURE_REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/RELEASE_CONTROL_RAILWAY.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Prepared release controls distinguish effective containment from a configuration write and keep activation separately governed.",
+      "actor": "Release-control and owner reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Recorded-transport tests; document says control was not executed on production.",
+      "consumer": "Release and containment reviewers.", "effects": "Documentation only; no control execution or deployment.",
+      "disposition": "KEEP", "rationale": "Do not treat prepared tooling or historical test results as live containment or authorization to invoke it.",
+      "evidence": ["docs/consolidation/RELEASE_CONTROL_RAILWAY.md", "scripts/railway-release-control.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/RELEASE_GOVERNANCE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Recommends branch governance and records a dated read-only inspection; nothing applied by the document.",
+      "actor": "Repository owner and independent reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical repository governance observation.", "consumer": "Branch-protection and release decision reviewers.",
+      "effects": "Documentation only; no ruleset, permission or branch change.", "disposition": "KEEP",
+      "rationale": "A proposal or earlier observation does not establish current protection or authorize a ruleset mutation.",
+      "evidence": ["docs/consolidation/RELEASE_GOVERNANCE.md", "docs/consolidation/main-ruleset.interim.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/REVIEW_PACKAGE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical independent-review handoff separates the state and evidence of two related pull requests.",
+      "actor": "Independent reviewers and PR authors; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated PR review package.", "consumer": "Reviewers reconciling earlier handoff evidence.",
+      "effects": "Documentation only; no approval or merge.", "disposition": "KEEP",
+      "rationale": "Previous PR review states cannot substitute for independent review of the present head.",
+      "evidence": ["docs/consolidation/REVIEW_PACKAGE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/ROUTE_MAP.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Maps proposed public and protected site entry routes and distinguishes local/CI from deployment evidence.",
+      "actor": "Site navigation, member and operator reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical integration branch route map.", "consumer": "UI entry-point and authorization reviewers.",
+      "effects": "Documentation only; no routing or access mutation.", "disposition": "REPAIR",
+      "rationale": "Earlier route ownership and deployment status need exact-head reconciliation; the map does not prove current consumers.",
+      "evidence": ["docs/consolidation/ROUTE_MAP.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/SESSION_TRANSITIONS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Documents queued cookie-changing operations and scoped cleanup to prevent stale cross-account session effects.",
+      "actor": "Member and session-security reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical browser and bridge design/review.", "consumer": "Authentication and adverse-path reviewers.",
+      "effects": "Documentation only; no session creation or revocation.", "disposition": "KEEP",
+      "rationale": "Design and historical fix claims do not replace exact-head browser and runtime verification.",
+      "evidence": ["docs/consolidation/SESSION_TRANSITIONS.md", "public/member-auth.js", "worker-app/bridge.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/SOURCE_INVENTORY.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates a dated source inventory from historical reports.",
+      "actor": "Source inventory and deployment reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated read-only source observations.", "consumer": "Worker migration and provenance reviewers.",
+      "effects": "Documentation only; no source recovery or host access.", "disposition": "KEEP",
+      "rationale": "Retain dated evidence without assuming present deployment parity or recording live details here.",
+      "evidence": ["docs/consolidation/SOURCE_INVENTORY.md", "docs/consolidation/FEATURE_REGISTER.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/TEST_TRANSITION.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Test-service transition plan says retargeting and deployment were not executed and need separate approval.",
+      "actor": "Test environment owner and release reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated test-service transition proposal.", "consumer": "Test deployment and UAT reviewers.",
+      "effects": "Documentation only; no retargeting, deployment or infrastructure change.", "disposition": "KEEP",
+      "rationale": "Historical host identifiers and observations are not repeated or verified in this inventory.",
+      "evidence": ["docs/consolidation/TEST_TRANSITION.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/UAT_READINESS.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates local, CI, hosted test and production evidence for supervised UAT.",
+      "actor": "UAT and release reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical environment-specific evidence matrix.", "consumer": "UAT readiness decision makers.",
+      "effects": "Documentation only; no test execution or production action.", "disposition": "KEEP",
+      "rationale": "Earlier environment observations are not exact-head UAT certification or permission to run live tests.",
+      "evidence": ["docs/consolidation/UAT_READINESS.md", "docs/consolidation/HOSTED_EVIDENCE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/main-ruleset.interim.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed interim branch ruleset includes pull-request and status-check rules.",
+      "actor": "Repository owner and release governance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository proposal; applied GitHub configuration unverified.", "consumer": "Reviewers of interim branch governance.",
+      "effects": "Configuration example only; no ruleset or permission mutation.", "disposition": "KEEP",
+      "rationale": "An active enforcement field in a local proposal does not prove that the ruleset is installed.",
+      "evidence": ["docs/consolidation/main-ruleset.interim.json", "docs/consolidation/RELEASE_GOVERNANCE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/consolidation/main-ruleset.stronger.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Proposed stronger branch ruleset includes pull-request and status-check rules.",
+      "actor": "Repository owner and release governance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository proposal; applied GitHub configuration unverified.", "consumer": "Reviewers considering stronger branch governance.",
+      "effects": "Configuration example only; no ruleset or permission mutation.", "disposition": "KEEP",
+      "rationale": "This alternative proposal does not establish current branch protection or approval to apply it.",
+      "evidence": ["docs/consolidation/main-ruleset.stronger.json", "docs/consolidation/RELEASE_GOVERNANCE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/consolidation/BACKOFFICE.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Draft backoffice reuse and scope matrix explicitly disclaims certification.",

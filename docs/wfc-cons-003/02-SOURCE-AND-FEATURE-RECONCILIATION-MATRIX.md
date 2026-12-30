@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the first consolidation documentation sub-batch, the checker counts **778 tracked paths**:
-764 registered, 0 excluded, and 14 (all under `docs/`) without entries or
+After the second consolidation documentation sub-batch, the checker counts **778 tracked paths**:
+778 registered, 0 excluded, and 0 without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -130,6 +130,14 @@ The first consolidation sub-batch processed fourteen of twenty-eight paths
 unmapped fell from 28 to 14, and exclusions stayed zero. All fourteen retain
 unresolved requirement authority and system/data ownership; historical hosted
 evidence and proposed cutover steps do not authorize current live activity. The precommit B02 measurement based on that HEAD includes
+
+The second consolidation sub-batch processed the remaining fourteen of
+twenty-eight paths: registered rose from 764 to 778, unmapped fell from 14 to
+zero, and exclusions stayed zero. All fourteen retain unresolved requirement
+authority and system/data ownership. The ruleset files are proposals, not
+proof that protection is applied. Whole-tree path coverage is not independent
+certification: non-file capabilities, orphan review, authority and ownership
+remain unresolved and the strict gate must fail closed. The precommit B02 measurement based on that HEAD includes
 
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions

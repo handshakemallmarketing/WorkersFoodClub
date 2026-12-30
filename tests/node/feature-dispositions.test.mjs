@@ -199,7 +199,9 @@ test('orphan review needs independent tracked source referencing the exact route
     test('strict CLI fails closed on current register, unresolved records, absent independent inventories and drift', () => {
       const cli = spawnSync(process.execPath, ['scripts/check-feature-dispositions.mjs', '--check'], { encoding: 'utf8' });
       assert.equal(cli.status, 1);
-      assert.ok(JSON.parse(cli.stdout).unmappedCount > 0);
+      const current = JSON.parse(cli.stdout);
+      assert.equal(current.completeness.requirements, false);
+      assert.ok(current.unresolved.surfaceRequirements > 0);
       for (const mutate of [
         f => { delete f.register.integration_inventory; },
         f => { delete f.register.capability_inventory; },
