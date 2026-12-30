@@ -1,0 +1,25 @@
+{
+  "baseline": "21c081f9b1cdb31cd7add57001259f44207e74c9",
+  "entries": [
+    {
+      "path": "api/product-request-survey.js",
+      "requirement": "UC-14",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "working baseline",
+      "policy": "Survey responses are non-commitments (CAI-R04).",
+      "actor": "Member",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Non-production; production writes denied",
+      "consumer": "Authenticated member survey client; UI entry point not established",
+      "effects": "Writes a non-commitment product survey response.",
+      "disposition": "REPAIR",
+      "rationale": "UC-14 remains partial; hosted end-to-end and recovery evidence are missing.",
+      "evidence": [
+        "api/product-request-survey.js",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+        "tests/node/business-logic-v2-a8-survey-noncommitment.test.mjs"
+      ]
+    }
+  ]
+}

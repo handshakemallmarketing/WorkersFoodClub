@@ -1,5 +1,35 @@
 # Source and Feature Reconciliation Matrix
 
+## WFC-CONS-005A snapshot (2026-12-30)
+
+Main at inspection: `21c081f9b1cdb31cd7add57001259f44207e74c9`. The
+following open heads are candidates, not part of this main baseline:
+
+| PR | Head | Reconciliation boundary |
+|---|---|---|
+| #189 | `017d170c097a974732b1b1495568b85833f3dac1` | Payment evidence remediation replaces part of #163; not merged. |
+| #194 | `ec9c51e25a6e30b7b75bc98c9aecc51f614377bb` | Draft stacked on #189; credit rule requires owner ratification. |
+| #191 | `c04a955fe3638d1390d2771b6b54d58a55f9ed94` | Draft ownership and disaster-recovery observations, not an ownership assignment here. |
+| #199 | `f412642372402aa3db5071888d0addc302e96a02` | Draft master-register and certification reconciliation; avoid duplicating its edits. |
+| #163 | `d0cf4754491886f8aa8c14900f043eb481717789` | Superseded draft; residual obligations still require explicit disposition. |
+
+The working file-level register is `feature-disposition-register.json`. It is
+**incomplete**, not an operational-readiness or retirement decision. Run
+`npm run features:report` for tracked executable/configuration surfaces lacking
+entries and API handlers with no literal `/api/<filename>` reference in
+`public` HTML or JavaScript. The latter is a coarse review queue: dynamic
+references, aliases, workers, schedulers and external consumers are not
+resolved by this heuristic. No candidate is a deletion decision.
+`npm run features:check` fails until every discovered surface has a structured,
+evidenced entry and every candidate has an evidenced review. This independent
+gate is not yet part of conformance because the baseline is known incomplete.
+The inventory is limited to the path and file types in the checker; documents,
+external integrations, policies, environment ownership and runtime activity
+still need individual review. `Unresolved` denotes unknown ownership, not an
+assignment. Requirement status, code presence, local tests and historical
+observations must not be confused with ratification or exact-head hosted proof.
+No live operation is authorized.
+
 Method: file-level and patch comparison against `main`; refreshed after #185 and #187 merged (`main` `3c261fe`). Evidence level DO unless noted.
 
 | Activity | Purpose | Owner | Unique vs `main` | Overlap | Review / cert | Integration order |

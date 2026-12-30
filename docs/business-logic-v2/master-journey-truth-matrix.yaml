@@ -7,7 +7,10 @@ owner: A0_MASTER_ORCHESTRATOR
 reconciliation_scope: >-
   Governance metadata and fail-closed controls reconciled only. Journey
   classifications remain intentionally conservative pending exact-release-candidate
-  independent end-to-end evidence.
+  independent end-to-end evidence. WFC-CONS-005A reviewed main at
+  21c081f9b1cdb31cd7add57001259f44207e74c9; this remains an older baseline,
+  not exact-head certification. UC-14 remains PARTIAL in the working feature
+  disposition register; other journeys need individual reconciliation.
 classification_rule: >-
   PROVEN requires reproducible implementation, server-side authority, durable state,
   economic/physical truth, happy and adverse paths, applicable idempotency/concurrency,

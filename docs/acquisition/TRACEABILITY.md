@@ -1,5 +1,21 @@
 # WFC-CAI traceability matrix
 
+**WFC-CONS-005A baseline review (2026-12-30):** main was
+`21c081f9b1cdb31cd7add57001259f44207e74c9`; the rows below remain historical
+assessments, not a complete exact-head reclassification. The survey source and
+local characterization tests have since been merged under `workers/survey` and
+`tests/node/cai-survey-worker-characterization.test.mjs`; this corrects the
+older source-control statement below, not any live-readiness claim. UC-14 and
+CAI-R04 both describe survey non-commitment, but concern distinct survey
+surfaces. Their common policy must not be used to infer integration or
+certification. Eligibility definitions in CAI-R01 remain in conflict; the
+System Owner is the decision authority, and no resolution is recorded here.
+CAI-R01 points to DEC-CAI-01, but `REGISTERS.md` uses that ID for the approved
+database architecture decision, not eligibility. The correct decision reference
+is unresolved and must be reconciled by the decision owner.
+Engineering and data ownership for individual surfaces remains unresolved
+unless evidenced in the disposition register.
+
 Maps approved business requirements to existing and proposed capabilities. Companion to `CAI-001A-AUDIT.md`; open items are in `REGISTERS.md`.
 
 Classification values: **IMPL** implemented, **PART** partially implemented, **MISS** missing, **DEF** defective, **DEC** dependent on an unresolved decision. "Worker" means the live Cloudflare survey Worker, which is outside the authoritative repository. "Repo" means `main` at `cc03c66f`. A requirement implemented only in the Worker is still counted as PART here, because it has no tests, no source control and no connection to the canonical identity model.
