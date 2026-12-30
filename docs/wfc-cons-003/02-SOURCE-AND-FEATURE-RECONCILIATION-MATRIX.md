@@ -38,7 +38,7 @@ discovery and are not comparable to the earlier 506-path scan.
 The exact register/checker result is recorded below. The strict gate remains
 failing: independent capability and integration inventories are absent,
 ownership and requirement decisions remain unresolved, and most tracked files
-lack review. Completeness requires independent evidence, not a self-declared
+lack independent review. Completeness requires independent evidence, not a self-declared
 status. No gate has been added to conformance while the register remains
 incomplete.
 
@@ -66,6 +66,39 @@ has no configured verifier or trust root; a prior commit or a named reviewer is
 not proof of independence. Thus a real complete register still cannot pass
 until an authorized verification mechanism is integrated and independently
 reviewed. Do not treat the synthetic positive fixture as acceptance evidence.
+
+### Prioritized decision and ownership queue
+
+The roles below are decision roles, not verified assignees. Until independent
+authority and ownership evidence is supplied, all system and data owners
+remain unresolved. Choices describe questions, not recommendations to activate.
+
+| Priority / IDs | Decision and choices to resolve | Decision role / evidence |
+|---|---|---|
+| P0 / CAI-R01, DEC-CAI-01 | Resolve eligibility wording and identify the correct decision reference; do not reuse the architecture decision ID as eligibility authority. | System Owner role identified by `docs/acquisition/TRACEABILITY.md`; accountable person and independent approval unresolved. `docs/acquisition/REGISTERS.md` identifies DEC-CAI-01 as architecture. |
+| P0 / UC-01, UC-02, BLV2-DEC-031, AUTH-MEMBERSHIP-001 | Reconcile the older enrollment amendment with the declared verify-before-provision policy, or document an authorized supersession. | Membership policy owner unresolved; `docs/business-logic-v2/decision-register.jsonl`, `docs/policies/AUTH-MEMBERSHIP-001-member-admission.md`, and the amendment identified above. |
+| P0 / UC-08, UC-10, PR-15–18 | Confirm authoritative payment qualification and exact-release reversal/recovery evidence before treating demand as qualified. | Commercial/payment policy and system owners unresolved; `docs/business-logic-v2/policy-ratification-truth-matrix-reconciliation-v1.1-2026-09-19.yaml`, `lib/qualified-demand-policy.js`, `api/pay-sandbox.js`. |
+| P0 / UC-11, UC-12, PR-19, PR-20, #189, #194 | Keep item-credit origination and live payroll deduction withheld; separately decide credit terms and the unresolved direct-allocation and obligation-match rules. | Financial and legal decision owners unresolved; policy reconciliation and `tests/node/credit-repayment-allocation.test.mjs`. No feature or live-funds authorization follows. |
+| P0 / all surfaces and capabilities | Establish accountable system and data owners, and an independently reviewable authority/trust mechanism; a workstream label or self-attestation is insufficient. | Owner/independent reviewer roles; actual assignments and verifier trust root unresolved. `feature-disposition-register.json` and `scripts/check-feature-dispositions.mjs`. |
+| P1 / CAI-R35–R38, DEC-CAI-09 | Reconcile the proposed backoffice-only outreach design with the later declared separate-interface decision; preserve disabled sending pending separate authorization. | Decision owner unresolved; `docs/acquisition/DESIGN.md` and `docs/acquisition/REGISTERS.md`. Neither establishes current DNS or deployment. |
+| P1 / UC-14, CAI-R04, UC-15, DEC-CAI-03 | Decide member survey versus acquisition survey integration and qualifying reward events/economics; preserve survey non-commitment and separate consent. | Commercial/privacy and reward decision owners unresolved; both traceability matrices and `docs/acquisition/REGISTERS.md`. |
+| P1 / renewal and retention schedulers | Decide scheduler ownership and guest-intent retention authority; separately verify intended consumers and recovery without executing jobs. | Operations and data owners unresolved; `config/jobs.json`, `ops/jobs/README.md`, and the two scheduler capabilities in the register. |
+
+### Non-file inventory cross-check (partial)
+
+The 232 recorded capabilities comprise 64 `main-`, 49 `standalone-`, 59
+`club-`, 42 `survey-`, and 18 other IDs in the register. This is a count by ID
+prefix, not independent proof of a complete universe. A separate bounded source
+cross-check found the two job declarations in `config/jobs.json`, their runner
+calls in `scripts/run-renewal-cron.mjs` and `scripts/run-offer-intent-purge.mjs`,
+the optional mount in `server/index.mjs` and `worker-app/mount.mjs`, and the
+survey entry point in `workers/survey/src/worker.js`. These correspond to
+recorded scheduler, mount and survey capabilities. `lib/member-auth-challenge-delivery.js`,
+`lib/external-service-runtime.js`, and `lib/production-oidc-auth.js` also
+identify provider-integration code, but this pass does not enumerate every
+external integration or establish deployed settings. Source configuration and
+historical observations cannot clear the 232 unresolved capabilities, the
+independent integration inventory or any operational ownership.
 
 ### Direct-reference candidates reviewed against the repository
 
