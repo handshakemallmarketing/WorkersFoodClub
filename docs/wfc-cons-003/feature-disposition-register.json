@@ -3,6 +3,86 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/sw1/SW1-PRODUCTION-ACCESS-V2-PERSISTENT-GATE.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Candidate persistent application-access gate requires fail-closed authentication and does not authorize live funds.",
+      "actor": "Release and authentication reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical implementation candidate; present hosting unverified.", "consumer": "Access-boundary and release reviewers.",
+      "effects": "Documentation only; no access toggle or credential action.", "disposition": "KEEP",
+      "rationale": "Retain the candidate requirements without inferring actual current activation or verification.",
+      "evidence": ["docs/sw1/SW1-PRODUCTION-ACCESS-V2-PERSISTENT-GATE.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-RC1-integrated-staging-falsification-review.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Requires integrated journey and adversarial conservation evidence; it explicitly grants no production authorization.",
+      "actor": "Independent staging and domain reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical staged execution gate.", "consumer": "Integrated journey and release reviewers.",
+      "effects": "Documentation only; no staging or production action.", "disposition": "KEEP",
+      "rationale": "A defined gate is not proof that the current head passed its tests.",
+      "evidence": ["docs/sw1/SW1-RC1-integrated-staging-falsification-review.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-RC2-operator-incident-recovery-runbooks.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Incident recovery preserves canonical history additively and includes payment, access, inventory and outage escalation.",
+      "actor": "Incident operator and escalation reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical production-pilot candidate runbook.", "consumer": "Incident and recovery preparedness reviewers.",
+      "effects": "Documentation only; no recovery, secret rotation or provider action.", "disposition": "KEEP",
+      "rationale": "Runbook presence does not prove current operational readiness, backup or restore validation.",
+      "evidence": ["docs/sw1/SW1-RC2-operator-incident-recovery-runbooks.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-RC2-security-privacy-payment-production-readiness-review.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Defines fail-closed security, privacy, payment, recovery and legal review gates with missing evidence producing no-go.",
+      "actor": "Security, privacy, payment and release reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical pre-production execution gate.", "consumer": "Production-readiness decision reviewers.",
+      "effects": "Documentation only; no release or financial action.", "disposition": "KEEP",
+      "rationale": "Gate definitions and historical baseline statements are not current conformance or live-money authorization.",
+      "evidence": ["docs/sw1/SW1-RC2-security-privacy-payment-production-readiness-review.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-RC3-production-identity-live-provider-activation-falsification.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical identity readiness verdict expressly withholds persistent access and live-provider activation.",
+      "actor": "Production identity and payment falsification reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated bounded review of a prior candidate; current host not inspected.",
+      "consumer": "Identity and provider activation reviewers.", "effects": "Documentation only; no production access or funds movement.",
+      "disposition": "KEEP", "rationale": "Historical runtime claims are not independently reverified and do not authorize actions at the present head.",
+      "evidence": ["docs/sw1/SW1-RC3-production-identity-live-provider-activation-falsification.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-RC3-release-ratification-and-index-advancement-gate.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Separates release-index evidence ratification from access activation and economic authority.",
+      "actor": "Governance and exact-head conformance reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical in-progress release gate.", "consumer": "Release-index and policy decision reviewers.",
+      "effects": "Documentation only; no index advancement, deployment or funds action.", "disposition": "KEEP",
+      "rationale": "The dated gate and cited baseline do not establish current acceptance or authority.",
+      "evidence": ["docs/sw1/SW1-RC3-release-ratification-and-index-advancement-gate.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-paystack-live-activation-readiness-gate.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Distinguishes global provider activation from bounded transaction controls; ambiguous outcomes must not cause blind retry.",
+      "actor": "Payment governance and transaction-control reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical bounded-transaction safety control.", "consumer": "Provider and transaction-boundary reviewers.",
+      "effects": "Documentation only; no provider configuration, charge or live activation.", "disposition": "KEEP",
+      "rationale": "The interpretation in this document is not a grant to perform live payment actions in this workstream.",
+      "evidence": ["docs/sw1/SW1-paystack-live-activation-readiness-gate.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/sw1/SW1-production-application-access-activation-gate.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a historical application-access activation and excludes live provider mode, funds and credentials.",
+      "actor": "Release and access falsification reviewers; current system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical candidate activation evidence; current runtime not inspected.",
+      "consumer": "Access governance and release reviewers.", "effects": "Documentation only; no activation, permissions or funds action.",
+      "disposition": "KEEP", "rationale": "The dated activation claim does not establish present-host state or authorize this workstream.",
+      "evidence": ["docs/sw1/SW1-production-application-access-activation-gate.md", "docs/governance/PRODUCTION_APPLICATION_ACCESS_ACTIVATION-v1.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/sw1/RAILWAY-runbook.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Describes web and renewal-job configuration and operational checks for a hosting transition.",
