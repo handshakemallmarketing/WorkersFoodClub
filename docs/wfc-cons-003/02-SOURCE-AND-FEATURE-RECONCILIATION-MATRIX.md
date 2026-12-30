@@ -27,9 +27,9 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After B03, the checker counts **778 tracked paths**: 195 registered, 0 excluded,
-and 583 without entries or exclusions. The register includes 226 non-file
-capabilities; all 226 have unresolved owner evidence, and 225 have unresolved
+After B04, the checker counts **778 tracked paths**: 261 registered, 0 excluded,
+and 517 without entries or exclusions. The register includes 228 non-file
+capabilities; all 228 have unresolved owner evidence, and 227 have unresolved
 requirement status. The conservative API scan still reports 40 candidates, all
 unresolved. These counts do not establish completeness of external or non-file
 discovery and are not comparable to the earlier 506-path scan.
@@ -473,6 +473,35 @@ were used against the documentation changes before a continuation commit:
   tests were not run; `pg` was absent in the earlier attempt and no scratch
   database was provisioned. No CodeQL, hosted Actions approval or independent
   verification is claimed for this documentation continuation.
+
+### WFC-CONS-005A B04 — database, migrations, recovery and durability
+
+Processed 67/67 manifest paths: 66 new entries plus
+`workers/survey/schema/0001_baseline.sql`, already registered earlier and not
+duplicated. Registered paths moved from 195 to 261; excluded stayed 0; unmapped
+moved from 583 to 517; capabilities 226 to 228; orphan candidates stayed 40.
+All new entries have unresolved requirement authority and system/data owners.
+
+Method limit: SQL entries rest on a statement inventory (created and altered
+objects, writes, triggers) and a name-based consumer search. Function and
+constraint bodies were not all behaviorally verified, and the consumer search
+does not see dynamic or external use.
+
+Findings for owner review (no schema, code or infrastructure changed):
+
+- `scripts/migrate.mjs` applies migrations in filename order and rejects a
+  changed applied file. Numeric prefixes 012, 020, 021, 022 and 027 repeat.
+  Applied files are retained even where their tables appear superseded.
+- No code reference was found for the tables of
+  `012_membership_business_logic_v2` or `013_membership_shopping_credit_accounting`.
+- Current routes use tables named `preview_*`.
+- The PostgreSQL durability and communications package adapters have no
+  evidenced API or job consumer, while routes use overlapping tables directly.
+- [Operational gaps](../consolidation/OPERATIONAL_GAPS.md) records an open Live
+  backup schedule gate. It was not re-verified. Restore tooling and tests are
+  not proof of a deployed restore.
+- The two D1 SQL files under `worker-app/source/cloudflare` are recorded as
+  historical (ARCHIVE); nothing was moved or deleted.
 
 ### WFC-CONS-005A B03 — domain packages, shared libraries and financial logic
 
