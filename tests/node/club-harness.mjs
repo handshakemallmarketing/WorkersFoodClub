@@ -13,27 +13,34 @@ export const ORIGIN = 'https://club.test';
 export const SECRET = 'e'.repeat(48);
 export const hex = (v) => createHash('sha256').update(v).digest('hex');
 
-export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview', accessEnabled = true } = {}) {
-  const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+import { createServer } from 'node:net';
+const freePort = () => new Promise((res, rej) => { const s = createServer(); s.once('error', rej); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
+
+/** selfOrigin: serve on a known port and use that exact origin as PUBLIC_ORIGIN, so a real browser's own Origin header passes the origin checks (no injected cookies). */
+export async function startHarness({ employeeMode = 'canonical', appEnv = 'preview', accessEnabled = true, selfOrigin = false } = {}) {
+  const port = selfOrigin ? await freePort() : 0; const home = selfOrigin ? `http://127.0.0.1:${port}` : ORIGIN;
+  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
   const name = 'club_h_test_' + randomBytes(4).toString('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await admin.query(`CREATE DATABASE ${name}`);
   const u = new URL(process.env.DATABASE_URL); u.pathname = '/' + name; const dbUrl = u.toString();
   await migrate({ connectionString: dbUrl, log: () => {} });
   const db = new pg.Pool({ connectionString: dbUrl, max: 3 });
-  process.env.PUBLIC_ORIGIN = ORIGIN; process.env.APP_ENV = appEnv;
-  const env = { APP_ENV: appEnv, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, MAIL_MODE: 'log', TURNSTILE_SECRET: 's', EMPLOYEE_SESSION_SECRET: SECRET, ...(accessEnabled ? { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true' } : {}) };
+  // the application's API handlers read process.env; a browser journey exercises them, so point them at this scratch database
+  const priorDb = process.env.DATABASE_URL; if (selfOrigin) process.env.DATABASE_URL = dbUrl;
+  process.env.PUBLIC_ORIGIN = home; process.env.APP_ENV = appEnv;
+  const env = { APP_ENV: appEnv, SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: dbUrl, CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: home, MAIL_MODE: 'log', TURNSTILE_SECRET: 's', EMPLOYEE_SESSION_SECRET: SECRET, ...(accessEnabled ? { PRODUCTION_APPLICATION_ACCESS_ENABLED: 'true' } : {}) };
   // the OIDC verifier is the only stand-in: "Bearer oidc:<issuer>|<subject>" is accepted as a verified identity
   const verifyOidc = async (req) => { const m = /^Bearer oidc:([^|]+)\|(.+)$/.exec(String(req.headers.authorization || '')); return m ? { ok: true, principal: { issuer: m[1], subject: m[2] } } : { ok: false, status: 401, error: 'OIDC_INVALID' }; };
   const ext = await mountClub(env, { employeeMode, verifyOidc });
-  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, extension: ext });
-  await new Promise((r) => server.listen(0, r));
+  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, redirects, extension: ext });
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const g = await fetch(base + '/_site-gate', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=rehearsal-pw' });
   const gate = g.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const send = (path, { method = 'GET', headers = {}, cookie = '', origin = ORIGIN, body } = {}) => fetch(base + path, { method, redirect: 'manual', body, headers: { origin, cookie: [gate, cookie].filter(Boolean).join('; '), ...(method === 'POST' && !headers['content-type'] ? { 'content-type': 'application/json' } : {}), ...headers } });
+  const send = (path, { method = 'GET', headers = {}, cookie = '', origin = home, body } = {}) => fetch(base + path, { method, redirect: 'manual', body, headers: { origin, cookie: [gate, cookie].filter(Boolean).join('; '), ...(method === 'POST' && !headers['content-type'] ? { 'content-type': 'application/json' } : {}), ...headers } });
   const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const close = async () => { server.closeAllConnections(); server.close(); await ext?.close(); await db.end(); for (let i = 0; i < 25; i++) { try { await admin.query(`DROP DATABASE IF EXISTS ${name}`); break; } catch (e) { if (i === 24) console.error('scratch database left behind:', name); await new Promise((r) => setTimeout(r, 200)); } } await admin.end(); };
+  const close = async () => { if (selfOrigin) process.env.DATABASE_URL = priorDb; server.closeAllConnections(); server.close(); await ext?.close(); await db.end(); for (let i = 0; i < 25; i++) { try { await admin.query(`DROP DATABASE IF EXISTS ${name}`); break; } catch (e) { if (i === 24) console.error('scratch database left behind:', name); await new Promise((r) => setTimeout(r, 200)); } } await admin.end(); };
 
   // ---- fixtures on the real canonical schema ----
   const participant = async (n, kind = 'PERSON') => db.query(`INSERT INTO application_participant(participant_id,kind) VALUES($1,$2) ON CONFLICT DO NOTHING`, ['p' + n, kind]);

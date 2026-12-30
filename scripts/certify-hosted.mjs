@@ -37,6 +37,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
+import { dropInjections, listInjections, RUN_LOCK_KEY } from './failure-injection.mjs';
 import { mintPreviewApiToken } from '../lib/preview-api-auth.js';
 import { OPERATOR_ADMIN_ACTOR_ID } from '../lib/operator-tiers.js';
 
@@ -44,7 +45,6 @@ export const TEST_PROJECT_ID = '985c07e4-05ae-4f4d-80cb-3f5d58f2ff97';
 export const TEST_ENVIRONMENT_ID = 'ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a';
 export const LIVE_ENVIRONMENT_ID = 'ab38df72-6ef2-49ae-b06c-014efe02eabd';
 export const TEST_DATABASE_HOSTS = ['postgres.railway.internal'];
-const RUN_LOCK_KEY = 7204099;
 const FORBIDDEN_HOSTS = new Set(['workersfoodclub.com', 'www.workersfoodclub.com']);
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const b64 = (v) => createHash('sha256').update(v).digest('base64');
@@ -75,6 +75,8 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
   const strict = expected.requireRailwayContext !== false;
   need('local variables name the test environment', strict ? env.RAILWAY_ENVIRONMENT_ID === expected.environmentId : !env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_ENVIRONMENT_ID === expected.environmentId, 'RAILWAY_ENVIRONMENT_ID absent or differs');
   need('local variables name the expected project', strict ? env.RAILWAY_PROJECT_ID === expected.projectId : !env.RAILWAY_PROJECT_ID || env.RAILWAY_PROJECT_ID === expected.projectId, 'RAILWAY_PROJECT_ID absent or differs');
+  // The runner is itself code that writes to the test database, so its own source commit is proven too, not assumed from how it was deployed: a redeploy of the runner can build the branch tip instead of the pinned commit.
+  need('this runner was built from the expected commit', strict ? env.RAILWAY_GIT_COMMIT_SHA === expected.commitSha : !env.RAILWAY_GIT_COMMIT_SHA || env.RAILWAY_GIT_COMMIT_SHA === expected.commitSha, `runner built from ${env.RAILWAY_GIT_COMMIT_SHA || 'an unknown commit'}`);
   need('this process reaches the database by the private test host', (expected.databaseHosts || TEST_DATABASE_HOSTS).includes(localHost), `host ${localHost}`);
   need('a liveness nonce is held', /^[0-9a-f]{32}$/.test(nonce || ''), 'nonce missing');
   const r = await fetchImpl(new URL('/api/db-health?probe=isolation-evidence&nonce=' + nonce, appUrl), { headers: { cookie }, redirect: 'error', signal: AbortSignal.timeout(15000) });
@@ -89,18 +91,18 @@ export async function proveIsolation({ db, appUrl, cookie, expected, fetchImpl =
   need('the database held here is the hosted service\'s database', local === h.databaseIdentitySha256, 'database identity differs');
   need('the hosted service reaches the same private database host', h.databaseHost === localHost, `hosted host ${h.databaseHost}`);
   need('the hosted service observed the lock this process holds (one live database instance)', h.nonceHeld === true, 'nonce not observed');
-  return { checks, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256, databaseHost: h.databaseHost, nonceHeld: h.nonceHeld } };
+  return { checks, runner: { commitSha: env.RAILWAY_GIT_COMMIT_SHA || null }, hosted: { environment: h.environment, projectId: h.railwayProjectId, environmentId: h.railwayEnvironmentId, serviceId: h.railwayServiceId, commitSha: h.commitSha, databaseIdentitySha256: h.databaseIdentitySha256, databaseHost: h.databaseHost, nonceHeld: h.nonceHeld } };
 }
 
 /** Creates the synthetic identities. Every id carries the run label, so cleanup can only ever match what this run created. */
 export async function seedRun({ db, runId, secret, now = Date.now(), out = {} }) {
   const P = `synthetic-${runId}`; const sec = Math.floor(now / 1000); Object.assign(out, { P, runId, accounts: {}, memberNumbers: {} });
   const num = (k) => '398' + sha(P + k).replace(/[a-f]/g, (c) => String(c.charCodeAt(0) % 10)).slice(0, 9);
-  const mem = async (key, { memberState: state = 'ACTIVE', standing = 'ACTIVE', email, verified = true }) => {
+  const mem = async (key, { memberState: state = 'ACTIVE', standing = 'ACTIVE', email, verified = true, phone = null }) => {
     const id = `${P}-${key}`; const n = num(key); out.memberNumbers[key] = n;
     await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES($1,'PERSON')`, [`${id}-p`]);
     await db.query(`INSERT INTO application_membership(membership_id,participant_id,state,established_at,eligibility_policy_version,eligibility_evidence_ids,public_member_id,standing) VALUES($1,$2,$3,now(),'synthetic',ARRAY['synthetic'],$4,$5)`, [`${id}-m`, `${id}-p`, state, n, standing]);
-    await db.query(`INSERT INTO membership_application(application_id,state,decided_at,decided_by,resulting_membership_id,full_name,email,verified_at) VALUES($1,'APPROVED',now(),$2,$3,$4,$5,$6)`, [`${id}-a`, `${id}-p`, `${id}-m`, `Synthetic ${key}`, email, verified ? new Date() : null]);
+    await db.query(`INSERT INTO membership_application(application_id,state,decided_at,decided_by,resulting_membership_id,full_name,email,verified_at,phone) VALUES($1,'APPROVED',now(),$2,$3,$4,$5,$6,$7)`, [`${id}-a`, `${id}-p`, `${id}-m`, `Synthetic ${key}`, email, verified ? new Date() : null, phone]);
     return { membershipId: `${id}-m`, participantId: `${id}-p`, number: n };
   };
   const migrated = async (key, { state = 'PROPOSED', ...m }) => {   // `state` is the crosswalk state; m.state/m.standing describe the membership
@@ -121,9 +123,19 @@ export async function seedRun({ db, runId, secret, now = Date.now(), out = {} })
   const other = (await db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt) VALUES('Synthetic holder',$1,'x','y') RETURNING id`, [`${P}-holder@example.invalid`])).rows[0].id;
   await db.query(`INSERT INTO club.identity_crosswalk(account_id,state,canonical_membership_id,reason,reviewed_by,reviewed_at) VALUES($1,'CONFIRMED',$2,'synthetic earlier link','synthetic',now())`, [other, out.accounts.conflict.membershipId]);
   out.holderAccountId = other;
+  // members for the browser sign-in and session-lifecycle journey (tests/e2e/member-session-browser.mjs): phone-verifiable; sj3 restricted; sj4 shares its email with an existing club account
+  out.sessionJourney = {};
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) { const k = 'sj' + n; await mem(k, { memberState: n === 3 ? 'INACTIVE' : 'ACTIVE', standing: n === 3 ? 'INITIAL_FEE_DUE' : 'ACTIVE', email: `${P}-${k}@example.invalid`, phone: `+2335590${String(n).padStart(4, '0')}` }); out.sessionJourney[k] = out.memberNumbers[k]; }
+  await db.query(`INSERT INTO club.users(name,email,pw_hash,pw_salt,email_verified) VALUES('Synthetic sj4 holder',$1,'x','y',1)`, [`${P}-sj4@example.invalid`]);
   const canon = await mem('member', { email: `${P}-member@example.invalid` }); out.member = canon;
   const memberToken = 'wfc_' + randomBytes(24).toString('base64url'); out.memberSessionId = 'member-session:' + sha(memberToken);
   await db.query(`INSERT INTO member_session(session_id,membership_id,participant_id,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')`, [out.memberSessionId, canon.membershipId, canon.participantId]);
+  // backoffice page journey (tests/e2e/backoffice-browser.mjs, hosted mode): two run-labelled participants and two run-labelled grants, one global and one limited to a target prefix.
+  // They are read only by the page; cleanup removes them by label, and the grant digest of every other row must be unchanged.
+  out.backoffice = { grantor: `${P}-bo-grantor`, grantee: `${P}-bo-grantee`, grants: [`${P}-bo-global`, `${P}-bo-scoped`] };
+  for (const id of [out.backoffice.grantor, out.backoffice.grantee]) await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES($1,'PERSON')`, [id]);
+  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from) VALUES($1,$2,$3,ARRAY['operator:catalog.manage'],now()-interval '1 day')`, [out.backoffice.grants[0], out.backoffice.grantor, out.backoffice.grantee]);
+  await db.query(`INSERT INTO application_authority_grant(grant_id,grantor_id,actor_id,actions,valid_from,target_prefix) VALUES($1,$2,$3,ARRAY['operator:support.manage'],now()-interval '1 day','catalog/')`, [out.backoffice.grants[1], out.backoffice.grantor, out.backoffice.grantee]);
   const tok = (scopes, offset = 0, ttl = 900) => mintPreviewApiToken({ secret, subject: `${P}-emp`, actorId: `${P}-emp`, scopes, issuedAt: sec + offset, expiresAt: sec + offset + ttl });
   const validToken = 'wfc_' + randomBytes(24).toString('base64url'), revokedToken = 'wfc_' + randomBytes(24).toString('base64url');
   const a = out.accounts.valid; const vp = (await db.query('SELECT participant_id FROM application_membership WHERE membership_id=$1', [a.membershipId])).rows[0].participant_id;
@@ -152,6 +164,8 @@ export const snapshot = async (db, P) => { assertLabel(P); return Object.fromEnt
 export async function cleanupRun({ db, seed }) {
   // Everything is matched by the run label, so cleanup works on a partial seed and can never match a row this run did not create.
   const P = assertLabel(seed.P);
+  // the session journey injects logout failures with row-scoped, self-disarming triggers; drop this run's before anything else is deleted (a no-op when none exist)
+  await dropInjections(db, P);
   const ids = (await db.query(`SELECT id FROM club.users WHERE email LIKE $1`, [`${P}-%@example.invalid`])).rows.map((r) => r.id);
   await db.query(`UPDATE member_session SET revoked_at = now(), state = 'REVOKED' WHERE membership_id LIKE $1 AND revoked_at IS NULL`, [`${P}-%`]);
   await db.query(`DELETE FROM club.sessions WHERE user_id = ANY($1::int[])`, [ids]);
@@ -165,10 +179,24 @@ export async function cleanupRun({ db, seed }) {
   await db.query(`DELETE FROM member_session WHERE membership_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM membership_application WHERE application_id LIKE $1`, [`${P}-%`]);
   await db.query(`DELETE FROM application_membership WHERE membership_id LIKE $1`, [`${P}-%`]);
+  await db.query(`DELETE FROM application_authority_grant WHERE grant_id LIKE $1`, [`${P}-bo-%`]);
   await db.query(`DELETE FROM application_participant WHERE participant_id LIKE $1`, [`${P}-%`]);
-  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:${P}-%'`, `SELECT count(*)::int n FROM club.items WHERE name LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.employee_access WHERE subject LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
+  const left = (await Promise.all([`SELECT count(*)::int n FROM club.users WHERE email LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_membership WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_participant WHERE participant_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM member_session WHERE membership_id LIKE '${P}-%'`, `SELECT count(*)::int n FROM application_authority_grant WHERE grant_id LIKE '${P}-bo-%'`, `SELECT count(*)::int n FROM club.audit_log WHERE actor_email LIKE 'employee:${P}-%'`, `SELECT count(*)::int n FROM club.items WHERE name LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.employee_access WHERE subject LIKE '${P}-%'`, `SELECT count(*)::int n FROM club.votes WHERE voter = ANY(ARRAY[${ids.map((i) => `'u:${i}'`).join(',') || "''"}])`].map((q) => db.query(q)))).map((r) => r.rows[0].n);
   return { remaining: left.reduce((a, b) => a + b, 0) };
 }
+
+/** Every suite a hosted verdict depends on, with the line it prints only after its last check. A suite that exits 0 without printing it did not finish, and a run that lacks a suite is incomplete. */
+export const REQUIRED_SUITES = [
+  { label: 'release-verifier', marker: /"ok":\s*true/, expected: null },
+  { label: 'remote-browser', marker: /\b\d+ remote browser checks passed against https:\/\//, expected: null },   // the line tests/e2e/club-browser.mjs prints in its remote mode
+  { label: 'member-session-browser', marker: /member-session-browser: all 25 checks passed/, expected: 25 },
+  { label: 'backoffice-browser', marker: /backoffice-browser \(hosted\): all 8 checks passed/, expected: 8 },
+  { label: 'backoffice-stale-responses', marker: /backoffice-stale-responses \(hosted\): all 9 checks passed/, expected: 9 },   // controlled-response tests against the hosted UI: real server answers held and released by the browser
+];
+export const completeness = (children) => REQUIRED_SUITES.map((r) => {
+  const c = (children || []).find((x) => x.label === r.label); const done = Boolean(c) && c.exitCode === 0 && (c.output || []).some((l) => r.marker.test(l));
+  return { label: r.label, expectedChecks: r.expected, ran: Boolean(c), exitCode: c ? c.exitCode : null, completed: done, ok: done };
+}).concat((children || []).filter((x) => !REQUIRED_SUITES.some((r) => r.label === x.label)).map((x) => ({ label: x.label, ran: true, exitCode: x.exitCode, completed: false, ok: false, unexpected: true })));
 
 /** Child process whose output is scrubbed of every secret before it is kept. Secrets are only in `env`, never in argv. */
 export function runChild({ script, env, secrets, label }) {
@@ -206,14 +234,18 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     report.children.push(await run({ script: fileURLToPath(new URL('./verify-railway-release.mjs', import.meta.url)), env: { ...common, EXPECTED_APP_ENV: 'preview' }, secrets, label: 'release-verifier' }));
     const fixtures = JSON.stringify(Object.fromEntries(Object.entries(seed.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }])));
     report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/club-browser.mjs', import.meta.url)), env: { ...common, MEMBER_TEST_TOKEN: seed.secrets.memberToken, VALID_MEMBER_TOKEN: seed.secrets.validToken, REVOKED_MEMBER_TOKEN: seed.secrets.revokedToken, EMPLOYEE_TEST_TOKEN: seed.secrets.catalog, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, SUPPORT_TEST_TOKEN: seed.secrets.support, BROADCAST_TEST_TOKEN: seed.secrets.broadcast, EXPIRED_TEST_TOKEN: seed.secrets.expired, CROSSWALK_FIXTURES: fixtures, CERTIFY_REMOTE: '1' }, secrets, label: 'remote-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/member-session-browser.mjs', import.meta.url)), env: { ...common, DATABASE_URL: dbUrl, SESSION_JOURNEY_LABEL: seed.P, SESSION_JOURNEY_FIXTURES: JSON.stringify(seed.sessionJourney) }, secrets, label: 'member-session-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/backoffice-browser.mjs', import.meta.url)), env: { ...common, SESSION_JOURNEY_LABEL: seed.P, BACKOFFICE_GRANTEE: seed.backoffice.grantee }, secrets, label: 'backoffice-browser' }));
+    report.children.push(await run({ script: fileURLToPath(new URL('../tests/e2e/backoffice-stale-responses.mjs', import.meta.url)), env: { ...common, SESSION_JOURNEY_LABEL: seed.P, BACKOFFICE_GRANTEE: seed.backoffice.grantee, BACKOFFICE_GRANTOR: seed.backoffice.grantor, BACKOFFICE_SUPPORT_TOKEN: seed.secrets.boSupport, BACKOFFICE_CATALOG_TOKEN: seed.secrets.boCatalog }, secrets, label: 'backoffice-stale-responses' }));
     report.database = await databaseEffects({ db, seed });
-    const childrenOk = report.children.every((c) => c.exitCode === 0), dbOk = report.database.every((c) => c.pass);
+    report.completeness = completeness(report.children);
+    const childrenOk = report.children.every((c) => c.exitCode === 0) && report.completeness.every((c) => c.ok), dbOk = report.database.every((c) => c.pass);
     report.verdict = childrenOk && dbOk ? 'HOSTED VERIFIED (preview authentication; not a production identity provider)' : 'FAILED';
   } catch (e) {
     report.error = String(e.message).split('\n')[0]; report.verdict = report.isolation ? 'FAILED' : 'BLOCKED (isolation or access not established; nothing was written)';
   } finally {
     if (seed) {
-      try { report.cleanup = await cleanupRun({ db, seed }); const after = await snapshot(db, seed.P); report.cleanup.nonSyntheticRowsUnchanged = JSON.stringify(before) === JSON.stringify(after); }
+      try { report.cleanup = await cleanupRun({ db, seed }); const strays = await listInjections(db, 'all'); report.cleanup.injectionObjectsRemaining = strays.triggers.length + strays.functions.length; if (report.cleanup.injectionObjectsRemaining) report.cleanup.remaining += report.cleanup.injectionObjectsRemaining; const after = await snapshot(db, seed.P); report.cleanup.nonSyntheticRowsUnchanged = JSON.stringify(before) === JSON.stringify(after); }
       catch (e) { report.cleanup = { error: String(e.message).split('\n')[0] }; report.verdict = 'FAILED'; }
       if (report.cleanup.remaining !== 0 || report.cleanup.nonSyntheticRowsUnchanged === false) report.verdict = 'FAILED';
     }
@@ -221,6 +253,12 @@ export async function certify({ env = process.env, fetchImpl = fetch, run = runC
     await db.end().catch(() => {}); report.finishedAt = new Date().toISOString();
   }
   return report;
+}
+
+/** Accounts the sign-ins legitimately bridged: the canonical member's, and one per session-journey member (sj1, sj2, ... sj11 and any later ones; sj4 is the pre-existing holder, not a bridge). A single-character SQL wildcard here once missed sj10 and sj11. */
+export async function bridgedAccountCount(db, P) {
+  const r = await db.query(`SELECT count(*)::int n FROM club.users WHERE email = $1 OR (email ~ $2 AND email <> $3)`, [`${P}-member@example.invalid`, `^${P}-sj[0-9]+@example\\.invalid$`, `${P}-sj4@example.invalid`]);
+  return r.rows[0].n;
 }
 
 /** What the browser cannot see: the preserved account, the member number, no duplicates, reviewer attribution. */
@@ -234,16 +272,18 @@ export async function databaseEffects({ db, seed }) {
   add('J13', 'the canonical member number is unchanged', (await q('SELECT public_member_id p FROM application_membership WHERE membership_id=$1', [v.membershipId]))[0]?.p === v.number);
   const hist = (await q('SELECT (SELECT count(*) FROM club.votes WHERE voter=$1)::int v, (SELECT count(*) FROM club.login_events WHERE user_id=$2)::int l, (SELECT notes FROM club.users WHERE id=$2) n', ['u:' + v.id, v.id]))[0];
   add('J14', 'votes, login history and notes remain on the account', hist.v === 1 && hist.l === 1 && hist.n === 'synthetic history', JSON.stringify(hist));
-  const expectedMemberships = Object.keys(seed.accounts).length + 1, expectedAccounts = Object.keys(seed.accounts).length + 1;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
+  const sj = Object.keys(seed.sessionJourney || {}).length; const expectedMemberships = Object.keys(seed.accounts).length + 1 + sj, expectedAccounts = Object.keys(seed.accounts).length + 1 + (sj ? 1 : 0);   // + the session-journey members, and the one pre-existing account that makes sj4 a conflict;   // memberships: each migrated account's + the canonical member's; accounts: each migrated account + the earlier-link holder (+1 bridged account for the canonical member, counted separately)
   const counts = (await q(`SELECT (SELECT count(*) FROM application_membership WHERE membership_id LIKE $1)::int m, (SELECT count(*) FROM club.users WHERE email LIKE $2)::int u`, [`${seed.P}-%`, `${seed.P}-%@example.invalid`]))[0];
-  const bridged = (await q(`SELECT count(*)::int n FROM club.users WHERE email = $1`, [`${seed.P}-member@example.invalid`]))[0].n;   // signing in the synthetic canonical member legitimately creates exactly one bridged account
-  add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
+  const bridged = await bridgedAccountCount(db, seed.P);   // signing in the synthetic canonical member legitimately creates exactly one bridged account
+  add('J16', 'no duplicate membership or account was created (the signed-in canonical member has at most one bridged account)', counts.m === expectedMemberships && bridged <= 1 + sj && counts.u === expectedAccounts + bridged, JSON.stringify({ ...counts, bridged }));
   add('J21', 'the replay produced exactly one confirmation audit event', (await q(`SELECT count(*)::int n FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0].n === 1);
   const au = (await q(`SELECT actor_email FROM club.audit_log WHERE action='crosswalk.confirm' AND target=$1`, ['account ' + v.id]))[0];
   add('J28', 'the audit event is attributed to the reviewing employee', au?.actor_email === `employee:${seed.P}-emp` && cw?.reviewed_by === `employee:${seed.P}-emp`, au?.actor_email);
   for (const k of ['quarantined', 'unverified', 'ineligible', 'conflict']) add(k === 'quarantined' ? 'J17' : k === 'unverified' ? 'J18' : k === 'ineligible' ? 'J19' : 'J20', `${k} proposal stayed unconfirmed`, (await q('SELECT state FROM club.identity_crosswalk WHERE account_id=$1', [seed.accounts[k].id]))[0].state === (k === 'quarantined' ? 'QUARANTINED' : 'PROPOSED'));
   add('J25', 'the legacy password-era session of the confirmed account is gone (sessions opened from a member session are not legacy)', (await q('SELECT count(*)::int n FROM club.sessions WHERE user_id=$1 AND member_session_id IS NULL', [v.id]))[0].n === 0);
-  add('J24', 'employee authority created no grant or membership', (await q(`SELECT count(*)::int n FROM application_authority_grant WHERE actor_id LIKE $1 OR grantor_id LIKE $1`, [`${seed.P}%`]))[0].n === 0);
+  add('J24', 'employee authority created no grant or membership (only the two labelled backoffice fixture grants exist)', (await q(`SELECT count(*)::int n FROM application_authority_grant WHERE (actor_id LIKE $1 OR grantor_id LIKE $1) AND grant_id NOT LIKE $2`, [`${seed.P}%`, `${seed.P}-bo-%`]))[0].n === 0);
+  const bog = await q(`SELECT grant_id, target_prefix, revoked_at FROM application_authority_grant WHERE grant_id LIKE $1 ORDER BY grant_id`, [`${seed.P}-bo-%`]);
+  add('J29', 'the read-only backoffice journey left its two fixture grants exactly as seeded (one global, one scoped, none revoked)', bog.length === 2 && bog[0].target_prefix === null && bog[1].target_prefix === 'catalog/' && bog.every((g) => g.revoked_at === null), JSON.stringify(bog));
   return checks;
 }
 

@@ -1,0 +1,32 @@
+# Railway replacement for "Production Access v2 containment" and its recovery guard. Manual only; never runs on push.
+# What a run does: (1) verifies the approved target; (2) persists PRODUCTION_APPLICATION_ACCESS_ENABLED=false and reads it back; (3) REDEPLOYS (a candidate_sha input names the commit; with no input it selects the commit running now and redeploys that, so a dispatch with an empty input still causes a production deployment); (4) reads back the served SHA and deployment id; (5) observes the closed boundary. It never writes ON or an authorized SHA.
+# Not executed by the change that added it. Needs the secret RAILWAY_TOKEN in the `production` environment and an approved production target in config/release-targets.json (null until cutover approval).
+name: Railway Production Access containment
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: 'Exact 40-hex commit to redeploy and leave running after durable OFF. If left empty the job still REDEPLOYS: it selects the commit that is running now and redeploys that exact commit. A run is never just a variable write.'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: production-access-state-transition
+  cancel-in-progress: false
+jobs:
+  contain:
+    runs-on: ubuntu-latest
+    environment: production
+    # The target (project, environment, service, origin) is NOT configured here: it is read from config/release-targets.json, a reviewed file, and verified
+    # against the Railway API before any write. The candidate comes in through the environment, never interpolated into a command line.
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      CANDIDATE_SHA: ${{ github.event.inputs.candidate_sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Show the target without writing anything
+        run: node scripts/railway-release-control.mjs dry-run
+      - name: Durable OFF, then redeploy of the named commit (or, if none is named, of the currently running commit), read back its SHA, prove fail-closed
+        run: node scripts/railway-release-control.mjs contain
