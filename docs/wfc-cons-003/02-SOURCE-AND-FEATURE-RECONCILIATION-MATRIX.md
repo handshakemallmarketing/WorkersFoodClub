@@ -27,11 +27,12 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After B05, the checker counts **778 tracked paths**: 319 registered, 0 excluded,
-and 459 without entries or exclusions. The register includes 232 non-file
-capabilities; all 232 have unresolved owner evidence, and 231 have unresolved
-requirement status. The conservative API scan still reports 40 candidates, all
-unresolved. These counts do not establish completeness of external or non-file
+After the B06 non-document sub-batch, the checker counts **778 tracked paths**:
+582 registered, 0 excluded, and 196 (all under `docs/`) without entries or
+exclusions. The register includes 232 non-file capabilities; all 232 have
+unresolved owner evidence, and 231 have unresolved requirement status. The
+conservative API scan still reports 40 candidates, all unresolved. These counts
+do not establish completeness of external or non-file
 discovery and are not comparable to the earlier 506-path scan.
 
 The exact register/checker result is recorded below. The strict gate remains
@@ -473,6 +474,29 @@ were used against the documentation changes before a continuation commit:
   tests were not run; `pg` was absent in the earlier attempt and no scratch
   database was provisioned. No CodeQL, hosted Actions approval or independent
   verification is claimed for this documentation continuation.
+
+### WFC-CONS-005A B06 — tests, assets and release records (documents pending)
+
+Processed 263 of 459 remaining paths: 203 test files, 45 JSON release records,
+one release warning note, and 14 canon, constitution, stylesheet and
+README/provenance files. Registered paths moved from 319 to 582; excluded stayed
+0; unmapped moved from 459 to 196.
+
+Method limit: test entries are extracted per file (declared titles, referenced
+tracked files and runner selection). Assertions were not individually reviewed,
+and database access through helpers was not traced. Release record entries
+restate recorded status; it is not current runtime proof.
+
+Findings for owner review:
+
+- The eight `tests/e2e` suites have a tracked CI workflow run only for pull
+  request 186. Some are also copied into the hosted certification runner.
+- The root `README.md` still describes an early slice.
+- No tracked code reads `canon/derived.json` or `canon/open-items.json`.
+
+Remaining: the 196 unmapped paths under `docs/`. Each needs to be read to
+classify ratified, proposed or historical authority, and the UC and acquisition
+matrix refresh depends on that reading. List them with `npm run features:report`.
 
 ### WFC-CONS-005A B05 — configuration, jobs, workflows, scripts and integrations
 
