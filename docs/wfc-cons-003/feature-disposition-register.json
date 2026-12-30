@@ -3,6 +3,26 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "scripts/discover-source-surfaces.mjs", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "WFC-CONS-005A source discovery is a bounded lexical review aid, not independent completeness evidence.",
+      "actor": "Repository inventory reviewer; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Local tracked source tree; no hosted configuration or runtime inspection.", "consumer": "Traceability and independent inventory reviewers.",
+      "effects": "Reads tracked source and emits candidate identifiers and matches; no mutation or network access.",
+      "disposition": "KEEP", "rationale": "Candidate results must be reviewed and do not clear certification or establish ownership.",
+      "evidence": ["scripts/discover-source-surfaces.mjs", "tests/node/discover-source-surfaces.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "tests/node/discover-source-surfaces.test.mjs", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Synthetic fixtures verify discovery behavior without certifying source or hosted coverage.",
+      "actor": "Local test runner; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Synthetic in-memory inputs.", "consumer": "Maintainers of the source discovery report.",
+      "effects": "Executes local assertions only.", "disposition": "KEEP",
+      "rationale": "Tests preserve distinctions between lexical matches, duplicate candidates and file-level dispositions.",
+      "evidence": ["tests/node/discover-source-surfaces.test.mjs", "scripts/discover-source-surfaces.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/consolidation/OPERATIONAL_GAPS.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Dated read-only operations gap register records backup and scheduler concerns.",

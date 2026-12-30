@@ -84,6 +84,24 @@ remain unresolved. Choices describe questions, not recommendations to activate.
 | P1 / UC-14, CAI-R04, UC-15, DEC-CAI-03 | Decide member survey versus acquisition survey integration and qualifying reward events/economics; preserve survey non-commitment and separate consent. | Commercial/privacy and reward decision owners unresolved; both traceability matrices and `docs/acquisition/REGISTERS.md`. |
 | P1 / renewal and retention schedulers | Decide scheduler ownership and guest-intent retention authority; separately verify intended consumers and recovery without executing jobs. | Operations and data owners unresolved; `config/jobs.json`, `ops/jobs/README.md`, and the two scheduler capabilities in the register. |
 
+**Business consequences and options for the same queue:** CAI-R01 determines
+who may be invited; choose an authorized eligibility definition and correct
+decision reference. BLV2-DEC-031 / AUTH-MEMBERSHIP-001 affects when an
+applicant becomes a member; reconcile the older sequence or explicitly
+supersede it. PR-15–18 affects which demand counts toward fulfillment; confirm
+payment-qualified treatment and recovery evidence before relying on counts.
+PR-19/20 and #189/#194 affect exposure to credit and payroll deductions;
+retain the current withholding or obtain separate authorized terms and
+implementation review. Missing ownership/trust evidence prevents certification;
+designate accountable system/data owners and an independent reviewer or keep
+the gate blocked. DEC-CAI-09 affects outreach interface ownership and consent
+control; reconcile the two designs without enabling sending. DEC-CAI-03
+affects reward liability and the distinction between survey interest and
+commitment; decide the qualifying event and permitted economics or retain the
+open decision. Scheduler decisions affect invoice timing and deletion of
+retained guest data; approve a verified owner and retention rule or leave
+activation unapproved. These options do not ratify a requirement.
+
 ### Non-file inventory cross-check (partial)
 
 The 232 recorded capabilities comprise 64 `main-`, 49 `standalone-`, 59
@@ -99,6 +117,42 @@ identify provider-integration code, but this pass does not enumerate every
 external integration or establish deployed settings. Source configuration and
 historical observations cannot clear the 232 unresolved capabilities, the
 independent integration inventory or any operational ownership.
+
+### Reproducible source-discovery increment
+
+Run `node scripts/discover-source-surfaces.mjs` from this checkout for a JSON
+report with stable source-derived IDs, candidate capability matches, unmatched
+capability IDs, duplicate IDs and repeated table/route names. The extractor reads
+tracked files, not a hosted system; fixtures run with
+`node --test tests/node/discover-source-surfaces.test.mjs`. It does not modify
+the register or affect the strict gate. Matching requires the exact source file
+in a capability's evidence plus a lexical mention; it is **not** a semantic
+mapping, an independent approval, or a completeness claim.
+
+At the source checkpoint based on `69ca299`, including the two new registered
+discovery/test files: 18 rewrites, 4 redirects, 67 shallow handlers, 2 jobs,
+93 literal route comparisons, 21 workflow/event pairs, 46 migration files,
+82 SQL table-declaration candidates, 4 SMS adapter declarations and 6
+configuration files were found. There are no duplicate discovery IDs, four
+repeated table names and three shared route literals. Of 232 registered
+capabilities, 67 have no candidate match in this bounded scan. In particular,
+21 workflow triggers, 46 migrations, 82 table declarations and 4 adapters
+have no lexical capability match; their **file** dispositions are separate.
+These are reconciliation gaps to review, not proof that each is a missing
+business capability. Dynamic patterns, aliases beyond these sources, other
+providers and database declarations remain outside this extractor.
+
+Examples show why matches require review: `/api/auth-readiness` rewrites to
+the health handler while remaining a distinct alias; `/signup` redirects to
+`/join`. The `/api/logout` literal occurs in both mounted and standalone
+source, not necessarily duplicate behavior; `/` appears in different Workers.
+`member_session` appears in more than one migration, not necessarily two
+tables. The candidate for `redirect:/app.html` includes `main-route-app` as
+well as the redirect: the former is a lexical false positive, not a duplicate.
+The SQL and route regular expressions can also match guards or strings rather
+than actual reachable surfaces. Owner identities, enabled schedules, hosted
+ingress, provider bindings and effective database state remain unknown and
+require an authorized independent source; no live inspection is implied.
 
 ### Direct-reference candidates reviewed against the repository
 
