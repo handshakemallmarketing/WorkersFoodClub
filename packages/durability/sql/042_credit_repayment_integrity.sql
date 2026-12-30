@@ -28,7 +28,7 @@ BEGIN
     WHERE (r.state = 'PAID') <> (r.outstanding_minor = 0)
       AND NOT (r.outstanding_minor = 0 AND r.state = 'CLOSED')
   ) THEN RAISE EXCEPTION 'receivables with invalid paid state require reconciliation before migration 042'; END IF;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION guard_credit_repayment_allocation() RETURNS trigger
 LANGUAGE plpgsql AS $$

@@ -70,11 +70,11 @@ EXECUTE FUNCTION reject_payment_evidence_claim_mutation();
 
 -- All claim paths, including a direct ledger INSERT, serialize with evidence updates.
 CREATE OR REPLACE FUNCTION lock_payment_evidence_for_claim() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM 1 FROM electronic_payment_evidence WHERE evidence_id = NEW.evidence_id FOR UPDATE;
   RETURN NEW;
-END $;
+END $$;
 
 DROP TRIGGER IF EXISTS payment_evidence_claim_lock_trg ON electronic_payment_evidence_consumption;
 CREATE TRIGGER payment_evidence_claim_lock_trg
