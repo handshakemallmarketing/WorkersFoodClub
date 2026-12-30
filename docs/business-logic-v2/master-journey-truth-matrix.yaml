@@ -49,9 +49,18 @@ reconciliation_scope: >-
   and revocation; UC-17 employee-session route tests use fake SQL and do not
   establish hosted authorization. For UC-22 the previously cited sw0-08 test
   covers remedies, not receipt; sw0-06 tests in-memory lot and allocation
-  behavior. No journey classification changed. Every other journey's evidence inventory
-  remains UNREVIEWED against the current head; do not treat this file as an
-  exact-head reclassification. owner_agent identifies the delegated workstream
+  behavior. UC-23/24 tests in sw1-06 exercise governed in-memory allocation
+  lineage, handover and acceptance; UC-25's sw0-rc2c test is an in-memory
+  pickup/remedy slice, not a delivery notification or hosted delivery proof.
+  UC-26's A4 refund-lineage tests inspect source text, not concurrent settlement.
+  UC-27's sw1-08 tests exercise in-memory economics and projection lineage.
+  UC-28's A10 support tests inspect source and migration text; they are not a
+  hosted lifecycle. UC-29's sw1-09 tests exercise in-memory operation recovery.
+  UC-30's A11 recovery tests use in-memory state, and the ambiguous-side-effect
+  test defines a local classifier rather than testing an external provider.
+  Every UC row has now received scoped repository evidence review, not
+  exhaustive test, authority or exact-head operational verification. No
+  journey classification changed. owner_agent identifies the delegated workstream
   owner in journeys.yaml/authority-matrix.yaml, not a named accountable human.
   Named human ownership is unresolved.
 classification_rule: >-
