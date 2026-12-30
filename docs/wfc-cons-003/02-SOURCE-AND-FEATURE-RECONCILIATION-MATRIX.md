@@ -27,8 +27,8 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-After the WFC-CONS-003 documentation sub-batch, the checker counts **778 tracked paths**:
-732 registered, 0 excluded, and 46 (all under `docs/`) without entries or
+After the first business-logic-v2 documentation sub-batch, the checker counts **778 tracked paths**:
+741 registered, 0 excluded, and 37 (all under `docs/`) without entries or
 exclusions. The register includes 232 non-file capabilities; all 232 have
 unresolved owner evidence, and 231 have unresolved requirement status. The
 conservative API scan still reports 40 candidates, all unresolved. These counts
@@ -116,6 +116,13 @@ rose from 719 to 732, unmapped fell from 59 to 46, and exclusions stayed zero.
 All thirteen retain unresolved requirement authority and system/data ownership;
 self-inventory is not independent verification. Recovery and credit/financial
 actions remain subject to separate authorization. The precommit B02 measurement based on that HEAD includes
+
+The first business-logic-v2 sub-batch processed nine of eighteen paths:
+registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
+stayed zero. All nine retain unresolved requirement authority and system/data
+ownership. The earlier A4 UC-08 policy-open record predates DEC-024's declared
+supersession; the latter does not prove implemented qualification or live
+authorization. The precommit B02 measurement based on that HEAD includes
 changes only to this document and the register; no new tracked paths are introduced. The three paths absent
 from pinned main are the previously reported #214 additions, not B02 additions.
 

@@ -3,6 +3,96 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/business-logic-v2/a2-membership-contract.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Declares a policy-aligned membership contract spanning UC-01 through UC-04; identity and authentication are distinct.",
+      "actor": "A2 membership workstream and policy reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository contract; implementation and current authority unverified.", "consumer": "Membership journey and policy reviewers.",
+      "effects": "Contract data only; no membership or identity mutation.", "disposition": "KEEP",
+      "rationale": "A delegated workstream owner and policy-aligned status do not establish independently verified accountable ownership or runtime conformance.",
+      "evidence": ["docs/business-logic-v2/a2-membership-contract.yaml", "docs/policies/AUTH-MEMBERSHIP-001-member-admission.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/authority-matrix.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Default-deny workstream matrix reserves live funds, credentials and consequential business policy to human authorization.",
+      "actor": "Agent workstreams and human decision authority; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository control-plane definition.", "consumer": "Work-order and governance reviewers.", "effects": "Documentation data only; no permission grant.",
+      "disposition": "KEEP", "rationale": "Declared agent scope does not prove a grant, current deployment, or an accountable human owner.",
+      "evidence": ["docs/business-logic-v2/authority-matrix.yaml", "docs/agents/README.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/decision-register-policy-ratification-2026-09-19.jsonl", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records declared ratification decisions, including DEC-024 superseding the earlier undefined UC-08 policy.",
+      "actor": "Recorded policy decision authority and reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated policy decision declarations.", "consumer": "Journey policy and payment qualification reviewers.",
+      "effects": "Repository decision records only; no settlement or policy mutation.", "disposition": "KEEP",
+      "rationale": "Declared policy resolution is distinct from verified implementation, current-head conformance and live authorization.",
+      "evidence": ["docs/business-logic-v2/decision-register-policy-ratification-2026-09-19.jsonl", "docs/business-logic-v2/decision-register.jsonl", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/decision-register.jsonl", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Historical decision ledger includes superseded policy positions and a declared verify-before-provision amendment.",
+      "actor": "Recorded human and workstream decision roles; current system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated development and operational decision history, not current-host proof.",
+      "consumer": "Decision chronology and policy conflict reviewers.", "effects": "Repository records only; no grant, release or production mutation.",
+      "disposition": "KEEP", "rationale": "Preserve chronology and supersession rather than treating historical live assertions as current state or current authorization.",
+      "evidence": ["docs/business-logic-v2/decision-register.jsonl", "docs/business-logic-v2/decision-register-policy-ratification-2026-09-19.jsonl", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/decisions/A4-wave1-payments-review-2026-09-16.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Earlier payments review separates settlement from intent and records UC-08 policy as open.",
+      "actor": "A4 payments reviewer and policy decision maker; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical Wave 1 decision review.", "consumer": "Reviewers tracing payment policy and evidence chronology.",
+      "effects": "Documentation only; no payment or credit action.", "disposition": "KEEP",
+      "rationale": "The later DEC-024 record declares the earlier UC-08 policy gap superseded; policy resolution does not establish implementation or live authority.",
+      "evidence": ["docs/business-logic-v2/decisions/A4-wave1-payments-review-2026-09-16.md", "docs/business-logic-v2/decision-register-policy-ratification-2026-09-19.jsonl", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/domain-model.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Draft domain vocabulary distinguishes interest from commitment and payment intent from settlement.",
+      "actor": "Domain architects and policy reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft model at an earlier baseline.", "consumer": "Cross-domain architecture and contract reviewers.",
+      "effects": "Model data only; no economic or physical mutation.", "disposition": "KEEP",
+      "rationale": "A draft model does not itself establish implemented boundaries or ratified authority.",
+      "evidence": ["docs/business-logic-v2/domain-model.yaml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/event-catalog.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Draft event contract describes immutable facts, evidence and idempotent economic effects.",
+      "actor": "Domain event and recovery reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft event catalogue.", "consumer": "Event-contract, audit and reconciliation reviewers.",
+      "effects": "Catalogue data only; no event emission.", "disposition": "KEEP",
+      "rationale": "Event names and contract statements do not prove durable event production or consumer integration.",
+      "evidence": ["docs/business-logic-v2/event-catalog.yaml", "docs/business-logic-v2/domain-model.yaml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/journeys.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Draft journey inventory requires authority, truth, adverse-path and recovery evidence before completion.",
+      "actor": "Delegated domain workstreams and independent reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Draft source journey catalogue.", "consumer": "Journey truth and work-order reviewers.",
+      "effects": "Journey data only; no system or financial mutation.", "disposition": "KEEP",
+      "rationale": "Workstream owner labels are not verified human assignments or evidence that journeys are complete.",
+      "evidence": ["docs/business-logic-v2/journeys.yaml", "docs/business-logic-v2/authority-matrix.yaml", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Working journey baseline explicitly denies launch authorization and requires independent end-to-end evidence.",
+      "actor": "A0 orchestration role and journey reviewers; named system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Earlier baseline with selected current-source notes, not exact-head certification.",
+      "consumer": "Requirement mapping checker and commercial readiness reviewers.",
+      "effects": "Matrix data only; no release or financial action.", "disposition": "REPAIR",
+      "rationale": "Most journey rows still require current-head evidence reconciliation and named accountable ownership.",
+      "evidence": ["docs/business-logic-v2/master-journey-truth-matrix.yaml", "docs/business-logic-v2/journeys.yaml", "docs/wfc-cons-003/09-COMMERCIAL-READINESS-SCORECARD.md"]
+    },
+    {
       "path": "docs/wfc-cons-003/01-MASTER-EXECUTION-REGISTER.md", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Separates observed, historical and independently reviewed evidence; declares certification incomplete.",
