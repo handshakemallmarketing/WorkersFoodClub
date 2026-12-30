@@ -27,14 +27,16 @@ Not covered by any endpoint: referral reward (UC-15), delivery notification (UC-
 
 All steps use synthetic data in the isolated test environment, simulated payment only, no real customer and no live money.
 
-1. Seed one synthetic member and one operator (the existing `scripts/seed-test-credentials.mjs`).
+1. Seed one synthetic member and one operator. No seeding script exists on `main`; an earlier one lives only on the unmerged integration branches (#186). Creating a fixture for this path is work still to do.
 2. Member applies, operator decides, member signs in (UC-01, UC-02).
 3. Operator publishes one offer with a minimum order quantity and capacity (UC-06).
 4. Member commits to the offer (`commit-sandbox`) and pays with `pay-sandbox` (UC-07, UC-08).
-5. Operator closes the demand pool (`qualified-demand`, UC-10).
+5. Operator inspects qualified demand (`qualified-demand` is GET only and changes nothing) and closes the offer to further commitments with `DELETE` on `catalog-offers`, which sets it to CLOSED (UC-10, UC-06).
 6. Operator marks the order ready; the member requests a release code; the operator redeems it; the member accepts (UC-24, UC-13).
 7. Member opens a support case about a shortfall; operator authorizes and completes a refund (UC-28, UC-26).
 8. Member places a second order (repeat).
+
+**Authentication break between steps 2 and 4.** Member sign-in issues a session token (`wfc_…`). Outside production, `lib/application-auth.js` accepts only preview tokens for the sandbox order endpoints, which are also fixed to one preview participant, and in production those endpoints are refused outright. A member who signed in cannot therefore be carried through checkout today. The simulated order has to use the separate preview credentials, and it does not demonstrate continuity from onboarding to purchase. Closing this gap is a prerequisite for a real pilot, not only for the test.
 
 **What is missing for step 6:** a stock lot. UC-22 and UC-23 are PARTIAL, so a synthetic lot would be created by test setup, not by a supplier flow.
 **What does not exist:** one test that runs steps 2 to 8 in order against a real PostgreSQL database. Building it on `tests/node/club-harness.mjs` is the next engineering step; it would convert eight PARTIAL rows into demonstrated behaviour and expose any break between endpoints.

@@ -47,7 +47,7 @@ Applies to each store with a backup artifact: test PostgreSQL dump, club D1 expo
 | Cost | none for the local exercise; a hosted scratch database needs owner approval for any paid resource |
 | Credentials | read access to the backup bucket only; supplied by the owner as a session credential, never written to the repository |
 | Integrity checks | file checksum against the recorded value; `pg_restore --list` then restore; no error output |
-| Schema check | `scripts/verify-migration-manifest.mjs` against the restored migration table; every migration recorded with its checksum |
+| Schema check | compare every `filename` and `sha256` row of the restored `schema_migration` table with `packages/durability/sql/MANIFEST.sha256`; none missing, none different. `scripts/verify-migration-manifest.mjs` only checks the repository files against the manifest and opens no database, so it stays a separate repository-integrity check |
 | Data checks | row counts per table against a count taken from the source at dump time; sequence values; referential integrity (`backup/restore-checks.sql` is the existing check set) |
 | Application check | start the application against the restored database in preview mode and run the read-only journeys |
 | Time | record start and end of download, restore and checks: recovery time; the dump timestamp: recovery point |
