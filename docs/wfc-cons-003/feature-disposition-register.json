@@ -3,6 +3,45 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-08-member-savings-projections.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Savings derive from actual fulfilled and remedied economics against governed benchmarks; negative results are preserved.",
+      "actor": "Savings and projection reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical product-slice record.", "consumer": "Reviewers of member economics and projection freshness.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Order and savings views are described as derived projections, not write authority; production authorization is false.",
+      "evidence": ["docs/traceability/SW1-08-member-savings-projections.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-08B-inventory-transform-allocation-conservation.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Transform input cannot consume already allocated quantity.", "actor": "Inventory reviewer; actual owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical pilot implementation record.",
+      "consumer": "Reviewers of pilot inventory and its regression test.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact records an implementation-complete claim and a specific regression, but expressly withholds production authorization.",
+      "evidence": ["docs/traceability/SW1-08B-inventory-transform-allocation-conservation.json", "packages/pilot-inventory/src/index.ts", "tests/node/sw1-08b.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-09-pilot-operations-admin-audit-recovery.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Administrative reads and mutations require authority; recovery retries the original authorized operation only when no effect is observed.",
+      "actor": "Pilot operations and recovery reviewer; actual owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical pilot slice pending final CI and review in the artifact.", "consumer": "Reviewers of operations and recovery tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact disclaims blanket administrator authority, complete distributed fencing, production launch and live provider or funds activation.",
+      "evidence": ["docs/traceability/SW1-09-pilot-operations-admin-audit-recovery.json", "packages/pilot-operations/src/index.ts", "tests/node/sw1-09.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC1-integrated-staging-falsification-review.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a bounded staging falsification verdict and expressly excludes production authorization.",
+      "actor": "Historical staging reviewer; current decision owner unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical review of the exact code commit named in the artifact.", "consumer": "Release reviewers examining the integrated replay and cited tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The reported CI and review concern an earlier head; the record explicitly does not count unavailable exact-head review as approval or authorize live funds.",
+      "evidence": ["docs/traceability/SW1-RC1-integrated-staging-falsification-review.json", "tests/node/sw1-rc1.test.mjs", "docs/sw1/SW1-RC1-integrated-staging-falsification-review.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-01-auth-participant-membership-authority.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Provider identity and canonical participant remain distinct; membership verification needs delegated authority.",
