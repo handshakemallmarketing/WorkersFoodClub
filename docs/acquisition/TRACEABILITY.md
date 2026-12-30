@@ -18,7 +18,7 @@ unless evidenced in the disposition register.
 
 Maps approved business requirements to existing and proposed capabilities. Companion to `CAI-001A-AUDIT.md`; open items are in `REGISTERS.md`.
 
-Classification values: **IMPL** implemented, **PART** partially implemented, **MISS** missing, **DEF** defective, **DEC** dependent on an unresolved decision. "Worker" means the live Cloudflare survey Worker, which is outside the authoritative repository. "Repo" means `main` at `cc03c66f`. A requirement implemented only in the Worker is still counted as PART here, because it has no tests, no source control and no connection to the canonical identity model.
+Classification values: **IMPL** implemented, **PART** partially implemented, **MISS** missing, **DEF** defective, **DEC** dependent on an unresolved decision. Historical rows use "Worker" for the separately operated survey Worker and "Repo" for `main` at `cc03c66f`. The recovered Worker source is now tracked and locally characterized; those facts do not establish deployment parity or canonical identity integration.
 
 Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of WFC-BP-002 v2.0. `CAW` and `CAS` are the Customer Acquisition Workflow and Strategy documents, which were not available; any requirement that would come from them is absent from this matrix and listed as missing input M-1 and M-2.
 
@@ -26,13 +26,13 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 
 | ID | Requirement | Source | Class | Where it lives today | Proposed home |
 |---|---|---|---|---|---|
-| CAI-R01 | The business is an online discount grocery; workplaces are acquisition, demand and possible distribution channels | M§1, BP§5 | DEC | Not encoded anywhere; BP§2 says government-worker households are the launch eligibility policy | DEC-CAI-01 |
+| CAI-R01 | The business is an online discount grocery; workplaces are acquisition, demand and possible distribution channels | M§1, BP§5 | DEC | Mandate and BP§2 launch-eligibility wording require owner reconciliation | Decision reference unresolved; DEC-CAI-01 in `REGISTERS.md` is architecture, not eligibility |
 | CAI-R02 | One authoritative customer identity and relationship model | M§5, BP§14 | MISS | Postgres is canonical for members; Worker D1 and `guest_intent_lead` are separate phone-keyed stores | CAI-2 |
 | CAI-R03 | No identity merge on names or unverified contacts | M§9, BP§5 | PART | Repo verifies phones by code before guest intent counts; Worker does not verify phones | CAI-2 crosswalk rules |
-| CAI-R04 | A survey response is never an order, payment authorization or stock reservation | M§7, BP§7 | IMPL | Repo: `NON_COMMITMENT` check constraints, test `a8-survey-noncommitment`. Worker: stated caveats, no order path | Keep; add a test over the new tables |
+| CAI-R04 | A survey response is never an order, payment authorization or stock reservation | M§7, BP§7 | IMPL | UC-14 source and local `a8-survey-noncommitment` tests enforce non-commitment; the distinct Worker has local characterization, not integrated hosted proof | Keep; test any new tables and establish exact-head integration evidence |
 | CAI-R05 | Separate states: commercial lifecycle, membership, survey participation, reward eligibility, consent, orders and payments | M§8 | MISS | Membership lifecycle (019), consent (005) and reward ledger (Worker) exist separately; no prospect lifecycle | CAI-4 |
 | CAI-R06 | Owner, next action, dates and auditable transition history per prospect | M§8 | MISS | None | CAI-4 |
-| CAI-R07 | Evidence before scale: 100 qualified household responses, 50 worker interviews, 30-SKU matched price book, 2 to 3 RFQs per priority SKU | BP§4, BP§5, BP§20 (G30) | MISS | No price book, no RFQs, one rejected response | CAI-6 and field work |
+| CAI-R07 | Evidence before scale: 100 qualified household responses, 50 worker interviews, 30-SKU matched price book, 2 to 3 RFQs per priority SKU | BP§4, BP§5, BP§20 (G30) | MISS | BP gates are proposed, not ratified; historical audit did not establish the needed evidence | CAI-6 and field work; owner decision DEC-CAI-05 |
 | CAI-R08 | Acquisition funnel measured per first fulfilled buyer, not per registration | BP§5 | MISS | None | CAI-8 |
 | CAI-R09 | No employer may enroll or bind a worker without consent; employer is not owner of the member relationship | BP§2, BP§5 | PART | Worker records no employer-facing view; `codes.workplace` links a code to a workplace | CAI-5 privacy rules |
 | CAI-R10 | Data Protection Act 843 controller registration, lawful basis, minimization, data-subject rights process | BP§16 | MISS | Not evidenced anywhere | M-7, DEC-CAI-06 |
@@ -42,7 +42,7 @@ Sources: `M§` is a section of the WFC-CAI-001 mandate. `BP§` is a section of W
 | ID | Requirement | Class | Evidence | Proposed home |
 |---|---|---|---|---|
 | CAI-R11 | Preserve employee eligibility, invite codes, referrals, historical responses, airtime obligations | PART | Worker: 1,000 codes, unique indexes, referral cap. No historical rows beyond one rejected response. Source and tests now in `workers/survey` | CAI-1 characterization tests |
-| CAI-R12 | Rationale reflects household grocery purchasing | PART | g1 copy does; legacy v1 path still reachable (DEF-CAI-08) | CAI-1 |
+| CAI-R12 | Rationale reflects household grocery purchasing | PART | g1 copy does; the historical live finding DEF-CAI-08 is fixed only in the repository copy | CAI-1; separately authorized deployment and fresh verification remain open |
 | CAI-R13 | Capture frequently purchased products | PART | 15 staples, per-item places and frequency in g1 | CAI-1, CAI-6 (price-book keyed) |
 | CAI-R14 | Capture current locations and expenditure | PART | Places per item; 4-week spend band | CAI-1 |
 | CAI-R15 | Capture preferred products, pack sizes, quantities | PART | Implemented in code; no products loaded, so unusable today | CAI-6 |

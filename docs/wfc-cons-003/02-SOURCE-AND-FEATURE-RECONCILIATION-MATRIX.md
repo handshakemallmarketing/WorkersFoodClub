@@ -15,20 +15,73 @@ following open heads are candidates, not part of this main baseline:
 
 The working file-level register is `feature-disposition-register.json`. It is
 **incomplete**, not an operational-readiness or retirement decision. Run
-`npm run features:report` for tracked executable/configuration surfaces lacking
-entries and API handlers with no literal `/api/<filename>` reference in
-`public` HTML or JavaScript. The latter is a coarse review queue: dynamic
-references, aliases, workers, schedulers and external consumers are not
-resolved by this heuristic. No candidate is a deletion decision.
-`npm run features:check` fails until every discovered surface has a structured,
-evidenced entry and every candidate has an evidenced review. This independent
-gate is not yet part of conformance because the baseline is known incomplete.
-The inventory is limited to the path and file types in the checker; documents,
-external integrations, policies, environment ownership and runtime activity
-still need individual review. `Unresolved` denotes unknown ownership, not an
-assignment. Requirement status, code presence, local tests and historical
-observations must not be confused with ratification or exact-head hosted proof.
-No live operation is authorized.
+`npm run features:report` for the whole tracked-file universe, changes from the
+pinned commit/tree, unmapped files, explicit exclusions and an API review
+queue. Fetch the pinned commit if a shallow checkout does not contain it.
+Tracked files include documents and tests; they are not all executable. The API
+queue is a heuristic, not evidence that an operational consumer exists or does
+not exist. No candidate is a deletion decision.
+
+`npm run features:check` deliberately fails while non-file integration coverage
+and independent assertion review cannot be established by this checker. It is
+not yet part of conformance. The inventory, documents, external integrations,
+policies, environment ownership and runtime activity still need individual
+review. `Unresolved` denotes unknown ownership, not an assignment.
+Requirement status, code presence, local tests and historical observations
+must not be confused with ratification or exact-head hosted proof. No live
+operation is authorized.
+
+### Direct-reference candidates reviewed against the repository
+
+The following are the original 19 filename-derived API paths without a literal
+public HTML/JavaScript reference. Tests show an exercised or declared path,
+not an operational consumer. Unless noted otherwise, actual callers and
+system/data ownership remain unresolved. The server's filename-based dispatch
+(`server/app.mjs`) is not evidence that a caller exists or that the path is
+enabled in any environment.
+
+| Handler | Repository evidence other than the handler | Consumer / decision |
+|---|---|---|
+| `cagd-enrollment` | `tests/node/j26-j30-policy-contracts.test.mjs` | Test reference only; unresolved. |
+| `employee-membership-end` | `tests/node/employee-sponsored-membership-contract.test.mjs` | Test reference only; unresolved. |
+| `employee-membership-sync` | `tests/node/employee-sponsored-membership-contract.test.mjs` | Test reference only; unresolved. |
+| `employee-session-lock` | `tests/node/sw1-employee-session-routes.test.mjs` | Test reference only; unresolved. |
+| `item-credit-eligibility` | `tests/node/j26-j30-policy-contracts.test.mjs` | Test reference only; unresolved. |
+| `item-credit-receivables` | `tests/node/j26-j30-policy-contracts.test.mjs` | Test reference only; unresolved. |
+| `item-credit-repayment` | `tests/node/credit-repayment-allocation.test.mjs` | Test reference only; unresolved; #194 is an unratified draft. |
+| `membership-apply` | `tests/node/club-mount.test.mjs` | Test checks mount boundary, not a caller; unresolved. |
+| `membership-renewal-cron` | `config/jobs.json`, `scripts/run-renewal-cron.mjs` | Intended job caller; scheduling requires separate approval. |
+| `membership-renewal-invoice` | `tests/node/membership-annual-invoice.test.mjs` | Test reference only; unresolved. |
+| `membership-subscription-settle` | `tests/node/membership-subscription-settle.test.mjs` | Test reference only; unresolved. |
+| `offer-intent-purge` | `config/jobs.json`, `scripts/run-offer-intent-purge.mjs` | Intended job caller; scheduling requires separate approval. |
+| `offer-intent-summary` | `tests/node/offer-intent-summary.test.mjs` | Test reference only; unresolved. |
+| `paystack-rehearsal` | `scripts/test-paystack-provider-rehearsal.mjs` | Hosted Preview rehearsal caller is defined; execution and other consumers unresolved. |
+| `process-payment-deadlines` | `tests/node/j22-j24-qualified-demand-policy.test.mjs` | Test reference only; unresolved. |
+| `product-request-survey` | `tests/node/business-logic-v2-a8-survey-noncommitment.test.mjs` | Test reference only; unresolved. |
+| `qualified-demand` | `tests/node/j22-j24-qualified-demand-policy.test.mjs` | Test reference only; unresolved. |
+| `support-case-transition` | `tests/node/business-logic-v2-a10-support-transition.test.mjs` | Test reference only; unresolved. |
+| `support-case` | `tests/node/business-logic-v2-a10-support-case.test.mjs` | Test reference only; unresolved. |
+
+These are investigation notes, not retirement dispositions or evidence of
+live use. A job definition and rehearsal do not establish deployment, schedule
+activation, authority, or successful operation.
+
+### Non-file entry points and integrations: initial review
+
+| Surface | Tracked evidence | Boundary and remaining decision |
+|---|---|---|
+| Main HTTP API dispatch and route aliases | `server/app.mjs`, `config/routes.json` | File-derived dispatch and configured rewrites; actual callers, environment and ownership are unresolved. |
+| Optional club mount and its path sets | `server/index.mjs`, `worker-app/mount.mjs` | Conditional mount; configuration alone does not establish activation. Individual paths, effects and ownership need review. |
+| Renewal and purge cron triggers | `config/jobs.json`, `ops/jobs/renewal.railway.json`, `ops/jobs/purge.railway.json` | Defined job commands; scheduling requires separate approval. Owner and current scheduler state remain unresolved. |
+| Survey Worker and database binding | `workers/survey/wrangler.jsonc`, `workers/survey/README.md` | Recovered, deliberately incomplete deployment configuration; source does not establish current deployment parity or data ownership. |
+| Database access | `packages/db/index.mjs`, `server/index.mjs` | Application database integration; environments, operating owner and recovery evidence require review. |
+| Payment-provider rehearsal | `scripts/test-paystack-provider-rehearsal.mjs`, `api/paystack-rehearsal.js` | Rehearsal caller exists; no live payment or hosted test is authorized by this record. |
+| Release control | `config/release-targets.json`, `scripts/railway-release-control.mjs` | Configuration and guard evidence only; current infrastructure state and retired-provider replacement are outside this review and remain open in #202. |
+
+This list is deliberately incomplete and cannot clear the strict gate. Each
+trigger, alias, external consumer and effect still needs a structured
+disposition, policy authority, independent evidence and owner or explicit
+unresolved status.
 
 Method: file-level and patch comparison against `main`; refreshed after #185 and #187 merged (`main` `3c261fe`). Evidence level DO unless noted.
 
