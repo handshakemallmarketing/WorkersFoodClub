@@ -3,6 +3,116 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW1-RC3-post-merge-review-remediation-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records remediation pending exact-head conformance; production access and live funds were withheld.",
+      "actor": "Release and remediation reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical RC3 post-merge record.", "consumer": "Reviewers of post-merge findings and exit criteria.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "A remediation status is not proof of present conformance or authorization.",
+      "evidence": ["docs/traceability/SW1-RC3-post-merge-review-remediation-2026-09-14.json", "docs/traceability/SW1-RC3-post-merge-work-status-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-post-merge-work-status-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records dated post-merge status and the next governed step, not standing authorization.",
+      "actor": "Release reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical RC3 post-merge snapshot.", "consumer": "Reviewers comparing post-merge and ratification records.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The named commit and reported state are historical, not verified current deployment state.",
+      "evidence": ["docs/traceability/SW1-RC3-post-merge-work-status-2026-09-14.json", "docs/traceability/SW1-RC3-post-merge-review-remediation-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-production-baseline-nonpromotion-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "A readiness candidate is not automatically promoted to production authority.",
+      "actor": "Release reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Dated baseline observation; current environment not inspected.", "consumer": "Reviewers of RC3 nonpromotion assertions.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Retain the reported nonpromotion result without extrapolating it to present host state.",
+      "evidence": ["docs/traceability/SW1-RC3-production-baseline-nonpromotion-evidence-2026-09-12.json", "docs/traceability/SW1-RC3-final-review-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-production-identity-config-preflight-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The dated preflight reports BLOCKED and withholds production writes and live funds.",
+      "actor": "Identity preflight reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical production preflight record.", "consumer": "Reviewers of identity-rehearsal prerequisites.",
+      "effects": "Documentation only; no credentials or configuration inspected.", "disposition": "KEEP",
+      "rationale": "Later rehearsal evidence must be interpreted separately; this record is not a claim about current configuration.",
+      "evidence": ["docs/traceability/SW1-RC3-production-identity-config-preflight-evidence-2026-09-12.json", "docs/traceability/SW1-RC3-production-identity-rehearsal-evidence-2026-09-13.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-production-identity-rehearsal-evidence-2026-09-13.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "A reported bounded identity rehearsal does not itself authorize persistent access.",
+      "actor": "Identity and access reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical bounded rehearsal on named candidates.", "consumer": "Reviewers of RC3 identity evidence and residual cases.",
+      "effects": "Documentation only; no live identity request.", "disposition": "KEEP",
+      "rationale": "The reported pass concerns its earlier candidate and envelope, not current host identity controls.",
+      "evidence": ["docs/traceability/SW1-RC3-production-identity-rehearsal-evidence-2026-09-13.json", "docs/traceability/SW1-RC3-final-review-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-production-rollback-rehearsal-evidence-2026-09-12.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The recorded rollback proof explicitly does not authorize application access, writes or live funds.",
+      "actor": "Rollback reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical production canary evidence.", "consumer": "Reviewers of RC3 access rollback.",
+      "effects": "Documentation only; no rollback is executed.", "disposition": "KEEP",
+      "rationale": "A dated canary pass does not establish a current recovery capability.",
+      "evidence": ["docs/traceability/SW1-RC3-production-rollback-rehearsal-evidence-2026-09-12.json", "docs/traceability/SW1-RC3-final-review-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-RC3-residual-identity-rehearsal-trigger-2026-09-13.txt", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "The recorded bounded trigger withholds live funds and live payment mode.",
+      "actor": "Historical rehearsal operator; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Earlier RC3 identity rehearsal.", "consumer": "Reviewers of residual identity test history.",
+      "effects": "Tracked text only; no rehearsal or rollback is invoked by reading it.", "disposition": "ARCHIVE",
+      "rationale": "The historical trigger is not standing authority to alter current access or identity bindings.",
+      "evidence": ["docs/traceability/SW1-RC3-residual-identity-rehearsal-trigger-2026-09-13.txt", "docs/traceability/SW1-RC3-production-identity-rehearsal-evidence-2026-09-13.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-paystack-live-activation-readiness-status-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records readiness-only controls and future activation prerequisites, not authorization for live transactions.",
+      "actor": "Payment activation reviewer; current decision owner unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical live-payment readiness record.", "consumer": "Reviewers of future activation and ambiguous transaction handling.",
+      "effects": "Documentation only; no payment action.", "disposition": "KEEP",
+      "rationale": "Readiness evidence and prior review remediation do not establish current authorization or provider state.",
+      "evidence": ["docs/traceability/SW1-paystack-live-activation-readiness-status-2026-09-14.json", "docs/traceability/SW1-paystack-live-readiness-controls-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-paystack-live-governed-evidence-verifiers-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Scope is governed evidence verification without live activation.",
+      "actor": "Payment evidence reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical non-live readiness slice.", "consumer": "Reviewers of readiness controls and evidence-verifier scope.",
+      "effects": "Documentation only; no payment or authorization action.", "disposition": "KEEP",
+      "rationale": "Its implementation claims do not establish a live provider consumer or live-funds authorization.",
+      "evidence": ["docs/traceability/SW1-paystack-live-governed-evidence-verifiers-2026-09-14.json", "docs/traceability/SW1-paystack-live-activation-readiness-status-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-paystack-live-readiness-controls-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Readiness controls are explicitly non-live; activation prerequisites remain separate.",
+      "actor": "Payment controls reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical non-live readiness slice.", "consumer": "Reviewers of the live-activation readiness status.",
+      "effects": "Documentation only; no activation.", "disposition": "KEEP",
+      "rationale": "The record does not authorize live funds; remaining activation evidence requires an owner decision.",
+      "evidence": ["docs/traceability/SW1-paystack-live-readiness-controls-2026-09-14.json", "docs/traceability/SW1-paystack-live-activation-readiness-status-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW1-paystack-production-evidence-store-watchdog-plan-2026-09-14.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Plan records non-live implementation in progress and withholds activation.", "actor": "Evidence-store and watchdog reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical implementation plan.",
+      "consumer": "Reviewers of payment evidence-store exit criteria.",
+      "effects": "Documentation only; no watchdog is started.", "disposition": "KEEP",
+      "rationale": "Planned or partially implemented controls do not establish deployed protection.",
+      "evidence": ["docs/traceability/SW1-paystack-production-evidence-store-watchdog-plan-2026-09-14.json", "docs/traceability/SW1-paystack-live-activation-readiness-status-2026-09-14.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW1-RC2-security-observability-runtime-evidence-2026-09-12.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records a historical security and observability control result, not present-day operational approval.",
