@@ -11,9 +11,47 @@ function mentions(text, value) {
   return new RegExp(`(^|[^A-Za-z0-9_/-])${escaped}(?=$|[^A-Za-z0-9_/-])`).test(text);
 }
 
+// Tokenize the restricted literal declarations without executing the source.
+function mountTokens(text) {
+  const tokens = [];
+  const re = /(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\[\s\S]|[^`\\])*`)|(?:\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n])+\/[a-z]*)|(?:[A-Za-z_$][\w$]*|.)/g;
+  for (const match of text.matchAll(re)) {
+    const value = match[0];
+    if (/^\s|^\/[/*]/.test(value)) continue;
+    tokens.push({ value, offset: match.index });
+  }
+  return tokens;
+}
+
+function mountDeclarations(text, name, prefix, suffix) {
+  const tokens = mountTokens(text);
+  const matches = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!prefix.every((v, j) => tokens[i + j]?.value === v)) continue;
+    let j = i + prefix.length;
+    while (j < tokens.length && tokens[j].value !== ']') {
+      const token = tokens[j++];
+      if (token.value === ',') continue;
+      if (name === 'EXACT' && !/^(['"])\/[^\\'"]*\1$/.test(token.value)) throw new Error(`UNSUPPORTED_MOUNT_DECLARATION:${name}`);
+      if (name === 'PATTERNS' && !/^\/.+\/[a-z]*$/.test(token.value)) throw new Error(`UNSUPPORTED_MOUNT_DECLARATION:${name}`);
+      matches.push({ value: name === 'EXACT' ? token.value.slice(1, -1) : token.value,
+        line: text.slice(0, token.offset).split('\n').length });
+    }
+    if (!suffix.every((v, k) => tokens[j + k]?.value === v)) throw new Error(`UNSUPPORTED_MOUNT_DECLARATION:${name}`);
+    return matches;
+  }
+  throw new Error(`MOUNT_DECLARATION_NOT_FOUND:${name}`);
+}
+
+function sqlCode(text) {
+  return text.replace(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|\$([A-Za-z_][A-Za-z0-9_]*|)\$[\s\S]*?\$\1\$/g,
+    s => s.replace(/[^\n]/g, ' '));
+}
+
 // These are lexical candidates, not independently verified capability mappings.
 export function discover({ paths, read, register }) {
   const candidates = [];
+  const unsupportedWorkflowSyntax = [];
   const add = (kind, key, source, needle = key, extra = {}) => {
     const matches = register.capabilities.filter(c =>
       c.evidence?.includes(source) &&
@@ -51,21 +89,55 @@ export function discover({ paths, read, register }) {
       add('route-literal', `${file}#${route}`, file, route);
     }
   }
+  const mountFile = 'worker-app/mount.mjs';
+  if (paths.includes(mountFile)) {
+    const text = read(mountFile);
+    for (const [name, prefix, suffix] of [
+      ['EXACT', ['const', 'EXACT', '=', 'new', 'Set', '(', '['], [']', ')']],
+      ['PATTERNS', ['const', 'PATTERNS', '=', '['], [']']],
+    ]) {
+      for (const declaration of mountDeclarations(text, name, prefix, suffix)) {
+        add(name === 'EXACT' ? 'mount-exact' : 'mount-pattern', `${mountFile}#${declaration.value}`,
+          mountFile, declaration.value, { line: declaration.line, declaration: declaration.value,
+            context: 'Conditional main-server mount claim; not standalone Worker dispatch or proof of enabled ingress.' });
+      }
+    }
+  }
   for (const file of paths.filter(p => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)).sort()) {
     const text = read(file);
-    const block = /^on:[ \t]*(\[[^\n]*\]|[^\n]*)\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)/m.exec(text);
+    const block = /^(?:on|'on'|"on"):[ \t]*([^\n]*)(?:\n|$)((?:[ \t]+[^\n]*(?:\n|$)|[ \t]*\n)*)/m.exec(text);
     if (!block) continue;
-    const events = block[1].startsWith('[')
-      ? [...block[1].matchAll(/[a-z_]+/g)].map(m => m[0])
-      : [...block[2].matchAll(/^  ([a-z_]+):/gm)].map(m => m[1]);
+    const inline = block[1].replace(/\s+#.*$/, '').trim();
+    let events = [];
+    if (/^[a-z_][a-z0-9_]*$/.test(inline)) events = [inline];
+    else if (/^\[\s*(?:['"]?[a-z_][a-z0-9_]*['"]?\s*(?:,\s*['"]?[a-z_][a-z0-9_]*['"]?\s*)*)?\]$/.test(inline))
+      events = [...inline.matchAll(/[a-z_][a-z0-9_]*/g)].map(m => m[0]);
+    else if (!inline || inline.startsWith('#')) {
+      const lines = block[2].split('\n').filter(line => line.trim() && !line.trim().startsWith('#'));
+      const indent = Math.min(...lines.map(line => line.match(/^[ \t]*/)[0].length));
+      for (const line of lines.filter(line => line.match(/^[ \t]*/)[0].length === indent)) {
+        const event = /^\s*(?:([a-z_][a-z0-9_]*)|'([a-z_][a-z0-9_]*)'|"([a-z_][a-z0-9_]*)")\s*:/.exec(line);
+        if (event) events.push(event[1] || event[2] || event[3]);
+        else unsupportedWorkflowSyntax.push({ source: file, syntax: line.trim() });
+      }
+      if (!lines.length) unsupportedWorkflowSyntax.push({ source: file, syntax: 'empty on declaration' });
+    } else unsupportedWorkflowSyntax.push({ source: file, syntax: inline });
     for (const event of events) add('workflow-trigger', `${file}#${event}`, file, event);
   }
-  for (const file of paths.filter(p => /^packages\/durability\/sql\/[^/]+\.sql$/.test(p)).sort()) {
-    add('migration', path.basename(file), file, path.basename(file),
+  for (const file of paths.filter(p => /^packages\/durability\/sql\/[^/]+\.sql$/.test(p) ||
+    /^(?:worker-app\/schema\.sql|worker-app\/source\/cloudflare\/(?:d1-schema|schema\.repo)\.sql|workers\/survey\/schema\/[^/]+\.sql)$/.test(p)).sort()) {
+    const schemaClass = file.startsWith('packages/') ? 'postgresql-migration' :
+      file.startsWith('worker-app/source/') ? 'archived-d1-snapshot' :
+      file.startsWith('worker-app/') ? 'mounted-postgresql-schema' : 'recovered-survey-schema';
+    const dialect = schemaClass === 'postgresql-migration' || schemaClass === 'mounted-postgresql-schema' ? 'postgresql' : 'sqlite-d1';
+    if (schemaClass === 'postgresql-migration') add('migration', path.basename(file), file, path.basename(file),
       { fileDisposition: register.entries.some(e => e.path === file) });
-    const sql = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
-    for (const match of sql.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*)/gi)) {
-      add('table-declaration', `${file}#${match[1].toLowerCase()}`, file, match[1]);
+    const sql = sqlCode(read(file));
+    for (const match of sql.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*(?:\s*\.\s*[a-z_][a-z0-9_]*)?)/gi)) {
+      const table = match[1].replace(/\s/g, '').toLowerCase();
+      add('table-declaration', `${file}#${table}`, file, table, { schemaClass, dialect,
+        namespace: table.includes('.') ? table.split('.')[0] : schemaClass === 'mounted-postgresql-schema' ? 'club' : 'unspecified',
+        line: sql.slice(0, match.index).split('\n').length });
     }
   }
   const adapters = 'lib/member-auth-challenge-delivery.js';
@@ -78,10 +150,10 @@ export function discover({ paths, read, register }) {
   const ids = new Map();
   for (const candidate of candidates) ids.set(candidate.id, (ids.get(candidate.id) || 0) + 1);
   const referenced = new Set(candidates.flatMap(c => c.candidateCapabilities));
-  const repeated = kind => {
+  const repeated = (kind, normalize = key => key) => {
     const groups = new Map();
     for (const c of candidates.filter(c => c.kind === kind)) {
-      const key = c.id.slice(c.id.lastIndexOf('#') + 1);
+      const key = normalize(c.id.slice(c.id.lastIndexOf('#') + 1));
       groups.set(key, [...(groups.get(key) || []), c.id]);
     }
     return [...groups].filter(([, values]) => values.length > 1)
@@ -95,13 +167,19 @@ export function discover({ paths, read, register }) {
   }
   return {
     scope: 'Lexical source discovery only; candidate matches require independent semantic review.',
-    limitations: ['Dynamic routes, patterns, triggers, external integrations, database state, hosted configuration and owner-only surfaces are not exhaustively discoverable here.',
-      'SQL declarations and adapter names may be false positives; file-level registration is not a capability mapping.',
+    limitations: ['Dynamic routes, undeclared patterns, triggers, external integrations, database state, hosted configuration and owner-only surfaces are not exhaustively discoverable here.',
+      'SQL extraction recognizes unquoted identifiers only and does not resolve search paths generally; declarations and adapter names may be false positives; file-level registration is not a capability mapping.',
       'An unmatched candidate is not proof of a missing feature, and a match is not proof of deployment or ownership.'],
     counts,
     duplicateDiscoveryIds: [...ids].filter(([, n]) => n > 1).map(([id]) => id).sort(),
-    repeatedTableNames: repeated('table-declaration'),
+    unsupportedWorkflowSyntax,
+    repeatedTableNames: repeated('table-declaration', key => key.split('.').at(-1)),
     sharedRouteLiterals: repeated('route-literal'),
+    mountRouteComparisons: candidates.filter(c => c.kind === 'mount-exact').map(mount => ({
+      mount: mount.id,
+      comparisons: candidates.filter(c => c.kind === 'route-literal' &&
+        c.id.slice(c.id.lastIndexOf('#') + 1) === mount.declaration).map(c => c.id).sort(),
+    })),
     capabilityIdsWithoutCandidate: register.capabilities.map(c => c.id).filter(id => !referenced.has(id)).sort(),
     candidates: candidates.sort((a, b) => a.id.localeCompare(b.id)),
   };
