@@ -27,14 +27,12 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-At the B02 continuation measurement based on checkpoint HEAD `b055724`, the
-checker counted **778 tracked paths**: 126 registered, 0 excluded, and 652
-without entries or exclusions. The register includes 221 non-file capabilities;
-all 221 have unresolved owner evidence, and 220 have unresolved requirement
-status. The conservative API
-scan reports 40 candidates, all 40 still unresolved. These counts do not
-establish completeness of external or non-file discovery and are not
-comparable to the earlier 506-path scan.
+After B03, the checker counts **778 tracked paths**: 195 registered, 0 excluded,
+and 583 without entries or exclusions. The register includes 226 non-file
+capabilities; all 226 have unresolved owner evidence, and 225 have unresolved
+requirement status. The conservative API scan still reports 40 candidates, all
+unresolved. These counts do not establish completeness of external or non-file
+discovery and are not comparable to the earlier 506-path scan.
 
 The exact register/checker result is recorded below. The strict gate remains
 failing: independent capability and integration inventories are absent,
@@ -475,6 +473,67 @@ were used against the documentation changes before a continuation commit:
   tests were not run; `pg` was absent in the earlier attempt and no scratch
   database was provisioned. No CodeQL, hosted Actions approval or independent
   verification is claimed for this documentation continuation.
+
+### WFC-CONS-005A B03 — domain packages, shared libraries and financial logic
+
+**Manifest (69 paths, 69 processed):** `git ls-files packages lib`, excluding
+`packages/durability/`, `packages/db/`,
+`packages/communications/src/postgres.ts`,
+`packages/pilot-payments/src/paystack-live-postgres.ts` and
+`lib/offer-intent-db.js`. Those excluded paths belong to B04 and remain
+unregistered. That is 26 `lib` modules and 43 package sources.
+
+| Measure | Before B03 | After B03 |
+| --- | ---: | ---: |
+| Registered paths | 126 | 195 |
+| Excluded paths | 0 | 0 |
+| Unmapped paths | 652 | 583 |
+| Non-file capabilities (all unresolved) | 221 | 226 |
+| Orphan candidates (all unresolved) | 40 | 40 |
+
+Dispositions for the 69 paths: 53 KEEP, 9 CONTAIN, 3 CONSOLIDATE, 3
+RETIRE-CANDIDATE and 1 REPAIR. KEEP retains source; it is not evidence of
+runtime activation. Every entry has `Unresolved` requirement authority, system
+owner and data owner. 26 entries have no matrix journey.
+
+**Runtime reach (static relative imports only).** API handlers import
+`packages/authority/src/hierarchy`, `packages/paystack-rehearsal` and
+`packages/pilot-payments/src/paystack`, which bring in their own dependencies.
+The pilot application, catalog, checkout, fulfillment, inventory, economics,
+remedy and operations composition has no static API or server entry point.
+Its tests exercise a domain model, not the behaviour of the deployed routes.
+Dynamic and external consumers are not excluded.
+
+**Business capability coverage**
+
+| Capability | Source evidence | Gap |
+| --- | --- | --- |
+| Grocery discovery and consent | `lib/offer-intent-policy.js`, catalog packages | Retention values are not ratified |
+| Demand and commitment | demand, catalog/commitment, `lib/qualified-demand-policy.js` | Separate domain and route implementations |
+| Offer economics and savings | economics, pilot-member-economics | No runtime entry point for the package model |
+| Procurement | governance decision ledger only | MISSING: UC-19, UC-20, UC-21 |
+| Payment and refund | pilot-payments, remedy, resolution | Live payment stays contained |
+| Fulfillment | fulfillment, inventory, lineage | No physical operation evidence |
+| Repeat buying | none found | MISSING: no matrix journey |
+| Email verification challenge | delivery module rejects email | MISSING |
+
+**Financial invariants to preserve:** restricted member prepayment is not
+earned revenue or unrestricted capital; paid value stays member-owned at the
+payment deadline with no penalty or deduction; performed plus remedied quantity
+cannot exceed committed quantity; savings are net of mandatory charges and
+refunds; one annual invoice exists per primary membership and year.
+
+**Conflicting definitions (owner decisions; none resolved here)**
+
+1. `lib/member-access-policy.js` uses `ENDED`;
+   `lib/membership-eligibility-policy.js` uses `TERMINATED`.
+2. `packages/governance/src/operator-authority.ts` defines a second role and
+   grant model beside `packages/authority`.
+3. `packages/membership/src/credits.ts` issues a fee-equal spending credit that
+   is not ratified. The #189/#194 decision boundary is unchanged.
+4. Runtime and package membership eligibility rules differ.
+5. Decide whether the unwired pilot packages are a reference model to retain or
+   should become the route implementation.
 
 ### WFC-CONS-005A B01 — shallow Node API inventory
 
