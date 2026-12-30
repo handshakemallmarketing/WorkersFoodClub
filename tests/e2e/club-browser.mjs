@@ -43,6 +43,15 @@ async function journey({ ORIGIN, password, token, employeeToken, expectedSha, re
     if (expectedSha) { assert.equal(info.commitSha, expectedSha); ok('the running commit is the expected commit'); }
 
     assert.equal((await page.goto(ORIGIN + '/join')).status(), 200); assert.ok(await page.locator('#details-form').count()); ok('/join is the enrollment journey');
+    // one coherent public experience: a single homepage, one Join, one Member sign-in entry, a separate employee entry, shared header, safe legacy URLs
+    await page.goto(ORIGIN + '/'); assert.equal(await page.locator('h1').count(), 1); assert.equal(await page.locator('form').count(), 0, 'no second signup form on the homepage');
+    assert.deepEqual(await page.locator('#wfc-site-header nav a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['/#how', '/#faq', '/prices', '/app', '/join', '/employee', '/signin']); ok('the homepage is the single public home with the shared header');
+    await page.goto(ORIGIN + '/signin'); assert.deepEqual(await page.locator('.choice a.btn').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['/app#signin', '/login', '/employee']); ok('Member sign in offers member, existing-account and employee entries');
+    await page.goto(ORIGIN + '/signup?ref=cert'); assert.match(page.url(), /\/join\?ref=cert$/); await page.goto(ORIGIN + '/index.html'); assert.equal(new URL(page.url()).pathname, '/'); ok('legacy URLs redirect and keep the query');
+    assert.equal((await (await page.request.fetch(ORIGIN + '/unsubscribe?k=none', { maxRedirects: 0 })).status()) === 308, false); ok('mail links are not redirected');
+    { const mobile = await browser.newContext({ viewport: { width: 375, height: 700 } }); await mobile.addCookies((await ctx.cookies()).filter((c) => c.name === 'wfc_site_gate')); const mp = await mobile.newPage();
+      for (const path of ['/', '/signin', '/join', '/app', '/prices']) { await mp.goto(ORIGIN + path); const over = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); assert.ok(over <= 1, `${path} overflows by ${over}px on mobile`); }
+      await mobile.close(); ok('mobile width: no horizontal overflow on home, sign-in, join, offers and prices'); }
     const old = await same('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); assert.equal(old.s, 410); assert.equal(old.b.redirect, '/join'); ok('club signup answers 410 and points to /join');
     assert.equal((await same('/account', { redirect: 'manual' })).t, 'opaqueredirect'); ok('no account page without a member session');
     assert.equal((await same('/api/club-session', { method: 'POST' })).s, 401); ok('club session without a token is refused');
@@ -140,7 +149,7 @@ if (REMOTE) {
   const { readFileSync } = await import('node:fs'); const pg = (await import('pg')).default;
   const { createApp } = await import('../../server/app.mjs'); const { mountClub } = await import('../../worker-app/mount.mjs'); const { migrate } = await import('../../scripts/migrate.mjs');
   const at = (p) => fileURLToPath(new URL(p, import.meta.url));
-  const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+  const { rewrites, redirects = [] } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
   const NAME = 'club_e2e_scratch_' + randomBytes(3).toString('hex'), hex = (v) => createHash('sha256').update(v).digest('hex');
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await admin.query(`CREATE DATABASE ${NAME}`);
@@ -152,7 +161,7 @@ if (REMOTE) {
     const port = 38000 + Math.floor(Math.random() * 1000), ORIGIN = `http://127.0.0.1:${port}`; process.env.PUBLIC_ORIGIN = ORIGIN;
     const env = { APP_ENV: 'preview', SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: u.toString(), CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: ORIGIN, MAIL_MODE: 'log', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' };
     process.env.PREVIEW_API_AUTH_SECRET = 'b'.repeat(40); process.env.APP_ENV = 'preview'; process.env.DATABASE_URL = u.toString();   /* API handlers read process.env */
-    ext = await mountClub(env); server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, extension: ext });
+    ext = await mountClub(env); server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, redirects, extension: ext });
     await new Promise((r) => server.listen(port, '127.0.0.1', r));
     await db.query(`INSERT INTO application_participant(participant_id,kind) VALUES('p1','PERSON')`);
     await db.query(`INSERT INTO application_membership(membership_id,participant_id,state,established_at,eligibility_policy_version,eligibility_evidence_ids,public_member_id,standing) VALUES('m1','p1','ACTIVE',now(),'v1',ARRAY['e'],'200000000001','ACTIVE')`);
@@ -173,7 +182,18 @@ if (REMOTE) {
       BO_CATALOG = sd.secrets.boCatalog; BO_SUPPORT = sd.secrets.boSupport; SUPPORT = sd.secrets.support; BROADCAST = sd.secrets.broadcast; EXPIRED = sd.secrets.expired; VALID_MEMBER = sd.secrets.validToken; REVOKED_MEMBER = sd.secrets.revokedToken;
       FIX = Object.fromEntries(Object.entries(sd.accounts).map(([k, a]) => [k, { account_id: a.id, membership_id: a.membershipId, version: a.version, legacy: a.legacy }]));
     } });
+    // A run that skipped a check must not look like a pass: the local journey has exactly this many named checks.
+    const EXPECTED_LOCAL_CHECKS = 61; assert.equal(results.length, EXPECTED_LOCAL_CHECKS, `expected ${EXPECTED_LOCAL_CHECKS} checks, ${results.length} completed`);
     console.log(`\n${results.length} browser checks passed`);
   } catch (e) { console.error('FAILED:', e.message); process.exitCode = 1; }
-  finally { server?.closeAllConnections(); server?.close(); await ext?.close(); await db.end(); await admin.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`); await admin.end(); }
+  // Teardown. pg's pool.end() resolves as soon as it has asked each connection to close, not when Postgres has seen them close, so dropping the scratch database WITH (FORCE) straight
+  // away terminated connections that were still closing and the pools logged "terminating connection due to administrator command" (57P01) after the summary line (or, for this
+  // file's own pool, which has no error handler, crashed with exit 1). Close every pool, then wait until the server reports no connection to the scratch database, and only then drop it.
+  // FORCE stays as a safety net, and if anything is still connected the run says so instead of staying silent.
+  finally {
+    server?.closeAllConnections(); server?.close(); await ext?.close(); await (await import('../../packages/db/index.mjs')).closeAll(); await db.end();
+    let left = -1; for (let i = 0; i < 50; i += 1) { left = (await admin.query('SELECT count(*)::int n FROM pg_stat_activity WHERE datname = $1', [NAME])).rows[0].n; if (left === 0) break; await new Promise((r) => setTimeout(r, 100)); }
+    if (left !== 0) console.error(`teardown: ${left} connection(s) to ${NAME} still open after 5 s; dropping with FORCE`);
+    await admin.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`); await admin.end();
+  }
 }

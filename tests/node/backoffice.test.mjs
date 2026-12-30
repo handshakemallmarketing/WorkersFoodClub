@@ -164,5 +164,5 @@ test('the page is read-only, builds its DOM safely, and uses the shared credenti
   const auth = fs.readFileSync(new URL('../../public/auth.js', import.meta.url), 'utf8');
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|document\.write/); assert.doesNotMatch(js, /method:\s*['"](POST|PUT|PATCH|DELETE)/);
   assert.match(html, /auth\.js/); assert.match(auth, /\/api\/backoffice/); assert.match(html, /name="robots" content="noindex/);
-  assert.ok(JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')).rewrites.some((r) => r.source === '/backoffice'));
+  assert.ok(JSON.parse(fs.readFileSync(new URL('../../config/routes.json', import.meta.url), 'utf8')).rewrites.some((r) => r.source === '/backoffice'));
 });

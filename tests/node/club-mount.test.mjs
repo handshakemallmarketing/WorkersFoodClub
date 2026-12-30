@@ -9,7 +9,7 @@ import { clubMatches } from '../../worker-app/mount.mjs';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 import { readFileSync } from 'node:fs';
-const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 
 test('route claims: club paths yes, main app paths no, "/" never', () => {
   for (const p of ['/login', '/prices', '/account', '/api/signup', '/api/me', '/events/12.ics', '/img/3', '/admin/members/4/logins', '/admin/sessions']) assert.ok(clubMatches(p), p);
@@ -45,7 +45,7 @@ test('mounted end to end on one server', { skip: !process.env.DATABASE_URL && 's
     const gate = await fetch(base + '/_site-gate', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=rehearsal-pw' });
     const cookie = gate.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     const get = (p, h = {}) => fetch(base + p, { redirect: 'manual', headers: { 'x-forwarded-proto': 'https', cookie, ...h } });
-    const home = await get('/'); assert.equal(home.status, 200); assert.ok(!(await home.text()).includes('Buying food together'), '/ stays the main app page');
+    const home = await get('/'); assert.equal(home.status, 200); const homeHtml = await home.text(); assert.ok(homeHtml.includes('id="wfc-site-header"') && !/<form|api\/signup/.test(homeHtml), '/ is the main application\'s one integrated home (shared header, no second signup form), not the Worker page');
     const prices = await get('/prices'); assert.equal(prices.status, 200); assert.ok(prices.headers.get('content-security-policy'), 'club response has club security headers');
     assert.equal((await get('/login')).status, 200);
     assert.equal((await get('/account')).status, 302);

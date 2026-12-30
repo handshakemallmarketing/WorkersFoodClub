@@ -11,7 +11,7 @@ import { mountClub } from '../../worker-app/mount.mjs';
 import { migrate } from '../../scripts/migrate.mjs';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
-const { rewrites } = JSON.parse(readFileSync(at('../../vercel.json'), 'utf8'));
+const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 const ORIGIN = 'https://club.test'; process.env.PUBLIC_ORIGIN = ORIGIN;
 const hex = (v) => createHash('sha256').update(v).digest('hex');
 const NAME = 'club_bridge_test_' + randomBytes(4).toString('hex');

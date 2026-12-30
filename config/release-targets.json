@@ -1,0 +1,15 @@
+{
+  "_note": "The ONLY targets the Railway release controls may touch. Changing this file is a reviewed pull request; workflow variables and inputs can never widen it. A null field means the target is not approved yet and every command refuses.",
+  "production": {
+    "projectId": "985c07e4-05ae-4f4d-80cb-3f5d58f2ff97",
+    "environmentId": "ab38df72-6ef2-49ae-b06c-014efe02eabd",
+    "serviceId": null,
+    "origin": null
+  },
+  "test": {
+    "projectId": "985c07e4-05ae-4f4d-80cb-3f5d58f2ff97",
+    "environmentId": "ba7d32c1-670f-44a1-89f6-42a1b0eb6c7a",
+    "serviceId": "bfbb43cb-c634-4145-b1a6-22a12e9af2c8",
+    "origin": "https://web-test-85b0bc18.up.railway.app"
+  }
+}

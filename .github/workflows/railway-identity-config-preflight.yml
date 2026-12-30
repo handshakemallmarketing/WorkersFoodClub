@@ -1,0 +1,20 @@
+# Railway replacement for the RC3 identity configuration preflight (names only; no value is read into output). Manual only.
+name: Railway identity configuration preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    environment: production
+    # Target comes from config/release-targets.json and is verified against the Railway API; variable names come in through the environment.
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      REQUIRED_NAMES: ${{ vars.REQUIRED_IDENTITY_VARIABLE_NAMES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Required variable names exist on the Railway production service
+        run: node scripts/railway-release-control.mjs require-names

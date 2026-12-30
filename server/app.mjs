@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { appEnvironment } from '../lib/app-environment.js';
 import { siteGate } from './site-gate.mjs';
+import { compileRedirects, resolveRedirect } from '../lib/route-compat.js';
 
 const BODY_LIMIT = 1024 * 1024;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
@@ -33,7 +34,8 @@ function parseBody(text, type = '') {
   return text;
 }
 
-export function createApp({ env, apiDir, publicDir, rewrites, extension = null }) {
+export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], extension = null }) {
+  const redirectTable = compileRedirects(redirects);
   const apiNames = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)));
 
   async function handle(req, res) {
@@ -42,6 +44,9 @@ export function createApp({ env, apiDir, publicDir, rewrites, extension = null }
     let url;
     try { url = new URL(req.url, 'http://localhost'); } catch { return refuse(res, 400, 'BAD_REQUEST'); }
     let pathname = url.pathname;
+    const moved = resolveRedirect(redirectTable, req.method, pathname, url.search);
+    if (moved && (await siteGate(req, res, env))) { res.writeHead(moved.status, { Location: moved.location, 'Cache-Control': 'no-store' }); return res.end(); }
+    if (moved) return;
     const rule = rewrites.find((r) => r.source === pathname);
     if (rule) {
       const target = new URL(rule.destination, 'http://localhost');
