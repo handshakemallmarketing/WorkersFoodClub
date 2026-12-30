@@ -27,12 +27,13 @@ gated on independent acceptance of #201; none authorizes a live operation.
 
 ### Whole-tree working inventory, 2026-12-30
 
-At the B01 checkpoint, the checker counted **778 tracked paths**: 77 registered,
-0 excluded, and 701 without entries or exclusions. The register includes 11
-non-file capabilities; all 11 have unresolved owner evidence, and 10 have
-unresolved requirement status. The conservative API scan reports 40 candidates,
-all 40 still unresolved. These counts do not establish completeness of external
-or non-file discovery and are not comparable to the earlier 506-path scan.
+At the B02 precommit measurement based on B01 HEAD, the checker counted
+**778 tracked paths**: 126 registered, 0 excluded, and 652 without entries or
+exclusions. The register includes 129 non-file capabilities; all 129 have
+unresolved owner evidence, and 128 have unresolved requirement status. The conservative API
+scan reports 40 candidates, all 40 still unresolved. These counts do not
+establish completeness of external or non-file discovery and are not
+comparable to the earlier 506-path scan.
 
 The exact register/checker result is recorded below. The strict gate remains
 failing: independent capability and integration inventories are absent,
@@ -73,6 +74,315 @@ not B01's current route manifest. B01 uses the exact filename-dispatch inventory
 and labels source clients, tests, configured job callers, and unknown consumers
 separately in `feature-disposition-register.json`. Neither a literal UI
 reference nor filename dispatch proves a deployed or operational caller.
+
+### WFC-CONS-005A B02 — UI and route inventory (route coverage incomplete)
+
+The pre-edit target was enumerated on B01 HEAD
+`d5509206212ed214bf3263a7ae2926d5c69957ca`, against main
+`21c081f9b1cdb31cd7add57001259f44207e74c9` / tree
+`a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85`. Main and the open heads #189,
+#194, #191, #199, #163, #215, #216 and #217 were refreshed and match the
+heads recorded above; #214 is draft at the B01 HEAD. They are inputs, not
+merged authority. The precommit B02 measurement based on that HEAD includes
+changes only to this document and the register; no new tracked paths are introduced. The three paths absent
+from pinned main are the previously reported #214 additions, not B02 additions.
+
+**Primary manifest: 52 distinct file paths.** The 15 paths below were
+source-reviewed and added in the first pass:
+
+```text
+config/routes.json
+public/activate.html
+public/entry-journey-guard.js
+public/household.html
+public/index.html
+public/join.html
+public/member-bridge.js
+public/signin.html
+public/site-nav.js
+server/app.mjs
+server/index.mjs
+server/site-gate.mjs
+worker-app/bridge.mjs
+worker-app/mount.mjs
+worker-app/server.mjs
+```
+
+The remaining **37 paths** were reviewed in the continuation. Their 34 new
+file records were added and the three existing survey records retained:
+
+```text
+public/app.html
+public/app.js
+public/auth.js
+public/backoffice.html
+public/backoffice.js
+public/broadcast.html
+public/broadcast.js
+public/catalog-admin.html
+public/catalog-admin.js
+public/employee-stepup-intent.js
+public/employee-terminology.js
+public/employee.html
+public/employee.js
+public/governed-fetch-extension.js
+public/member-auth.js
+public/member-links.js
+public/member-shell.js
+public/notifications.js
+public/offer-intent.js
+public/operator-fulfillment.html
+public/operator-fulfillment.js
+public/operator.html
+public/owner-bootstrap.html
+public/promotions.html
+public/redeem-invite.html
+public/service-settings.js
+public/settings.html
+public/ui-convergence.js
+public/workforce.html
+public/workforce.js
+worker-app/crosswalk-review.mjs
+worker-app/employee-access.mjs
+worker-app/source/cloudflare/worker.js
+worker-app/worker.mjs
+workers/survey/src/admin.html
+workers/survey/src/index.html
+workers/survey/src/worker.js
+```
+
+CSS/assets are not in this executable page/script manifest and remain for
+B06; dependencies and evidence cited by records do not thereby become B02
+primary paths. No exclusions are applied. All 52 primary files now have
+records; no primary file IDs are omitted. **B02 route-level coverage is
+incomplete; do not proceed to B03 on this checkpoint.** Discovery of other
+route/entry mechanisms and the route universe is not complete.
+
+The following **118 new non-file route IDs** were individually processed; all
+have unresolved requirements and both owners unresolved:
+
+```text
+club-route-account                         club-route-account-delete
+club-route-account-email                   club-route-account-logins
+club-route-account-notify                  club-route-account-password
+club-route-account-update                  club-route-admin-announcements
+club-route-admin-audit                     club-route-admin-events
+club-route-admin-items                     club-route-admin-items-csv
+club-route-admin-members                   club-route-admin-sessions
+club-route-announcements                   club-route-announcements-delete
+club-route-announcements-save              club-route-confirm-email
+club-route-crosswalk-confirm               club-route-crosswalk-review
+club-route-employee-logout                club-route-employee-session
+club-route-event-calendar-pattern          club-route-events
+club-route-events-calendar                 club-route-events-delete
+club-route-events-save                     club-route-forgot-api
+club-route-forgot-page                     club-route-image-pattern
+club-route-items-delete                    club-route-items-image
+club-route-items-import                    club-route-items-save
+club-route-items-vote                      club-route-login-api
+club-route-login-page                      club-route-logout
+club-route-me                              club-route-member-login-history-pattern
+club-route-members-disable                 club-route-members-role-disabled
+club-route-prices                          club-route-privacy
+club-route-resend-verification             club-route-reset-api
+club-route-reset-page                      club-route-session
+club-route-session-check                   club-route-session-end
+club-route-sessions-revoke                 club-route-signup-retired
+club-route-unsubscribe                     club-route-verify-email
+club-standalone-healthz                    club-standalone-root
+club-standalone-router                     club-standalone-signup
+club-worker-canonical-host-redirect
+main-redirect-app-html                     main-redirect-index-html
+main-redirect-register                     main-redirect-signup
+main-route-activate                        main-route-app
+main-route-apply                           main-route-backoffice
+main-route-broadcast                       main-route-catalog-admin
+main-route-employee                        main-route-household
+main-route-join                            main-route-operator-fulfillment
+main-route-promotions                      main-route-root
+main-route-settings                        main-route-signin
+main-route-workforce                       main-site-gate
+survey-admin-approve-clean                 survey-admin-batch-csv
+survey-admin-batches                       survey-admin-campaigns
+survey-admin-campaigns-update              survey-admin-decide
+survey-admin-demand                        survey-admin-demand-csv
+survey-admin-offers                        survey-admin-offers-create
+survey-admin-offers-survey                 survey-admin-orders-import
+survey-admin-other-answers                 survey-admin-outreach-drafts
+survey-admin-outreach-drafts-approve       survey-admin-outreach-drafts-create
+survey-admin-outreach-drafts-handed-off    survey-admin-outreach-handoff-csv
+survey-admin-outreach-preview              survey-admin-payouts
+survey-admin-payouts-cancel                survey-admin-payouts-export
+survey-admin-payouts-mark                  survey-admin-payouts-requeue
+survey-admin-products                      survey-admin-products-save
+survey-admin-queue                         survey-admin-reconfirm
+survey-admin-results-csv                   survey-admin-scenario-save
+survey-admin-summary                       survey-admin-suppress
+survey-route-admin-page                    survey-route-config
+survey-route-index-html                    survey-route-optout-api
+survey-route-optout-page                   survey-route-root
+survey-route-submit
+```
+
+There are no omitted IDs from this deliberately bounded 118-ID subset, but it
+is **not** a count of the complete B02 route target. Standalone Worker routes, direct static-file URLs and any further route
+collisions require separate individual review. The existing broad mount and
+survey capability records do not substitute for route-level dispositions. In particular, the
+mounted `/api/signup` interception returns 410, whereas the standalone
+Worker contains separate signup logic; these are not interchangeable. The
+main `/` serves `public/index.html`, while the standalone Worker also has
+its own `/`; the mount explicitly does not claim `/`. These are source
+boundaries, not proof either server is active.
+
+#### Enumerated route-level backlog
+
+The mount declares **51 exact paths and three patterns**; all 54 now have
+individual mounted-route records above. The following **43 exact paths and
+three patterns** are also handled by the ported Worker and remain without
+separate **standalone-mode** dispositions. They must not be counted again as
+an unresolved mounted-route backlog:
+
+```text
+/account                    /account/logins
+/announcements              /events
+/events.ics                 /forgot
+/login                      /prices
+/privacy                    /reset
+/unsubscribe                /verify
+/confirm-email              /admin/announcements
+/admin/audit                /admin/events
+/admin/items                /admin/items.csv
+/admin/members              /admin/sessions
+/api/account/delete         /api/account/email
+/api/account/notify         /api/account/password
+/api/account/update         /api/announcements/delete
+/api/announcements/save     /api/events/delete
+/api/events/save            /api/forgot
+/api/items/delete           /api/items/image
+/api/items/import           /api/items/save
+/api/items/vote             /api/login
+/api/logout                 /api/me
+/api/members/disable        /api/members/role
+/api/resend-verification    /api/reset
+/api/sessions/revoke
+^/events/\d+\.ics$          ^/img/\d+$
+^/admin/members/\d+/logins$
+```
+
+The standalone club server invokes `worker-app/worker.mjs` directly rather
+than using the mount's special intercepts, bridge or membership enforcement.
+Its Worker handles `/` and its own `/api/signup`; these and the Worker host
+redirect have separate records. The listed shared paths still need separate
+standalone-mode dispositions. Route strings alone must not combine standalone
+and mounted actors or effects.
+
+The recovered survey Worker's `/api/admin/` dispatch has the following **32
+named operations**, all now individually recorded above. It first
+requires the shared admin token; the first 14 branches are not gated by a
+GET-only check, while the remaining 18 require POST. This list is not proof
+that these operations are active or authorized:
+
+```text
+/api/admin/summary                  /api/admin/queue
+/api/admin/payouts                  /api/admin/results.csv
+/api/admin/batch.csv                /api/admin/batches
+/api/admin/products                 /api/admin/campaigns
+/api/admin/demand                   /api/admin/offers
+/api/admin/demand.csv               /api/admin/other-answers
+/api/admin/outreach/drafts          /api/admin/outreach/handoff.csv
+/api/admin/products/save            /api/admin/campaigns/update
+/api/admin/offers/create            /api/admin/reconfirm
+/api/admin/offers/survey            /api/admin/scenario/save
+/api/admin/orders/import            /api/admin/suppress
+/api/admin/outreach/preview         /api/admin/outreach/drafts/create
+/api/admin/outreach/drafts/approve  /api/admin/outreach/drafts/handed-off
+/api/admin/decide                   /api/admin/approve-clean
+/api/admin/payouts/export           /api/admin/payouts/mark
+/api/admin/payouts/requeue          /api/admin/payouts/cancel
+```
+
+Main configured rewrites and redirects have records, including the four API
+aliases retained from B01. Direct static paths still require route-level
+review beyond their file records. Survey `/`, `/index.html`, `/admin`,
+`/api/config`, `/api/submit`, `/optout` and `/api/optout` have separate
+records; unknown survey admin suffixes follow the Worker's fallback behavior
+and are not claimed as supported operations. The B01 exact set comparison
+reported zero overlaps with the 67 shallow API filenames; it does not prove
+the absence of other collisions, external routing or consumers.
+
+| Checker measure | Before B02 | B02 precommit measurement | Change |
+|---|---:|---:|---:|
+| Tracked paths / registered / excluded / unmapped | 778 / 77 / 0 / 701 | 778 / 126 / 0 / 652 | 0 / +49 / 0 / -49 |
+| File requirement statuses: working baseline / unresolved | 3 / 74 | 3 / 123 | 0 / +49 |
+| File owner fields unresolved | 154 | 252 | +98 |
+| Non-file capabilities / unresolved capabilities | 11 / 11 | 129 / 129 | +118 / +118 |
+| Non-file requirements: working baseline / unresolved | 1 / 10 | 1 / 128 | 0 / +118 |
+| Non-file owner fields unresolved | 22 | 258 | +236 |
+| Conservative orphan candidates / unresolved | 40 / 40 | 40 / 40 | 0 / 0 |
+
+Working-baseline links are source evidence, **not ratification**; no new
+ratified or proposed requirement or owner assignment is claimed. Documentation
+coverage increased; executable behavior, runtime consumers and complete
+non-file or external integration inventories are not established. All six
+strict completeness conditions remain false, with zero structural checker
+errors. The existing gate remains fail-closed.
+
+#### Unresolved B02 decisions and source conflicts
+
+* `public/household.html` says the beneficiary must activate with Google;
+  `public/activate.html` and `api/household-activate.js` describe token-only
+  activation. Separately, the invitation page requires `configured`,
+  `provider` and `clientId` from `/api/auth-client-config`, while the
+  current rewrite and `api/db-health.js` response do not provide those fields.
+  This source pairing therefore stops before Google sign-in. Resolve the
+  intended identity and household journey with the as-yet-unidentified
+  requirement/policy decision authority; do not infer one from page copy.
+  The same missing Google configuration fields are required by the
+  employee, owner-bootstrap and authority-invitation pages and by
+  `public/auth.js`; those client paths also need source-pairing review.
+* `public/join.html` links to `/?auth=member` for sign-in/payment continuation,
+  but `public/index.html` and its `public/site-nav.js` do not process that
+  query. Whether another intended continuation exists, and the certified
+  payment journey, remain unresolved; the link is not evidence of payment.
+* `public/signin.html` links to `/login`, claimed only by the optional club
+  mount in the main server. Site password, Google, member session, and club
+  cookie mechanisms must not be conflated. The source does not establish
+  which environment is deployed, active or authorized.
+* `public/app.js` contains commerce and operator calls, but `public/app.html`
+  loads `public/member-shell.js` instead. A local wiring test asserts this
+  absence. Other consumers and retirement authority remain unknown; absence
+  from this page is not a deletion decision.
+* In the ported Worker, `currentUser` selects `0 AS is_admin`, so the
+  last-admin check inside account deletion is inactive for that returned
+  user; it is not represented as an effective safeguard. For mounted logout,
+  the mount can revoke sessions before delegation, but malformed JSON may
+  return 400 before the Worker reaches cookie clearing. The register records
+  both boundaries without assuming successful logout or deletion.
+* System/data owners, current client populations, authoritative requirement
+  mappings and route/integration inventory attestations remain unverified.
+  The independent evidence verifier and trust-root design remains an owner
+  decision and independent-review item, not self-approval.
+
+#### Local validation and limitations
+
+Node `v22.23.5`; commands ran as precommit measurements based on B01 HEAD
+with the B02 documentation changes, **not on an exact committed B02 head**:
+
+* `/usr/local/bin/node --test tests/node/feature-dispositions.test.mjs tests/node/site-gate.test.mjs tests/enrollment-wiring.test.mjs tests/node/j14-household-beneficiary-contract.test.mjs`:
+  41 passed, 0 failed, 0 skipped.
+* `/usr/local/bin/node --test tests/broadcast-ui-wiring.test.mjs tests/fulfillment-release-wiring.test.mjs tests/offer-intent-ui-wiring.test.mjs tests/workforce-ui-wiring.test.mjs tests/node/entry-journey-j1-j2.test.mjs tests/node/ui-auth-convergence.test.mjs tests/node/ui-guest-shell.test.mjs tests/node/ui-member-links.test.mjs tests/node/ui-no-internal-copy.test.mjs tests/node/ui-preview-privilege-boundary.test.mjs tests/node/ui-source-backlog.test.mjs`:
+  42 passed, 0 failed, 0 skipped.
+* The first test command above with `tests/node/club-bridge.test.mjs`
+  additionally included: 41 passed, 1 test file failed to load because `pg` was absent,
+  0 skipped. The bridge suite requires a PostgreSQL connection allowed to
+  create and drop a scratch database; no database was accessed or provisioned.
+* The survey characterization test was not run; its loader creates temporary
+  files with `mkdtempSync`. The `site-gate.test.mjs` run used temporary files.
+  No assertion about PostgreSQL availability or survey runtime behavior follows.
+* `PATH=/usr/local/bin:/usr/bin:/bin npm run features:check`: exit 1 as
+  expected for incomplete coverage; the report has zero structural errors.
+* No CodeQL run for these documentation-only edits; no Actions approval,
+  hosted verification or independent review is claimed.
 
 ### WFC-CONS-005A B01 — shallow Node API inventory
 
