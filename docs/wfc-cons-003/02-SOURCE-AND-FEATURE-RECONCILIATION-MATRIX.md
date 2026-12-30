@@ -192,6 +192,30 @@ authority. All fifteen remain unresolved in the independent checker.
 | `api/offer-intent-purge.js` | `scripts/run-offer-intent-purge.mjs` calls the route; `config/jobs.json` names it. | Verify scheduler deployment and retention authority independently; no purge is authorized here. |
 | `api/offer-intent-summary.js` | `tests/node/offer-intent-summary.test.mjs` imports the handler; no literal operational call found in scope. | Establish intended consumer, privacy decision and accountable owner. |
 
+#### Orphan review: candidates 26–40
+
+The same bounded literal search was performed at `7c4bbc3`. All fifteen remain
+unresolved in the checker pending independent evidence. These references do not
+authorize provider calls, campaigns, configuration changes or deployment.
+
+| Candidate | Source observation | Open decision/evidence |
+|---|---|---|
+| `api/offer-intent-verify.js` | `public/offer-intent.js` calls the route through `send`. | Verify intended consumer and privacy/retention authority. |
+| `api/offer-intent.js` | `public/offer-intent.js` calls the route through `send`. | Verify intended consumer; interest is not a commitment. |
+| `api/offer-view.js` | `public/offer-intent.js` calls the route through `send`. | Verify intended consumer and measurement/privacy authority. |
+| `api/paystack-rehearsal.js` | `scripts/test-paystack-provider-rehearsal.mjs` contains a deployment-targeted rehearsal call. | A script is not evidence that it ran or that live transactions are authorized. |
+| `api/preview-session.js` | `public/auth.js` calls the route through `originalFetch`. | Verify intended Preview consumer and exact-release isolation. |
+| `api/process-payment-deadlines.js` | `tests/node/j22-j24-qualified-demand-policy.test.mjs` inspects the handler; no literal operational call found in scope. | Establish scheduler/consumer, authority and durable recovery evidence. |
+| `api/product-request-survey.js` | `tests/node/business-logic-v2-a8-survey-noncommitment.test.mjs` imports and inspects the handler; no literal operational call found in scope. | Establish the UC-14 consumer; this is distinct from the acquisition Worker. |
+| `api/promotion-compliance.js` | `public/governed-fetch-extension.js` lists the route for its bridge; listing is not a call. | Establish intended consumer and promotion authority. |
+| `api/qualified-demand.js` | `tests/node/j22-j24-qualified-demand-policy.test.mjs` inspects the handler; no literal operational call found in scope. | Establish consumer and exact-release qualification/reversal evidence. |
+| `api/support-case-transition.js` | `tests/node/business-logic-v2-a10-support-transition.test.mjs` inspects the handler; no literal operational call found in scope. | Establish intended support consumer and durable lifecycle evidence. |
+| `api/support-case.js` | `tests/node/business-logic-v2-a10-support-case.test.mjs` inspects the handler; no literal operational call found in scope. | Establish intended support consumer and durable lifecycle evidence. |
+| `api/system-service-settings.js` | `public/service-settings.js` contains route calls. | Verify intended consumer and independent configuration-control evidence; no mutation is authorized by this review. |
+| `api/workforce-domains.js` | `public/workforce.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authorization evidence. |
+| `api/workforce-tasks.js` | `public/workforce.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authorization evidence. |
+| `api/workforce-teams.js` | `public/workforce.js` calls the route through an `api` wrapper. | Verify intended consumer and independent authorization evidence. |
+
 The first business-logic-v2 sub-batch processed nine of eighteen paths:
 registered rose from 732 to 741, unmapped fell from 46 to 37, and exclusions
 stayed zero. All nine retain unresolved requirement authority and system/data
