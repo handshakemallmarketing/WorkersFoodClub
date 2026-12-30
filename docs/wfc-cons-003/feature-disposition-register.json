@@ -3,6 +3,82 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "docs/traceability/SW0-RC2A-durable-explicit-lineage.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records explicit per-input and per-output quantities and bounded physical lineage conservation.",
+      "actor": "Lineage reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical bounded lineage review.", "consumer": "Reviewers of the lineage implementation and database tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Claims closure of one lineage blocker for the new boundary, not universal future transformation conformance or resolution of title/risk policy.",
+      "evidence": ["docs/traceability/SW0-RC2A-durable-explicit-lineage.json", "packages/lineage/src/index.ts", "packages/durability/sql/004_physical_lineage.sql", "tests/node/sw0-rc2a.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC2B-exit-criteria.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Title and risk are independent; policy must be versioned and ratified by effective authority.", "actor": "Transfer-policy and release reviewers; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical policy-mechanism exit criteria.",
+      "consumer": "Reviewers of the related transfer-policy slice.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Explicitly retains the external legal/contract policy gate; an executable mechanism is not the policy content.",
+      "evidence": ["docs/traceability/SW0-RC2B-exit-criteria.json", "docs/traceability/SW0-RC2B-title-risk-policy.json", "tests/node/sw0-rc2b.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC2B-review-notes.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Calls for falsification of authority-bounded, transaction-specific title/risk rules.", "actor": "Transfer-policy reviewer; current owners unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical review instructions.",
+      "consumer": "Independent RC3 reviewers.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Explicitly says test fixture policy is not production legal content and requires separate review.",
+      "evidence": ["docs/traceability/SW0-RC2B-review-notes.md", "docs/traceability/SW0-RC2B-title-risk-policy.json", "docs/traceability/SW0-RC3-independent-review.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC2B-title-risk-policy.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Title and risk depend on separately governed transaction-specific policy versions; no universal transfer timestamp is inferred.",
+      "actor": "Transfer-policy and legal decision reviewers; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical executable-policy mechanism.", "consumer": "Reviewers of the transfer package and its tests.",
+      "effects": "Documentation only; no legal policy is ratified by this inventory.", "disposition": "KEEP",
+      "rationale": "Distinguish the claimed mechanism from external legal content; the later RC3 review found an authority verification blocker and RC3A records remediation.",
+      "evidence": ["docs/traceability/SW0-RC2B-title-risk-policy.json", "packages/transfer/src/index.ts", "tests/node/sw0-rc2b.test.mjs", "docs/traceability/SW0-RC3-independent-review.json", "docs/traceability/SW0-RC3A-remediation.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC2C-end-to-end-adversarial-proof.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records a bounded cross-module proof of commitment, fulfillment, remedy, title/risk and savings seams.",
+      "actor": "Conformance reviewer; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical in-memory vertical slice.", "consumer": "Reviewers of the cited end-to-end and constituent tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact does not assert production legal terms, replace PostgreSQL durability proofs or claim universal green status.",
+      "evidence": ["docs/traceability/SW0-RC2C-end-to-end-adversarial-proof.json", "tests/node/sw0-rc2c.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC3-independent-review.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Records NO_GO for the reviewed historical head despite passing tests.", "actor": "Historical independent reviewer; current decision owner unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical review of the commit named in the artifact.",
+      "consumer": "Reviewers of the later remediation and independent rereview.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "Preserves findings on concurrent durable claims and authority verification; later remediation claims do not erase this review.",
+      "evidence": ["docs/traceability/SW0-RC3-independent-review.json", "docs/traceability/SW0-RC3A-remediation.json", "docs/traceability/SW0-RC3R-independent-rereview.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC3A-remediation.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Documents bounded remediation of claim ownership and transfer-policy authority verification.",
+      "actor": "Durability and authority reviewers; current owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Historical remediation record.", "consumer": "Reviewers of cited adapter and transfer tests.",
+      "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The artifact explicitly states it is not a release decision and calls for independent rereview.",
+      "evidence": ["docs/traceability/SW0-RC3A-remediation.json", "packages/durability/src/postgres.ts", "packages/transfer/src/index.ts", "tests/node/sw0-rc2b.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/traceability/SW0-RC3R-independent-rereview.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Reports bounded closure and a historical kernel-freeze decision, not a production launch.", "actor": "Historical independent reviewer; current decision owner unresolved.",
+      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Historical rereview of the named commit.",
+      "consumer": "Reviewers of the kernel baseline and external policy gates.", "effects": "Documentation only.", "disposition": "KEEP",
+      "rationale": "The reported GO is scoped to a historical kernel and leaves legal/contract content as a production gate; it is not independent acceptance of this register.",
+      "evidence": ["docs/traceability/SW0-RC3R-independent-rereview.json", "docs/traceability/SW0-RC3-independent-review.json", "docs/traceability/SW0-RC3A-remediation.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "docs/traceability/SW0-12B-postgres-durable-adapter.json", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "Records a serializable adapter contract with idempotency ownership and lease takeover.", "actor": "Durability reviewer; actual owners unresolved.",
