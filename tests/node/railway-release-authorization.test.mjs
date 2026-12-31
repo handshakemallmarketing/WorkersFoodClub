@@ -51,9 +51,29 @@ test('Railway release workflows fail closed when their expected replacement comm
   assert.throws(
     () => assertNoRetiredProviderOperations({
       filename: 'railway-production-access-containment.yml',
-      source: 'on: workflow_dispatch\njobs:\n  contain:\n    steps: []\n',
+      source: 'on:\n  workflow_dispatch:\njobs:\n  contain:\n    steps: []\n',
     }),
     /RAILWAY_RELEASE_COMMANDS_UNVERIFIED/,
+  );
+});
+
+test('manual Railway containment is not mistaken for an automatic recovery guard', () => {
+  assert.throws(
+    () => assertNoRetiredProviderOperations({
+      filename: 'railway-production-access-containment.yml',
+      source: [
+        'on:',
+        '  workflow_run:',
+        'jobs:',
+        '  contain:',
+        '    steps:',
+        '      - name: Show target',
+        '        run: node scripts/railway-release-control.mjs dry-run',
+        '      - name: Contain',
+        '        run: node scripts/railway-release-control.mjs contain',
+      ].join('\n'),
+    }),
+    /RAILWAY_RELEASE_TRIGGERS_UNVERIFIED/,
   );
 });
 
@@ -62,8 +82,15 @@ test('retired-provider wording and safety denylists are not provider operations'
     filename: 'railway-production-access-containment.yml',
     source: [
       '# The retired provider is not supported; reject *.vercel.app targets.',
-      'run: node scripts/railway-release-control.mjs dry-run',
-      'run: node scripts/railway-release-control.mjs contain',
+      'on:',
+      '  workflow_dispatch:',
+      'jobs:',
+      '  contain:',
+      '    steps:',
+      '      - name: Show target',
+      '        run: node scripts/railway-release-control.mjs dry-run',
+      '      - name: Contain',
+      '        run: node scripts/railway-release-control.mjs contain',
     ].join('\n'),
   }));
   assert.doesNotThrow(() => assertNoRetiredProviderOperations({

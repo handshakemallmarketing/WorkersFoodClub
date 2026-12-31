@@ -43,6 +43,12 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
 
   const expectedCommands = RAILWAY_RELEASE_COMMANDS.get(filename);
   if (!expectedCommands) return;
+  const triggerBlock = source.match(/^on:[ \t]*\n([\s\S]*?)(?=^[A-Za-z_][A-Za-z0-9_-]*:[ \t]*(?:#.*)?$)/m)?.[1] ?? '';
+  const configuredEvents = [...triggerBlock.matchAll(/^[ \t]{2}([A-Za-z_][A-Za-z0-9_-]*):/gm)]
+    .map((match) => match[1]);
+  if (configuredEvents.length !== 1 || configuredEvents[0] !== 'workflow_dispatch') {
+    throw new Error(`RAILWAY_RELEASE_TRIGGERS_UNVERIFIED:${filename}`);
+  }
   const actualCommands = [...source.matchAll(/^\s*run:\s*(.*?)\s*$/gm)].map((match) => match[1]);
   if (actualCommands.length !== expectedCommands.length
       || expectedCommands.some((command, index) => actualCommands[index] !== command)) {
