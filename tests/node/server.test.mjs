@@ -16,6 +16,7 @@ writeFileSync(path.join(apiDir, 'db-health.js'), 'export default (req,res)=>res.
 writeFileSync(path.join(apiDir, 'echo.js'), 'export default (req,res)=>res.status(200).json({body:req.body});');
 writeFileSync(path.join(apiDir, 'boom.js'), 'export default async()=>{throw new Error("boom")};');
 writeFileSync(path.join(apiDir, 'raw.js'), 'export const config={api:{bodyParser:false}};export default async(req,res)=>{const c=[];for await(const x of req)c.push(x);res.status(200).json({raw:Buffer.concat(c).toString("utf8")});};');
+writeFileSync(path.join(apiDir, 'unregistered.js'), 'globalThis.__unregisteredCapabilityInvoked=true;export default (req,res)=>res.status(200).json({ok:true});');
 const rewrites = [{ source: '/join', destination: '/join.html' }, { source: '/api/build-info', destination: '/api/db-health?probe=build-info' }];
 
 async function call(url, { env = { APP_ENV: 'production' }, method = 'GET', body, headers = {} } = {}) {
@@ -39,6 +40,14 @@ test('rewrites to an API route keep the destination query', async () => {
 });
 test('unknown API names and traversal paths serve nothing', async () => {
   for (const url of ['/api/nope', '/../lib/x.js', '/%2e%2e%2flib%2fx.js', '/api/../server/index']) assert.equal((await call(url)).status, 404, url);
+});
+test('a filesystem-discovered but unregistered API handler is denied before invocation', async () => {
+  delete globalThis.__unregisteredCapabilityInvoked;
+  assert.equal((await call('/api/unregistered')).status, 404);
+  assert.equal(globalThis.__unregisteredCapabilityInvoked, undefined);
+});
+test('an unregistered method is rejected before the existing handler runs', async () => {
+  assert.equal((await call('/api/echo', { method: 'DELETE' })).status, 405);
 });
 test('odd paths get a clean answer, not a 500', async () => {
   assert.equal((await call('//')).status, 404);
