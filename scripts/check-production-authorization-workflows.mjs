@@ -19,6 +19,37 @@ export const PRODUCTION_MUTATION_WORKFLOW_ALLOWLIST = new Set([
   'rc3-residual-binding-deny-rehearsal.yml',
 ]);
 
+const RAILWAY_RELEASE_COMMANDS = new Map([
+  ['railway-production-access-containment.yml', [
+    'node scripts/railway-release-control.mjs dry-run',
+    'node scripts/railway-release-control.mjs contain',
+  ]],
+  ['railway-identity-config-preflight.yml', [
+    'node scripts/railway-release-control.mjs require-names',
+  ]],
+]);
+
+const RETIRED_PROVIDER_OPERATIONS = [
+  /\bVERCEL_[A-Z0-9_]+\b/,
+  /\b(?:npx\s+)?vercel\s+(?:pull|build|deploy|env|curl|link|redeploy)\b/i,
+  /https?:\/\/api\.vercel\.com(?:\/|\b)/i,
+  /\b(?:wait-for-vercel-status|test-paystack-provider-rehearsal|test-production-access-rollback|test-production-identity-rehearsal)\.(?:mjs|cjs|js)\b/i,
+];
+
+export function assertNoRetiredProviderOperations({ filename, source }) {
+  if (RETIRED_PROVIDER_OPERATIONS.some((pattern) => pattern.test(source))) {
+    throw new Error(`RETIRED_PROVIDER_OPERATION_IN_RAILWAY_WORKFLOW:${filename}`);
+  }
+
+  const expectedCommands = RAILWAY_RELEASE_COMMANDS.get(filename);
+  if (!expectedCommands) return;
+  const actualCommands = [...source.matchAll(/^\s*run:\s*(.*?)\s*$/gm)].map((match) => match[1]);
+  if (actualCommands.length !== expectedCommands.length
+      || expectedCommands.some((command, index) => actualCommands[index] !== command)) {
+    throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
+  }
+}
+
 export function mainPushTrigger(source) {
   const normalizedSource = source.replace(/^(?:'on'|"on"):/gm, 'on:');
   const inlineOn = normalizedSource.match(/^on:[ \t]*(.+)$/m)?.[1]?.trim() ?? '';
@@ -79,6 +110,9 @@ export function railwayAuthorizationWriter(source) {
 }
 
 export function assertSafeWorkflow({ filename, source, governedSha }) {
+  if (RAILWAY_RELEASE_COMMANDS.has(filename)) {
+    assertNoRetiredProviderOperations({ filename, source });
+  }
   if (railwayAuthorizationWriter(source)) {
     throw new Error(`RAILWAY_AUTHORIZATION_WRITE_FORBIDDEN:${filename}`);
   }
@@ -158,6 +192,11 @@ export async function checkProductionAuthorizationWorkflows(root = process.cwd()
   const workflowFiles = (await readdir(workflowDirectory))
     .filter((filename) => filename.endsWith('.yml') || filename.endsWith('.yaml'))
     .sort();
+  for (const filename of RAILWAY_RELEASE_COMMANDS.keys()) {
+    if (!workflowFiles.includes(filename)) {
+      throw new Error(`RAILWAY_RELEASE_WORKFLOW_MISSING:${filename}`);
+    }
+  }
   if (workflowFiles.includes(REMOVED_AUTOMATIC_SYNC)) {
     throw new Error(`AUTOMATIC_PRODUCTION_SHA_SYNC_FORBIDDEN:${REMOVED_AUTOMATIC_SYNC}`);
   }
@@ -165,6 +204,13 @@ export async function checkProductionAuthorizationWorkflows(root = process.cwd()
   for (const filename of workflowFiles) {
     const source = await readFile(path.join(workflowDirectory, filename), 'utf8');
     assertSafeWorkflow({ filename, source, governedSha });
+    if (RAILWAY_RELEASE_COMMANDS.has(filename)) {
+      const releaseControl = await readFile(path.join(root, 'scripts/railway-release-control.mjs'), 'utf8');
+      assertNoRetiredProviderOperations({
+        filename: 'scripts/railway-release-control.mjs',
+        source: releaseControl,
+      });
+    }
   }
   return { workflowCount: workflowFiles.length, governedSha };
 }
