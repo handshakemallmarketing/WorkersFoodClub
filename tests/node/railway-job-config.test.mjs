@@ -48,8 +48,17 @@ test('L1 scheduler inventory distinguishes declared application jobs from event-
   const workflows = readdirSync(new URL('../../.github/workflows/', import.meta.url)).filter(p => /\.ya?ml$/.test(p));
   assert.ok(workflows.length > 0);
   for (const workflow of workflows) {
-    // No scheduled GitHub workflow at this baseline. Recognize quoted/inline YAML keys as well.
-    assert.doesNotMatch(source(`.github/workflows/${workflow}`), /(?:^|[\s{[,])["']?schedule["']?\s*(?::|[,\]])/m, workflow);
+    // Owner-authorized read-only engineering heartbeat is the sole schedule exception.
+    // It is not an application job; a new schedule still requires reconciliation.
+    const content = source(`.github/workflows/${workflow}`);
+    if (workflow === 'engineering-heartbeat.yml') {
+      assert.match(content, /schedule:\s*\n\s*- cron: '15 \* \* \* \*'/);
+      assert.match(content, /permissions:\s*\n\s+contents: read\s*\n\s+actions: read\s*\n\s+pull-requests: read\s*\n\s+issues: read/);
+      assert.doesNotMatch(content, /:\s*write\b|secrets\.|pull_request_target|environment:|(?:run|uses):[^\n]*(?:railway|cloudflare|deploy)|workflow_run:/i);
+      assert.match(content, /run: node scripts\/engineering-heartbeat\.mjs/);
+    } else {
+      assert.doesNotMatch(content, /(?:^|[\s{[,])["']?schedule["']?\s*(?::|[,\]])/m, workflow);
+    }
   }
   assert.match(source('.github/workflows/production-access-v2-recovery-guard.yml'), /workflow_run:/);
   assert.match(source('.github/workflows/railway-production-access-containment.yml'), /workflow_dispatch:/);
@@ -64,3 +73,4 @@ test('L1 evidence register expressly preserves unknown provider ownership and re
   for (const name of ['membership-renewal-cron', 'offer-intent-purge', 'backup/run.sh', 'backup/check.sh', 'backup/d1.sh', 'packages/communications/src/scheduler.ts', 'production-access-v2-recovery-guard.yml', 'railway-production-access-containment.yml']) assert.ok(doc.includes(name), name);
   for (const label of ['#202', '#204', '#233', 'UNKNOWN — not freshly verified', 'NOT CERTIFIED']) assert.ok(doc.includes(label), label);
 });
+
