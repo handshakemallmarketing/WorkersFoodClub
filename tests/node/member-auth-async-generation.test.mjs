@@ -172,3 +172,17 @@ test('member page header does not race the member-auth owner with a second cooki
   vm.runInNewContext(nav, { document, location: { pathname: '/app', origin: 'https://example.invalid' }, window: { FoodClubAuth: {} }, fetch: () => { calls++; return Promise.resolve(json({ user: {} })); } });
   assert.equal(calls, 0);
 });
+
+test('pickup-code request uses current canonical member bearer and never sends a guest credential', async () => {
+  const seen=[];
+  const h=harness((path,bearer)=>{
+    if(path==='/api/fulfillment-release-code'){seen.push(bearer);return json({ok:!!bearer},bearer?200:403);}
+  });
+  await h.start('A');
+  await h.window.fetch('/api/fulfillment-release-code',{method:'POST'});
+  await h.auth.signOut();
+  await h.window.fetch('/api/fulfillment-release-code',{method:'POST'});
+  await h.start('B');
+  await h.window.fetch('/api/fulfillment-release-code',{method:'POST'});
+  assert.deepEqual(seen,['Bearer wfc_A',null,'Bearer wfc_B']);
+});

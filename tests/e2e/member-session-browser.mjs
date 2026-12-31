@@ -69,6 +69,13 @@ try {
   assert.deepEqual([...new Set([...seen('/api/member-orders'), ...seen('/api/member-notifications')])], [200], 'orders and notifications answer 200 for the member session');
   assert.equal(calls.filter((c) => c === '/api/club-session-end' || c === '/api/member-session-end').length, 0, 'nothing ended the session');
   assert.equal(await clubState(page), 'ok'); assert.equal(await page.evaluate(() => document.body.dataset.authState), 'verified');
+  // Feature preservation: real canonical session exposes the former member workspace, not just club profile pages.
+  for (const selector of ['[data-view="orders"]', '[data-view="notifications"]', '#membership-link', '#household-link', '#auth-chip']) {
+    await page.locator(selector).waitFor({ state: 'visible' });
+  }
+  await page.locator('[data-view="orders"]').click();
+  assert.equal(await page.locator('#orders').isVisible(), true, 'member can reach the canonical order history');
+  await page.locator('[data-view="dashboard"]').click();
   ok('orders and notifications are accepted for the signed-in member and the session stays open');
   // an endpoint refusing this credential (401 that is not about the session) neither ends the session nor lets the request through
   await page.route('**/api/member-orders', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"TOKEN_INVALID"}' }));
@@ -94,6 +101,10 @@ try {
   await page.goto(h.base + '/app'); await page.waitForFunction(() => document.body.dataset.clubSession === 'ok');
   await page.locator('#auth-chip').click(); await page.getByRole('button', { name: 'Sign out' }).click();
   await page.waitForFunction(() => document.body.dataset.clubSession === 'none');
+  assert.equal(await page.locator('[data-view="orders"]').isVisible(), false);
+  assert.equal(await page.locator('[data-view="notifications"]').isVisible(), false);
+  assert.equal(await page.locator('#membership-link').count(), 0);
+  assert.equal(await page.locator('#household-link').count(), 0);
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).user), null, 'club cookie no longer signs anyone in');
   assert.notEqual((await page.request.get(h.base + '/account', { maxRedirects: 0 })).status(), 200, '/account refuses a signed-out browser'); assert.doesNotMatch(await signedInAs(page), nameOf(1));
   assert.equal((await h.db.query(`SELECT count(*)::int n FROM member_session WHERE membership_id='${mid(1)}' AND state='ACTIVE' AND expires_at>now() AND session_id<>'member-session:${sha(fixtureToken[1] || 'none')}'`)).rows[0].n, 0, 'the canonical member session is revoked');

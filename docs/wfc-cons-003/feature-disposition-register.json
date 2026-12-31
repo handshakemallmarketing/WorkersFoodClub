@@ -13963,6 +13963,85 @@
         "docs/remediation/CREDIT-REPAYMENT-ALLOCATION.md",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml"
       ]
+    },
+    {
+      "path": ".github/workflows/member-workspace-fixture-browser.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "M05 enterprise feature preservation; source-level evidence only; no policy ratification.",
+      "actor": "Repository contributor, reviewer or test runner.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation or isolated local/CI fixture execution.",
+      "consumer": "GitHub Actions on workspace UI changes",
+      "effects": "Runs browser fixture suite with isolated loopback server and synthetic API answers; no provider or production data.",
+      "disposition": "KEEP",
+      "rationale": "New recovery evidence/test surface; no independent authority or operational reachability certification inferred.",
+      "evidence": [
+        ".github/workflows/member-workspace-fixture-browser.yml",
+        "docs/consolidation/ENTERPRISE-WORKSPACE-RECOVERY-EVIDENCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "docs/consolidation/ENTERPRISE-WORKSPACE-RECOVERY-EVIDENCE.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "M05 enterprise feature preservation; source-level evidence only; no policy ratification.",
+      "actor": "Repository contributor, reviewer or test runner.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation or isolated local/CI fixture execution.",
+      "consumer": "M05 maintainers and reviewers",
+      "effects": "Documents historical source, regression evidence and continuation; no operational mutation.",
+      "disposition": "KEEP",
+      "rationale": "New recovery evidence/test surface; no independent authority or operational reachability certification inferred.",
+      "evidence": [
+        "docs/consolidation/ENTERPRISE-WORKSPACE-RECOVERY-EVIDENCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "tests/e2e/member-workspace-fixture-browser.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "M05 enterprise feature preservation; source-level evidence only; no policy ratification.",
+      "actor": "Repository contributor, reviewer or test runner.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation or isolated local/CI fixture execution.",
+      "consumer": "member-workspace-fixture-browser workflow",
+      "effects": "Real Chromium UI with synthetic fixture responses; not hosted/backend certification.",
+      "disposition": "KEEP",
+      "rationale": "New recovery evidence/test surface; no independent authority or operational reachability certification inferred.",
+      "evidence": [
+        "tests/e2e/member-workspace-fixture-browser.mjs",
+        "docs/consolidation/ENTERPRISE-WORKSPACE-RECOVERY-EVIDENCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "tests/node/member-workspace-recovery.test.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "M05 enterprise feature preservation; source-level evidence only; no policy ratification.",
+      "actor": "Repository contributor, reviewer or test runner.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation or isolated local/CI fixture execution.",
+      "consumer": "test:kernel Node test pattern",
+      "effects": "Local synthetic DOM and deferred responses; no real data or funds.",
+      "disposition": "KEEP",
+      "rationale": "New recovery evidence/test surface; no independent authority or operational reachability certification inferred.",
+      "evidence": [
+        "tests/node/member-workspace-recovery.test.mjs",
+        "docs/consolidation/ENTERPRISE-WORKSPACE-RECOVERY-EVIDENCE.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     }
   ],
   "capabilities": [
