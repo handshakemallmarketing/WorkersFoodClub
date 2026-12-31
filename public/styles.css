@@ -3,3 +3,6 @@
 @media(max-width:1000px){.wf-layout{grid-template-columns:1fr}.wf-roster{max-height:300px}.wf-domain-grid{grid-template-columns:1fr}}@media(max-width:900px){.app-shell{grid-template-columns:1fr}.sidebar{min-height:auto;padding:18px}.sidebar nav{grid-template-columns:repeat(7,max-content);overflow-x:auto}.sidebar-footer{display:none}.topbar,.wf-toolbar,.wf-matrix-head{align-items:flex-start;flex-direction:column}.hero-card,.grid.three,.grid.two{grid-template-columns:1fr}main{padding:22px}.hero-card h2{font-size:30px}}.intent-box{margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.intent-count{font-size:13px;color:var(--muted)}.intent-form{display:grid;gap:10px;margin-top:10px;max-width:340px}.intent-field{display:grid;gap:4px;font-size:13px;font-weight:700}.intent-field input{padding:9px 10px;border:1px solid var(--line);border-radius:8px}.intent-message{margin:0;font-size:13px;color:var(--muted)}
 
 @media(max-width:900px){.app-shell{grid-template-columns:minmax(0,1fr)}main{min-width:0}.env-badges{flex-wrap:wrap;max-width:100%}.sidebar nav{max-width:100%}}
+
+/* The member workspace must honor contextual visibility, even when its controls have author display rules. */
+.app-shell [hidden]{display:none!important}

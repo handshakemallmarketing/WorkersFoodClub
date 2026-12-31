@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const protectedPaths=new Set(['/api/member-orders','/api/member-notifications','/api/operator-orders','/api/commit-sandbox','/api/pay-sandbox','/api/accept-fulfillment','/api/fulfillment-ready','/api/authorize-refund','/api/complete-refund']);
+  const protectedPaths=new Set(['/api/member-orders','/api/member-notifications','/api/operator-orders','/api/commit-sandbox','/api/pay-sandbox','/api/accept-fulfillment','/api/fulfillment-release-code','/api/fulfillment-ready','/api/authorize-refund','/api/complete-refund']);
   const originalFetch=window.fetch.bind(window);let identityVerified=false,memberAccess=false,accessState=null,route=null,invoice=null,applicationSubmittedAt=null;
   function pathOf(input){try{const url=typeof input==='string'?new URL(input,location.origin):input instanceof Request?new URL(input.url,location.origin):null;return url&&url.origin===location.origin?url.pathname:'';}catch{return '';}}
   window.fetch=(input,init={})=>{const path=pathOf(input);if(protectedPaths.has(path)&&!memberAccess)return Promise.resolve(new Response(JSON.stringify({ok:false,error:identityVerified?'MEMBERSHIP_REQUIRED':'AUTHENTICATION_REQUIRED'}),{status:identityVerified?403:401,headers:{'Content-Type':'application/json','X-WFC-Local-Guard':'entry-journey'}}));return originalFetch(input,init);};
@@ -14,7 +14,26 @@
     return{eyebrow:'Membership required',title:"We couldn't find an active WorkersFoodClub membership for this account.",copy:'Signing in verifies your identity, but it does not create membership or application access.',action:`<a class="primary" href="/join">Apply for membership</a> ${switchAccount}`};
   }
   function showRestrictedLanding(show){const surface=ensureRestrictedSurface();surface.hidden=!show;if(show){const state=restrictedCopy();surface.innerHTML=`<div class="hero-card"><div><p class="eyebrow">${state.eyebrow}</p><h2>${state.title}</h2><p>${state.copy}</p><div class="hero-actions">${state.action}</div></div></div>`;surface.querySelector('[data-switch-account]')?.addEventListener('click',()=>{window.FoodClubAuth?.signOut?.();showRestrictedLanding(false);document.getElementById('auth-chip')?.click();});}document.querySelectorAll('main > .view, main > header').forEach(el=>{if(show){if(!el.dataset.journeyPrevHidden)el.dataset.journeyPrevHidden=el.hidden?'1':'0';el.hidden=true;}else if(el.dataset.journeyPrevHidden){el.hidden=el.dataset.journeyPrevHidden==='1';delete el.dataset.journeyPrevHidden;}});document.querySelector('.sidebar')?.toggleAttribute('hidden',show);}
-  function convertPublicOfferActions(root=document){root.querySelectorAll?.('[data-commit-offer], [data-public-cta="true"]').forEach(button=>{if(memberAccess){if(button.dataset.publicCta==='true'){button.dataset.commitOffer='';button.textContent='Commit in sandbox';delete button.dataset.publicCta;}return;}button.removeAttribute('data-commit-offer');button.dataset.publicCta='true';button.textContent=identityVerified?'Membership required':'Sign in to order';if(button.dataset.publicCtaBound!=='true'){button.dataset.publicCtaBound='true';button.addEventListener('click',()=>document.getElementById('auth-chip')?.click());}});}
+  function convertPublicOfferActions(root=document){
+    const selector='[data-commit-offer], [data-public-cta="true"]';
+    const buttons=[...(root.matches?.(selector)?[root]:[]),...(root.querySelectorAll?.(selector)||[])];
+    for(const button of buttons){
+      if(memberAccess){
+        if(button.dataset.publicCta==='true'&&button.dataset.publicOfferId){
+          button.dataset.commitOffer=button.dataset.publicOfferId;
+          button.textContent='Commit in sandbox';delete button.dataset.publicCta;delete button.dataset.publicOfferId;
+        }
+        continue;
+      }
+      if(button.dataset.commitOffer)button.dataset.publicOfferId=button.dataset.commitOffer;
+      button.removeAttribute('data-commit-offer');button.dataset.publicCta='true';
+      button.textContent=identityVerified?'Membership required':'Sign in to order';
+      if(button.dataset.publicCtaBound!=='true'){
+        button.dataset.publicCtaBound='true';
+        button.addEventListener('click',()=>{if(!memberAccess&&button.dataset.publicCta==='true')document.getElementById('auth-chip')?.click();});
+      }
+    }
+  }
   const observer=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===Node.ELEMENT_NODE)convertPublicOfferActions(node);});
   window.addEventListener('foodclub:auth-state',event=>{identityVerified=event.detail?.identityVerified===true;memberAccess=event.detail?.memberAccessAvailable===true;accessState=event.detail?.accessState||null;route=event.detail?.route||null;invoice=event.detail?.invoice||null;applicationSubmittedAt=event.detail?.applicationSubmittedAt||null;showRestrictedLanding(identityVerified&&!memberAccess&&Boolean(route));convertPublicOfferActions();});
   document.addEventListener('DOMContentLoaded',()=>{ensureRestrictedSurface();convertPublicOfferActions();observer.observe(document.getElementById('offer-grid')||document.body,{childList:true,subtree:true});});

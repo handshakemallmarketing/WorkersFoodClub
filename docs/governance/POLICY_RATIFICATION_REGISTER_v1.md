@@ -175,3 +175,13 @@ Implementation teams must classify follow-on work as:
 4. Update the master journey truth matrix so policy-blocked journeys distinguish resolved policy authority from remaining implementation/evidence gaps.
 5. Consolidate the decision register so this ratification is a canonical indexed owner decision and stale open-policy records are superseded additively.
 6. Preserve all existing WITHHELD live-money and production-mutation boundaries unless separately authorized.
+
+## 12. Owner-ratified credit repayment integrity addendum (G04 / PR-19; 2026-12-30)
+
+System Owner instruction: "#194 policy approved", approving the six rules below as presented at PR #194 head `ec9c51e25a6e30b7b75bc98c9aecc51f614377bb`. The policy gap is CLOSED-BY-POLICY for repayment integrity, not authority to originate credit, collect or move money, activate CAGD/payroll, apply migrations to a hosted/live database, deploy, or certify release. PR-19 and PR-20 initial live-operation WITHHELD boundaries remain binding.
+
+The approval ratifies: allocation never exceeds the eligible outstanding amount; excess is refused before collection or separately accounted for as unapplied funds/refundable liability; the database enforces principal minus allocations and PAID at zero (the existing CLOSED-at-zero terminal exception in the candidate is preserved); corrections/reversals must be new compensating entries, never edits/deletions of allocations; acceleration changes state only, not balance; and receipt/evidence remains distinct from allocation.
+
+The approval does **not** choose a specific disposition for unapplied receipts (hold versus refund), authorize an actor to refund, establish compensating-entry schema/effect/reopen design, or approve a live provider/deposit/callback/reconciliation pathway or the separate claimed deposit/receivable and CAGD enrollment freezes. Those remain gated, with existing legitimate liabilities preserved. Migration 042 implements only the bounded prospective/preview allocation integrity and receipt visibility scope. Its historical SQL comment refers to the prior unratified state; bytes/checksum unchanged in this documentation update. Validate exact-head real PostgreSQL tests, current stack with #189, independent review, and WFC-BPC-001 before merge; live authority requires separate explicit approval.
+
+Source: [credit repayment allocation policy](../remediation/CREDIT-REPAYMENT-ALLOCATION.md), BLV2-DEC-051. This addendum supplements PR-19; does not repeal its live-operation withholding or PR-20.
