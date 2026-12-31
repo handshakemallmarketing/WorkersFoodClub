@@ -854,7 +854,7 @@ async function decide(env, c, body) {
 }
 __name(decide, "decide");
 async function approveClean(env, c, body) {
-  const rows = (await env.DB.prepare("SELECT id FROM responses WHERE status = 'pending' AND flags = '[]' ORDER BY id").all()).results;
+  const rows = (await env.DB.prepare("SELECT id FROM responses WHERE campaign_id = 'employee-pilot' AND status = 'pending' AND flags = '[]' ORDER BY id").all()).results;
   if (Number(body.expect) !== rows.length) return J({ error: "The number of clean responses changed. Reload and check again.", now: rows.length }, 409);
   const now3 = Math.floor(Date.now() / 1e3);
   const results = [];
@@ -875,7 +875,7 @@ async function queue(env, url) {
 __name(queue, "queue");
 async function summary(env, c) {
   const st = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM responses WHERE campaign_id = 'employee-pilot' GROUP BY status").all()).results;
-  const clean = (await env.DB.prepare("SELECT COUNT(*) AS n FROM responses WHERE status='pending' AND flags='[]'").first()).n;
+  const clean = (await env.DB.prepare("SELECT COUNT(*) AS n FROM responses WHERE campaign_id='employee-pilot' AND status='pending' AND flags='[]'").first()).n;
   const pay = (await env.DB.prepare("SELECT status, COUNT(*) AS n, COALESCE(SUM(amount_pesewas),0) AS total FROM payouts GROUP BY status").all()).results;
   const committed = pay.filter((p) => p.status !== "cancelled").reduce((a, p) => a + p.total, 0);
   const seg = (await env.DB.prepare(`SELECT COALESCE(NULLIF(c.workplace,''),'(none)') AS workplace, COALESCE(json_extract(r.answers,'$.shift'),'?') AS shift,

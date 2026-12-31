@@ -38,13 +38,14 @@
     "current": {
       "src/index.html": "bd8b9748fa1901024ae00916692e9b3dcc18132026ed7268168492d4f1edbb6d",
       "src/admin.html": "b69cabfda33fce1053f134b50514d37f7e52e16e509c32b28a205e94f01297b3",
-      "src/worker.js": "0041a438cd84b0d99f6618c2b13b4eaa5c25d86184fb1206dc50aa57ef6b9bf0"
+      "src/worker.js": "921f8f0468502a48cec20f4ac44e4f0887a469c9d371dcb19f66bdce99aab1f8"
     },
     "changes_since_baseline": [
       "DEF-CAI-08: a submission without survey_version is refused for any campaign whose survey_version is not v1.",
-      "DEF-CAI-02: CONVERSION has no default (null). The legacy segment table shows 'uncalibrated' until an operator sets a value. admin.html text and table cell updated to match."
+      "DEF-CAI-02: CONVERSION has no default (null). The legacy segment table shows 'uncalibrated' until an operator sets a value. admin.html text and table cell updated to match.",
+      "WFC-CONS-005D: the employee-pilot clean-pending count and bulk approval select only employee-pilot responses."
     ],
-    "deployed_state": "The live Worker still runs the recovered baseline, not the current files. These changes are not deployed."
+    "deployed_state": "The 2026-12-29 observation recorded the recovered baseline, not the current files. Current deployment identity and contents have not been reverified."
   },
   "not_recoverable": [
     "The original pre-bundle sources (src/worker.js, src/planning.js and any other modules). The deployed script is the esbuild output, so the repository holds the bundle.",
