@@ -15,6 +15,9 @@ try {
   let ctx = await context(); let page = await ctx.newPage();
   await page.goto(h.base + '/');
   await page.getByRole('heading', { level: 1 }).waitFor(); assert.equal(await page.locator('h1').count(), 1);
+  assert.match(await page.locator('h1').innerText(), /Stronger food purchasing power/);
+  assert.match(await page.locator('.hero p').innerText(), /greater price resilience/);
+  assert.doesNotMatch(await page.locator('.hero p').innerText(), /buys on their behalf|food-ordering platform/);
   const links = await page.locator('#wfc-site-header nav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   assert.deepEqual(links, ['/#how', '/#faq', '/prices', '/app', '/join', '/employee', '/signin']); ok('homepage: one h1 and the shared header');
   await page.locator('.hero a.btn', { hasText: 'Apply to join' }).click(); await page.waitForURL('**/join'); await page.locator('#wfc-site-header').waitFor(); await page.locator('#details-form').waitFor(); ok('Join leads to the one enrollment journey, header preserved');
