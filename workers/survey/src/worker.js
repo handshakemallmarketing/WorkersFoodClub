@@ -6,9 +6,10 @@ import html from "./index.html";
 import adminHtml from "./admin.html";
 
 // src/research.js
-var CONSENT_VERSION = "c2";
+// c3 applies to newly recorded notices only; historical c2 consent events retain their exact wording and version.
+var CONSENT_VERSION = "c3";
 var CONSENT = {
-  survey_admin: "We use your answers to plan WorkersFoodClub's online service for groceries and household items. Our hosting provider stores them for us. We do not sell them.",
+  survey_admin: "We use your answers to research household purchasing needs and plan WorkersFoodClub's member-centered food purchasing, supply and fulfilment activities. Our hosting provider stores them for us. We do not sell them.",
   airtime: "If you qualify for airtime, we give your phone number to the airtime service that sends it to you. We use it for nothing else unless you tick a box below.",
   followup: "Contact me about the groceries and household items and quantities I said I need, and about specific offers that match them.",
   marketing: "Send me ongoing offers and news from WorkersFoodClub.",
@@ -139,6 +140,7 @@ async function submitGrocery(env, body, campaign) {
   if (c.status !== "live") return json({ status: "rejected", reason: "This survey is not open yet." });
   if (body.survey_version !== c.survey_version) return json({ status: "rejected", reason: "This survey was updated. Please reload the page and start again." });
   if (body.consent_version !== CONSENT_VERSION) return json({ status: "rejected", reason: "This survey was updated. Please reload the page and start again." });
+  if (body.consents !== void 0 && (body.consents === null || typeof body.consents !== "object" || Array.isArray(body.consents) || ["followup", "marketing"].some((key) => body.consents[key] !== void 0 && typeof body.consents[key] !== "boolean") || body.consents.channels !== void 0 && (!Array.isArray(body.consents.channels) || body.consents.channels.some((channel) => !CHANNELS.includes(channel))))) return json({ status: "rejected", reason: "Please review your contact choices and try again." });
   async function finish(status, reason, flags2, extra) {
     const t = now();
     const wantsContact2 = !!(body.consents?.followup || body.consents?.marketing);
@@ -854,7 +856,7 @@ async function decide(env, c, body) {
 }
 __name(decide, "decide");
 async function approveClean(env, c, body) {
-  const rows = (await env.DB.prepare("SELECT id FROM responses WHERE status = 'pending' AND flags = '[]' ORDER BY id").all()).results;
+  const rows = (await env.DB.prepare("SELECT id FROM responses WHERE campaign_id = 'employee-pilot' AND status = 'pending' AND flags = '[]' ORDER BY id").all()).results;
   if (Number(body.expect) !== rows.length) return J({ error: "The number of clean responses changed. Reload and check again.", now: rows.length }, 409);
   const now3 = Math.floor(Date.now() / 1e3);
   const results = [];
@@ -875,7 +877,7 @@ async function queue(env, url) {
 __name(queue, "queue");
 async function summary(env, c) {
   const st = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM responses WHERE campaign_id = 'employee-pilot' GROUP BY status").all()).results;
-  const clean = (await env.DB.prepare("SELECT COUNT(*) AS n FROM responses WHERE status='pending' AND flags='[]'").first()).n;
+  const clean = (await env.DB.prepare("SELECT COUNT(*) AS n FROM responses WHERE campaign_id='employee-pilot' AND status='pending' AND flags='[]'").first()).n;
   const pay = (await env.DB.prepare("SELECT status, COUNT(*) AS n, COALESCE(SUM(amount_pesewas),0) AS total FROM payouts GROUP BY status").all()).results;
   const committed = pay.filter((p) => p.status !== "cancelled").reduce((a, p) => a + p.total, 0);
   const seg = (await env.DB.prepare(`SELECT COALESCE(NULLIF(c.workplace,''),'(none)') AS workplace, COALESCE(json_extract(r.answers,'$.shift'),'?') AS shift,

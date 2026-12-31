@@ -489,3 +489,7 @@ Then database effects J11 to J29, cleanup (`remaining 0`, `injectionObjectsRemai
 **Limits to state when reading a pass:** preview authentication stands in for the identity provider (`MEMBER_AUTH_PREVIEW_*`, `PREVIEW_API_AUTH_SECRET`); no real employee identity provider, email, payment or R2 path is exercised; the hosted run proves the candidate on the test database, not production.
 
 **Approval requested:** run this package once for the exact SHA above and report the result, whatever it is. Not requested: any merge, DNS, scheduler, production or live-environment action.
+
+## Enterprise recovery evidence boundary — 2026-12-30
+
+All earlier hosted reports above remain historical and exact-runtime-scoped. The current combined candidate is not frozen or hosted certified. #220 exact-head conformance and Production Access v2 passed; [fixture Chromium failed (0/4)](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52878365566) at shared initial CTA wait; it was an isolated HTTP fixture, not a hosted test. Require new combined exact SHA, actual Railway/Cloudflare staging runtime and migration identities, real isolated PostgreSQL and browser journeys with two members + separate employee, failure/rollback, teardown and independent review following E1–E9 in [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md). Record exact evidence without credentials, customer records or private configuration, in the exact-candidate package. Do not reuse earlier hosted results after code/config/migration changes as release evidence.

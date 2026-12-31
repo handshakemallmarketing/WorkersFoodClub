@@ -340,3 +340,13 @@ test('dispatch cannot borrow another kind of registration', async t => {
     delete globalThis.__dispatchEffects;
   }
 });
+
+test('new #194 repayment evidence handler is explicitly POST-only and preview-only', () => {
+  const path = '/api/item-credit-repayment-sandbox';
+  const dispatcher = { kind: 'handler', source: 'api/item-credit-repayment-sandbox.js' };
+  assert.equal(apiCapabilityRegistry.resolve({ path, method: 'POST', environment: 'preview', dispatcher }).ok, true);
+  assert.equal(apiCapabilityRegistry.resolve({ path, method: 'GET', environment: 'preview', dispatcher }).status, 405);
+  assert.equal(apiCapabilityRegistry.resolve({ path, method: 'POST', environment: 'production', dispatcher }).status, 503);
+  assert.equal(apiCapabilityRegistry.resolve({ path, method: 'POST', environment: 'preview',
+    dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' } }).status, 404);
+});

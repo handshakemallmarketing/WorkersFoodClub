@@ -407,3 +407,8 @@ probes.
    parent register; sensitive findings go only to an approved private channel.
    Stage 1 alone does not satisfy acceptance, authorize merge or deployment,
    or close #203.
+
+
+## Current-main integration — 31 December 2026
+
+Reconciled the new #194 preview-only repayment evidence handler with the registry: POST, preview only, direct handler dispatch; current member-session and receivable ownership checks remain unchanged. Production is denied before invoking the handler. No live financial authority is added. Preserve the four additive register rows without resurrecting removed legacy credit tests. Exact-head review and green applicable CI permit bounded source merge under the owner directive; human review is not required. Hosted route and actor certification, private ownership mapping, commercial readiness and release authorization remain distinct and open.

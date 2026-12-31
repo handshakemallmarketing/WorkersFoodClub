@@ -44,6 +44,7 @@
     { "path": "/api/item-credit-eligibility", "methods": ["GET"], "source": "api/item-credit-eligibility.js" },
     { "path": "/api/item-credit-receivables", "methods": ["GET"], "source": "api/item-credit-receivables.js" },
     { "path": "/api/item-credit-repayment", "methods": ["POST"], "source": "api/item-credit-repayment.js" },
+    {"path":"/api/item-credit-repayment-sandbox","methods":["POST"],"source":"api/item-credit-repayment-sandbox.js","environments":["preview"],"scope":"Existing active member session; caller-owned receivable verified by the handler.","activation":"preserve-existing-handler-controls","owner":"Unresolved","policy":"Existing #194 preview-only synthetic receipt evidence; no live financial authority.","consumer":"Canonical preview repayment rehearsal.","effects":"Records synthetic reconciled evidence only; no allocation or actual movement of funds.","requirement":"Credit repayment integrity; detailed requirement mapping unresolved."},
     { "path": "/api/member-auth-challenge", "methods": ["POST"], "source": "api/member-auth-challenge.js" },
     { "path": "/api/member-auth-verify", "methods": ["POST"], "source": "api/member-auth-verify.js" },
     { "path": "/api/member-notifications", "methods": ["GET"], "source": "api/member-notifications.js" },

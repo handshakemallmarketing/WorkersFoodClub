@@ -122,7 +122,7 @@ function g1Payload(overrides = {}, answerOverrides = {}) {
   return {
     campaign_id: 'employee-pilot',
     survey_version: 'g1',
-    consent_version: 'c2',
+    consent_version: 'c3',
     seconds_total: 120,
     ms_per_screen: {},
     demand: [],
@@ -158,6 +158,8 @@ test('public pages: survey, admin shell and opt-out are served; unknown paths 40
   const home = await call(env, '/');
   assert.equal(home.status, 200);
   assert.match(home.headers.get('content-type'), /text\/html/);
+  assert.match(home.text, /strengthens household food purchasing power/);
+  assert.doesNotMatch(home.text, /online service for groceries and household items/);
   const admin = await call(env, '/admin');
   assert.equal(admin.status, 200);
   assert.equal(admin.headers.get('x-robots-tag'), 'noindex');
@@ -175,7 +177,9 @@ test('/api/config: unknown campaign is 404; known campaign exposes consent texts
   assert.equal(ok.json.campaign.requires_code, true);
   assert.equal(ok.json.campaign.reward, true);
   assert.equal(ok.json.campaign.version, 'g1');
-  assert.equal(ok.json.consent.version, 'c2');
+  assert.equal(ok.json.consent.version, 'c3');
+  assert.match(ok.json.consent.texts.survey_admin, /research household purchasing needs/);
+  assert.match(ok.json.consent.texts.notice, /do not place an order/);
   assert.deepEqual(Object.keys(ok.json.consent.texts).sort(), ['airtime', 'followup', 'marketing', 'notice', 'survey_admin', 'withdraw']);
   assert.doesNotMatch(ok.text, /SYN-000|0200000/);
 });
@@ -210,6 +214,7 @@ test('submission: eligibility and honeypot rejections', async () => {
   assert.match((await send({ respondent_type: 'other' })).json.reason, /not meant for your group/);
   assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ survey_version: 'g0' }) })).json.status, 'rejected');
   assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consent_version: 'c1' }) })).json.status, 'rejected');
+  assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consent_version: 'c2' }) })).json.status, 'rejected');
   assert.equal(count(db, 'payouts'), 0);
   assert.equal(count(db, 'consents'), 0);
 });
@@ -224,12 +229,69 @@ test('submission: a clean employee response is pending, records four consent row
   assert.equal(row.flags, '[]');
   assert.equal(row.survey_version, 'g1');
   assert.equal(row.incentivized, 1);
-  assert.equal(row.consent_version, 'c2');
+  assert.equal(row.consent_version, 'c3');
   assert.equal(row.phone, PHONE);
   const purposes = db.prepare('SELECT purpose, granted, wording_version FROM consents ORDER BY id').all().map((r) => `${r.purpose}:${r.granted}:${r.wording_version}`);
-  assert.deepEqual(purposes, ['survey_admin:1:c2', 'airtime:1:c2', 'followup:0:c2', 'marketing:0:c2']);
+  assert.deepEqual(purposes, ['survey_admin:1:c3', 'airtime:1:c3', 'followup:0:c3', 'marketing:0:c3']);
   assert.equal(count(db, 'payouts'), 0, 'a submission alone must not create a reward liability');
   assert.equal(count(db, 'orders'), 0, 'a submission must not create an order');
+});
+
+test('optional marketing consent and survey answers do not determine participation reward eligibility', async () => {
+  const outcomes = [];
+  for (const marketing of [false, true]) {
+    for (const motive of ['savings', 'convenience']) {
+      const { env, db } = freshEnv();
+      const payload = g1Payload({
+        consents: { followup: false, marketing, channels: marketing ? ['sms'] : [] }
+      }, { motive });
+      const submission = await call(env, '/api/submit', { method: 'POST', body: payload });
+      assert.equal(submission.json.status, 'pending');
+      assert.equal(db.prepare('SELECT incentivized FROM responses').get().incentivized, 1);
+      assert.equal(count(db, 'payouts'), 0, 'submission alone creates no reward liability');
+      assert.equal(
+        Number(db.prepare("SELECT granted FROM consents WHERE purpose='marketing'").get().granted),
+        Number(marketing)
+      );
+
+      const approval = await call(env, '/api/admin/decide', {
+        method: 'POST', token: TOKEN, body: { ids: [1], decision: 'approve' }
+      });
+      assert.equal(approval.json.results[0].ok, true);
+      const payout = db.prepare('SELECT kind, amount_pesewas FROM payouts').get();
+      outcomes.push({ status: submission.json.status, ...payout });
+    }
+  }
+  assert.deepEqual(outcomes, Array(4).fill({ status: 'pending', kind: 'participation', amount_pesewas: 1000 }));
+});
+
+test('malformed optional consent cannot be recorded as an affirmative choice', async () => {
+  for (const consents of [
+    { marketing: 'false', followup: false, channels: ['sms'] },
+    { marketing: 1, followup: false, channels: ['sms'] },
+    { marketing: false, followup: 'false', channels: ['sms'] },
+    { marketing: false, followup: {}, channels: ['sms'] },
+    { marketing: true, followup: false, channels: { 0: 'sms' } },
+    { marketing: true, followup: false, channels: ['sms', 'invalid'] },
+    { marketing: false, followup: false, channels: null },
+    'yes',
+    []
+  ]) {
+    const { env, db } = freshEnv();
+    const res = await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consents }) });
+    assert.equal(res.json.status, 'rejected');
+    assert.equal(count(db, 'responses'), 0);
+    assert.equal(count(db, 'consents'), 0);
+    assert.equal(count(db, 'payouts'), 0);
+  }
+});
+
+test('omitted optional consent choices remain non-grants and do not prevent participation', async () => {
+  const { env, db } = freshEnv();
+  const res = await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consents: {} }) });
+  assert.equal(res.json.status, 'pending');
+  const rows = db.prepare("SELECT purpose, granted FROM consents WHERE purpose IN ('followup','marketing') ORDER BY purpose").all();
+  assert.deepEqual(rows.map((r) => `${r.purpose}:${r.granted}`), ['followup:0', 'marketing:0']);
 });
 
 test('submission: a fast completion is flagged for review; reuse of a code or a phone is rejected', async () => {
@@ -299,6 +361,73 @@ test('reward: the budget cap blocks an approval that would pass it and creates n
   assert.match(b.json.results[0].reason, /over budget/);
   assert.equal(count(db, 'payouts'), 1);
   assert.equal(db.prepare('SELECT status FROM responses WHERE id=2').get().status, 'pending');
+});
+
+test('employee-pilot clean count excludes clean pending responses in other campaigns', async () => {
+  const { env, db } = freshEnv();
+  await submitAndApprove(env);
+  db.prepare("INSERT INTO responses (ts,status,flags,code,answers,campaign_id,survey_version) VALUES (1,'pending','[]','SYN-OTHER','{}','prospect-research','g1')").run();
+  const summary = await call(env, '/api/admin/summary', { token: TOKEN });
+  assert.equal(summary.json.responses.pending, 1);
+  assert.equal(summary.json.clean_pending, 1);
+});
+
+test('bulk clean approval acts only on employee-pilot responses and checks the expected count', async () => {
+  const { env, db } = freshEnv();
+  await submitAndApprove(env);
+  db.prepare("INSERT INTO responses (ts,status,flags,code,answers,campaign_id,survey_version) VALUES (1,'pending','[]','SYN-OTHER','{}','prospect-research','g1')").run();
+
+  const post = (expect, token = TOKEN) => call(env, '/api/admin/approve-clean', {
+    method: 'POST', token, body: { expect }
+  });
+  assert.equal((await post(1, 'wrong')).status, 401);
+  assert.equal((await post(0)).status, 409);
+  assert.equal(count(db, 'payouts'), 0);
+  const approved = await post(1);
+  assert.equal(approved.status, 200);
+  assert.deepEqual(approved.json.results, [{ id: 1, ok: true }]);
+  assert.equal(db.prepare('SELECT status FROM responses WHERE id=2').get().status, 'pending');
+  assert.equal(count(db, 'payouts'), 1);
+  assert.equal((await post(1)).status, 409);
+  assert.equal(count(db, 'payouts'), 1);
+});
+
+test('approval permits the exact synthetic budget cap and rejects a zero cap', async () => {
+  for (const [budget, approved] of [['10', true], ['0', false]]) {
+    const { env, db } = freshEnv({ BUDGET_GHS: budget });
+    await submitAndApprove(env);
+    const res = await call(env, '/api/admin/decide', {
+      method: 'POST', token: TOKEN, body: { ids: [1], decision: 'approve' }
+    });
+    assert.equal(res.json.results[0].ok, approved);
+    assert.equal(count(db, 'payouts'), Number(approved));
+    assert.equal(db.prepare('SELECT status FROM responses').get().status, approved ? 'approved' : 'pending');
+  }
+});
+
+test('sequential submission and approval replays do not create duplicate reward liabilities', async () => {
+  const { env, db } = freshEnv();
+  const payload = g1Payload();
+  assert.equal((await call(env, '/api/submit', { method: 'POST', body: payload })).json.status, 'pending');
+  assert.equal((await call(env, '/api/submit', { method: 'POST', body: payload })).json.status, 'rejected');
+  assert.equal(count(db, 'payouts'), 0);
+
+  const decision = { ids: [1], decision: 'approve' };
+  assert.equal((await call(env, '/api/admin/decide', { method: 'POST', token: TOKEN, body: decision })).json.results[0].ok, true);
+  assert.equal((await call(env, '/api/admin/decide', { method: 'POST', token: TOKEN, body: decision })).json.results[0].ok, false);
+  assert.equal(count(db, 'payouts'), 1);
+});
+
+test('eligibility rejection cannot be bypassed by granting optional marketing consent', async () => {
+  const { env, db } = freshEnv();
+  const res = await call(env, '/api/submit', {
+    method: 'POST',
+    body: g1Payload({ consents: { followup: false, marketing: true, channels: ['sms'] } }, { adult: 'no' })
+  });
+  assert.equal(res.json.status, 'rejected');
+  assert.equal(db.prepare('SELECT status FROM responses').get().status, 'rejected');
+  assert.equal(count(db, 'consents'), 0);
+  assert.equal(count(db, 'payouts'), 0);
 });
 
 test('reward: the Worker only exports a CSV; it holds no payment-provider code and makes no outbound request', async () => {
@@ -382,10 +511,46 @@ test('DEF-CAI-02 fixed: no conversion factor unless the operator sets one; the s
   assert.match(adminPage, /uncalibrated/);
 });
 
+test('summary separates synthetic observed counts from uncalibrated scenario estimates', async () => {
+  const { env, db } = freshEnv();
+  db.prepare("INSERT INTO responses (ts,status,code,phone,answers,intent_score,campaign_id,survey_version) VALUES (?,?,?,?,?,?,?,?)")
+    .run(1, 'approved', 'SYN-OBSERVED', PHONE, '{"shift":"day"}', 80, 'employee-pilot', 'v1');
+  db.prepare("INSERT INTO responses (ts,status,code,phone,answers,intent_score,campaign_id,survey_version) VALUES (?,?,?,?,?,?,?,?)")
+    .run(2, 'rejected', 'SYN-REJECTED', '', '{}', null, 'employee-pilot', 'v1');
+
+  const uncalibrated = (await call(env, '/api/admin/summary', { token: TOKEN })).json;
+  assert.deepEqual(uncalibrated.responses, { approved: 1, rejected: 1 });
+  assert.equal(uncalibrated.by_campaign.filter((r) => r.campaign_id === 'employee-pilot').reduce((n, r) => n + r.n, 0), 2);
+  assert.equal(uncalibrated.conversion, null);
+  assert.equal(uncalibrated.segments[0].n, 1);
+  assert.equal(uncalibrated.segments[0].expected_weekly_orders, null);
+
+  const calibrated = (await call({ ...env, CONVERSION: '0.5' }, '/api/admin/summary', { token: TOKEN })).json;
+  assert.deepEqual(calibrated.responses, uncalibrated.responses);
+  assert.equal(calibrated.by_campaign.filter((r) => r.campaign_id === 'employee-pilot').reduce((n, r) => n + r.n, 0), 2);
+  assert.equal(calibrated.segments[0].n, 1);
+  assert.equal(calibrated.segments[0].expected_weekly_orders, 0.4);
+});
+
 test('KNOWN DEFECT DEF-CAI-09: an unknown invite code and a used invite code get different replies', async () => {
   const { env } = freshEnv();
   await submitAndApprove(env);
   const used = await call(env, '/api/submit', { method: 'POST', body: g1Payload({}, { phone_norm: PHONE2 }) });
   const unknown = await call(env, '/api/submit', { method: 'POST', body: g1Payload({}, { code: 'NOPE-9999', phone_norm: PHONE2 }) });
   assert.notEqual(used.json.reason, unknown.json.reason);
+});
+
+test('business positioning: new c3 consent is recorded without altering historical c2 wording or expanding optional grants', async () => {
+  const { env, db } = freshEnv();
+  const prior = { version: 'c2', wording: 'Original survey notice kept verbatim' };
+  db.prepare("INSERT INTO consents (response_id,purpose,granted,wording_version,wording_text,channels,source,ts,campaign_id) VALUES (999,'survey_admin',1,?,?,'[]','survey',0,'employee-pilot')").run(prior.version, prior.wording);
+  const config = await call(env, '/api/config?c=employee-pilot');
+  const reply = await call(env, '/api/submit', { method: 'POST', body: g1Payload() });
+  assert.equal(reply.json.status, 'pending');
+  const old = db.prepare('SELECT wording_version,wording_text FROM consents WHERE response_id=999').get();
+  assert.equal(old.wording_version, prior.version); assert.equal(old.wording_text, prior.wording);
+  const fresh = db.prepare("SELECT wording_version,wording_text FROM consents WHERE response_id<>999 AND purpose='survey_admin'").get();
+  assert.equal(fresh.wording_version, 'c3'); assert.equal(fresh.wording_text, config.json.consent.texts.survey_admin);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consents WHERE response_id<>999 AND purpose IN ('followup','marketing') AND granted=1").get().n, 0);
+  assert.equal(count(db, 'orders'), 0);
 });

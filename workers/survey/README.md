@@ -1,14 +1,14 @@
 # Survey Worker (`foodclub-survey`)
 
-Recovered copy of the Cloudflare Worker behind `survey.workersfoodclub.com`. It is the incoming-intelligence edge of the acquisition design in `docs/acquisition/DESIGN.md`. The Worker and its D1 database are live. This directory is a source-control record and a test fixture. **Nothing here deploys the Worker.**
+Recovered copy of the Cloudflare Worker behind `survey.workersfoodclub.com`. It gathers household demand intelligence for the member-centered food purchasing and supply-orchestration enterprise. Online ordering is a channel, not the business identity. It is the incoming-intelligence edge of the acquisition design in `docs/acquisition/DESIGN.md`. The Worker and its D1 database were observed live in December 2026; their current state has not been reverified. This directory is a source-control record and a test fixture. **Nothing here deploys the Worker.**
 
 ## Contents
 
 | Path | Purpose |
 |---|---|
-| `src/worker.js` | The deployed script (esbuild output, not minified). Two import lines differ from the deployed text; see `PROVENANCE.json`. |
-| `src/index.html` | Public survey page. Byte-identical to the deployed asset. |
-| `src/admin.html` | Admin page shell at `/admin`. It holds no data; every call needs the admin token. Byte-identical to the deployed asset. |
+| `src/worker.js` | Recovered deployed script (esbuild output, not minified), with repository-only corrections. Original deployment evidence remains in `PROVENANCE.json`. Consent c3 is for future responses; existing c2 records are not rewritten. |
+| `src/index.html` | Public survey page. The recovered baseline was byte-identical to the deployed asset; the current copy is a repository-only candidate. |
+| `src/admin.html` | Admin page shell at `/admin`. It holds no data; every call needs the admin token. The repository copy differs from the historically recovered asset. |
 | `schema/0001_baseline.sql` | D1 table and index definitions, read from `sqlite_master`. No rows. |
 | `wrangler.jsonc` | Incomplete on purpose (no database id, route or vars). |
 | `PROVENANCE.json` | Hashes, how they were checked, and what could not be recovered. |
