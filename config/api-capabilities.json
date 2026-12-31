@@ -2,6 +2,7 @@
   "version": 1,
   "baseline": "bfe8a032e366fd3fef645fc5fddce7d45aab8f8d",
   "defaultDisposition": "deny",
+  "mountDispatcher": "worker-app/mount.mjs",
   "defaults": {
     "environments": ["preview", "production"],
     "scope": "Unresolved; preserve existing source-level actor checks.",
@@ -88,10 +89,10 @@
     { "path": "/api/identity-subject", "methods": ["GET"], "source": "config/routes.json", "target": "/api/db-health", "query": { "probe": "identity-subject" } }
   ],
   "redirects": [
-    { "path": "/signup", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join" },
-    { "path": "/register", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join" },
-    { "path": "/index.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/" },
-    { "path": "/app.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/app" }
+    { "path": "/signup", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join", "status": 308 },
+    { "path": "/register", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join", "status": 308 },
+    { "path": "/index.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/", "status": 308 },
+    { "path": "/app.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/app", "status": 308 }
   ],
   "mounts": [
     { "path": "/account", "methods": ["GET", "HEAD"], "source": "worker-app/mount.mjs" },

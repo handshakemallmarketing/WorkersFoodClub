@@ -54,6 +54,7 @@ export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], ex
         effectivePath: new URL(moved.location, url).pathname,
         method: req.method,
         environment: appEnvironment(env),
+        dispatcher: { kind: 'redirect', source: 'config/routes.json', ...redirectTable.get(pathname) },
       });
       if (!decision.ok) {
         if (decision.allow?.length) res.setHeader('Allow', decision.allow.join(', '));
@@ -73,13 +74,19 @@ export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], ex
     if (isApi && !appEnvironment(env)) return refuse(res, 503, 'APP_ENV_INVALID');
     if (!(await siteGate(req, res, env))) return;
 
-    if (isApi || extension?.matches(pathname) || capabilityRegistry.isRedirect(externalPath)) {
+    const extensionMatches = Boolean(extension?.matches(pathname));
+    if (isApi || extensionMatches || capabilityRegistry.isRedirect(externalPath)) {
       const decision = capabilityRegistry.resolve({
         path: externalPath,
         effectivePath: pathname,
         query: url.searchParams,
         method: req.method,
         environment: appEnvironment(env),
+        dispatcher: extensionMatches
+          ? { kind: 'extension', source: extension.capabilitySource }
+          : isApi
+            ? { kind: 'handler', source: `api/${pathname.slice(5)}.js` }
+            : { kind: 'static' },
       });
       if (!decision.ok) {
         if (decision.allow?.length) res.setHeader('Allow', decision.allow.join(', '));
@@ -88,7 +95,7 @@ export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], ex
     }
 
     // Optional mounted app (the club site). It claims only the exact paths it lists, so nothing else changes.
-    if (extension?.matches(pathname)) { req.url = pathname + url.search; return extension.handle(req, res); }
+    if (extensionMatches) { req.url = pathname + url.search; return extension.handle(req, res); }
 
     if (isApi) {
       const name = pathname.slice(5);

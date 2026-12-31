@@ -51,7 +51,8 @@ test('aliases, all exact mounts, patterns and declared jobs have explicit regist
     configuredRedirects.map(route => route.source).sort());
   for (const route of manifest.redirects) {
     const configured = configuredRedirects.find(item => item.source === route.path);
-    assert.equal(route.target, new URL(configured.destination, 'http://localhost').pathname);
+    assert.equal(route.target, configured.destination);
+    assert.equal(route.status, configured.permanent === false ? 307 : 308);
   }
 
   const mountSource = readFileSync(path.join(repo, 'worker-app/mount.mjs'), 'utf8');
@@ -82,40 +83,45 @@ test('every registration records explicit defaults without inventing policy or o
     assert.equal(entry.owner, 'Unresolved', entry.path);
   }
   assert.equal(apiCapabilityRegistry.resolve({
-    path: '/api/member-orders', method: 'GET', environment: 'production',
+    path: '/api/member-orders', method: 'GET', environment: 'production', dispatcher: { kind: 'handler', source: 'api/member-orders.js' },
   }).ok, true);
+  assert.equal(apiCapabilityRegistry.resolve({
+    path: '/api/member-orders', method: 'GET', environment: 'production',
+  }).status, 404);
   assert.equal(apiCapabilityRegistry.resolve({
     path: '/api/build-info', effectivePath: '/api/db-health',
     query: new URLSearchParams('probe=build-info'), method: 'GET', environment: 'production',
+    dispatcher: { kind: 'handler', source: 'api/db-health.js' },
   }).ok, true);
   assert.equal(apiCapabilityRegistry.resolve({
     path: '/api/build-info', effectivePath: '/api/db-health',
     query: new URLSearchParams('probe=identity-readiness'), method: 'GET', environment: 'production',
+    dispatcher: { kind: 'handler', source: 'api/db-health.js' },
   }).status, 404);
   assert.deepEqual(apiCapabilityRegistry.resolve({
     path: '/api/not-registered', method: 'GET', environment: 'production',
   }), { ok: false, status: 404, error: 'NOT_FOUND' });
   assert.equal(apiCapabilityRegistry.resolve({
-    path: '/events/42.ics', method: 'GET', environment: 'preview',
+    path: '/events/42.ics', method: 'GET', environment: 'preview', dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' },
   }).ok, true);
   assert.equal(apiCapabilityRegistry.resolve({
-    path: '/events/not-a-number.ics', method: 'GET', environment: 'preview',
+    path: '/events/not-a-number.ics', method: 'GET', environment: 'preview', dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' },
   }).status, 404);
   assert.equal(apiCapabilityRegistry.resolve({
-    path: '/events/42.ics', method: 'POST', environment: 'preview',
+    path: '/events/42.ics', method: 'POST', environment: 'preview', dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' },
   }).status, 405);
 });
 
 function fixtureRegistry() {
   return createApiCapabilityRegistry({
-    version: 1, defaultDisposition: 'deny', defaults: standardDefaults,
+    version: 1, defaultDisposition: 'deny', mountDispatcher: 'worker-app/mount.mjs', defaults: standardDefaults,
     handlers: [
-      { path: '/api/member', methods: ['GET', 'POST'], source: 'fixture' },
-      { path: '/api/job', methods: ['GET'], source: 'fixture', kind: 'job' },
-      { path: '/api/preview-only', methods: ['GET'], source: 'fixture', environments: ['preview'] },
-      { path: '/api/pending', methods: ['GET'], source: 'fixture', activation: 'pending' },
+      { path: '/api/member', methods: ['GET', 'POST'], source: 'api/member.js' },
+      { path: '/api/job', methods: ['GET'], source: 'api/job.js', kind: 'job' },
+      { path: '/api/preview-only', methods: ['GET'], source: 'api/preview-only.js', environments: ['preview'] },
+      { path: '/api/pending', methods: ['GET'], source: 'api/pending.js', activation: 'pending' },
     ],
-    aliases: [{ path: '/api/member-alias', methods: ['GET'], source: 'fixture', target: '/api/member', query: {} }],
+    aliases: [{ path: '/api/member-alias', methods: ['GET'], source: 'config/routes.json', target: '/api/member', query: {} }],
     redirects: [],
     mounts: [{ path: '/api/mounted', methods: ['POST'], source: 'fixture' }],
     patterns: [],
@@ -152,6 +158,7 @@ test('direct, alias, mounted and job dispatch preserve existing handler checks a
   delete globalThis.__unregisteredImported;
   let mountedWrites = 0;
   const extension = {
+    capabilitySource: 'worker-app/mount.mjs',
     matches: pathname => pathname === '/api/mounted' || pathname === '/api/unregistered-mount',
     handle: async (req, res) => {
       if (req.headers.authorization !== 'employee') return res.status(403).json({ error: 'WRONG_ACTOR' });
@@ -212,7 +219,7 @@ test('direct, alias, mounted and job dispatch preserve existing handler checks a
 
 test('ambiguous registered patterns fail closed instead of selecting by declaration order', () => {
   const registry = createApiCapabilityRegistry({
-    version: 1, defaultDisposition: 'deny', defaults: standardDefaults,
+    version: 1, defaultDisposition: 'deny', mountDispatcher: 'worker-app/mount.mjs', defaults: standardDefaults,
     handlers: [], aliases: [], redirects: [], mounts: [],
     patterns: [
       { path: '/events/{id}.ics', pattern: '^/events/[0-9]+\\.ics$', methods: ['GET'], source: 'one' },
@@ -220,7 +227,7 @@ test('ambiguous registered patterns fail closed instead of selecting by declarat
     ],
   });
   assert.equal(registry.resolve({
-    path: '/events/42.ics', method: 'GET', environment: 'preview',
+    path: '/events/42.ics', method: 'GET', environment: 'preview', dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' },
   }).status, 404);
 });
 
@@ -229,25 +236,34 @@ test('dispatch cannot borrow another kind of registration', async t => {
   const apiDir = path.join(root, 'api'), publicDir = path.join(root, 'public');
   mkdirSync(apiDir); mkdirSync(publicDir);
   writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
-  for (const name of ['login', 'signup', 'member', 'job', 'pattern']) {
+  for (const name of ['login', 'signup', 'member', 'job', 'pattern', 'wild', 'retired']) {
     writeFileSync(path.join(apiDir, `${name}.js`),
       `globalThis.__dispatchImports++;export default (req,res)=>{globalThis.__dispatchEffects++;res.status(200).json({ok:true})}`);
   }
   const registry = createApiCapabilityRegistry({
-    version: 1, defaultDisposition: 'deny', defaults: standardDefaults,
+    version: 1, defaultDisposition: 'deny', mountDispatcher: 'worker-app/mount.mjs', defaults: standardDefaults,
     handlers: [
       { path: '/api/member', methods: ['GET'], source: 'api/member.js' },
       { path: '/api/job', methods: ['GET'], source: 'api/job.js', kind: 'job' },
+      { path: '/api/pattern', methods: ['GET'], source: 'api/other.js' },
+      { path: '/api/retired', methods: ['GET'], source: 'api/retired.js', activation: 'retired-tombstone' },
+      { path: '/legacy', methods: ['GET'], source: 'api/legacy.js' },
     ],
-    aliases: [{ path: '/api/alias', methods: ['GET'], source: 'config/routes.json', target: '/api/member', query: {} }],
-    redirects: [{ path: '/api/redirect', methods: ['GET'], source: 'config/routes.json', target: '/join' }],
+    aliases: [
+      { path: '/api/alias', methods: ['GET'], source: 'config/routes.json', target: '/api/member', query: {} },
+      { path: '/api/retired-alias', methods: ['GET'], source: 'config/routes.json', target: '/api/retired', query: {} },
+    ],
+    redirects: [{ path: '/go', methods: ['GET'], source: 'config/routes.json', target: '/join', status: 308 }],
     mounts: [
       { path: '/api/login', methods: ['POST'], source: 'worker-app/worker.mjs' },
       { path: '/api/signup', methods: ['*'], source: 'worker-app/mount.mjs', activation: 'retired-tombstone' },
     ],
-    patterns: [{ path: '/api/{name}', pattern: '^/api/(?:pattern|member)$', methods: ['GET'], source: 'worker-app/worker.mjs' }],
+    patterns: [{ path: '/api/{name}', pattern: '^/api/(?:pattern|member|wild)$', methods: ['GET'], source: 'worker-app/worker.mjs' }],
   });
-  const rewrites = [{ source: '/api/alias', destination: '/api/member' }];
+  const rewrites = [
+    { source: '/api/alias', destination: '/api/member' },
+    { source: '/api/retired-alias', destination: '/api/retired' },
+  ];
   const run = async (extension, url, method = 'GET', redirects = []) => {
     const server = createApp({ env: { APP_ENV: 'production' }, apiDir, publicDir, rewrites, redirects, extension, capabilityRegistry: registry });
     await new Promise(resolve => server.listen(0, resolve));
@@ -257,19 +273,37 @@ test('dispatch cannot borrow another kind of registration', async t => {
   globalThis.__dispatchImports = 0;
   globalThis.__dispatchEffects = 0;
   try {
+    await t.test('real mount-only registrations cannot authorize Node files when disabled', async () => {
+      const server = createApp({ env: { APP_ENV: 'production' }, apiDir, publicDir, rewrites: [], extension: null });
+      await new Promise(resolve => server.listen(0, resolve));
+      try {
+        for (const url of ['/api/login', '/api/signup']) {
+          assert.equal((await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method: 'POST' })).status, 404, url);
+        }
+      } finally {
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+      }
+    });
     await t.test('missing or non-claiming extension cannot dispatch mount handlers as Node files', async () => {
       for (const extension of [null, { matches: () => false, handle: () => { throw new Error('unexpected'); } }]) {
         assert.equal(await run(extension, '/api/login', 'POST'), 404);
         assert.equal(await run(extension, '/api/signup', 'POST'), 404);
+        assert.equal(await run(extension, '/api/wild'), 404);
         assert.equal(await run(extension, '/api/pattern'), 404);
       }
     });
     await t.test('extension cannot claim handler, job, or alias targets', async () => {
       const extension = { matches: () => true, handle: (_req, res) => { globalThis.__dispatchEffects++; res.end(); } };
-      for (const url of ['/api/member', '/api/job', '/api/alias']) assert.equal(await run(extension, url), 404, url);
+      for (const url of ['/api/member', '/api/job', '/api/alias', '/api/pattern']) assert.equal(await run(extension, url), 404, url);
     });
     await t.test('redirect cannot consume a handler registration', async () => {
-      assert.equal(await run(null, '/api/member', 'GET', [{ source: '/api/member', destination: '/api/member', permanent: true }]), 404);
+      assert.equal(await run(null, '/legacy', 'GET', [{ source: '/legacy', destination: '/legacy?view=1', permanent: true }]), 404);
+    });
+    await t.test('redirect destination and status must match registration', async () => {
+      assert.equal(await run(null, '/go', 'GET', [{ source: '/go', destination: '/join?view=unexpected', permanent: true }]), 404);
+      assert.equal(await run(null, '/go', 'GET', [{ source: '/go', destination: '/join', permanent: false }]), 404);
+      assert.equal(await run(null, '/go', 'GET', [{ source: '/go', destination: '/join', permanent: true }]), 308);
     });
     await t.test('extension with a different dispatcher source cannot consume a mount registration', async () => {
       const extension = {
@@ -279,6 +313,10 @@ test('dispatch cannot borrow another kind of registration', async t => {
       };
       assert.equal(await run(extension, '/api/signup', 'POST'), 404);
     });
+    await t.test('retired handler and aliases to it cannot execute', async () => {
+      assert.equal(await run(null, '/api/retired'), 404);
+      assert.equal(await run(null, '/api/retired-alias'), 503);
+    });
     await t.test('matched mount retains tombstone behavior', async () => {
       const extension = {
         capabilitySource: 'worker-app/mount.mjs',
@@ -286,6 +324,14 @@ test('dispatch cannot borrow another kind of registration', async t => {
         handle: (_req, res) => { res.writeHead(410); res.end(); },
       };
       assert.equal(await run(extension, '/api/signup', 'POST'), 410);
+    });
+    await t.test('registered pattern uses the matching extension', async () => {
+      const extension = {
+        capabilitySource: 'worker-app/mount.mjs',
+        matches: pathname => pathname === '/api/wild',
+        handle: (_req, res) => { res.writeHead(204); res.end(); },
+      };
+      assert.equal(await run(extension, '/api/wild'), 204);
     });
     assert.equal(globalThis.__dispatchImports, 0);
     assert.equal(globalThis.__dispatchEffects, 0);

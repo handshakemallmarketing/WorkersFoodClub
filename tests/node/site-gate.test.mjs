@@ -18,14 +18,14 @@ writeFileSync(path.join(apiDir, 'echo.js'), 'export default (req,res)=>res.statu
 writeFileSync(path.join(apiDir, 'membership-renewal-cron.js'), 'export default (req,res)=>res.status(200).json({ran:true});');
 const preview = { APP_ENV: 'preview', SITE_PASSWORD: 'correct horse' };
 const capabilityRegistry = createApiCapabilityRegistry({
-  version: 1, defaultDisposition: 'deny',
+  version: 1, defaultDisposition: 'deny', mountDispatcher: 'worker-app/mount.mjs',
   defaults: {
     environments: ['preview', 'production'], scope: 'synthetic fixture', activation: 'preserve-existing-handler-controls',
     owner: 'test', policy: 'test handler', consumer: 'test', effects: 'test', requirement: 'test',
   },
   handlers: [
-    { path: '/api/echo', methods: ['GET'], source: 'fixture' },
-    { path: '/api/membership-renewal-cron', methods: ['GET'], source: 'fixture', kind: 'job' },
+    { path: '/api/echo', methods: ['GET'], source: 'api/echo.js' },
+    { path: '/api/membership-renewal-cron', methods: ['GET'], source: 'api/membership-renewal-cron.js', kind: 'job' },
   ],
   aliases: [], redirects: [], mounts: [], patterns: [],
 });

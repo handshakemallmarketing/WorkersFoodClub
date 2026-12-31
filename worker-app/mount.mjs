@@ -59,5 +59,5 @@ export async function mountClub(env, { worker, employeeMode, verifyOidc } = {}) 
     try { await enforceMembership(pool, req); } catch (e) { console.error('membership check failed', { code: e?.code }); res.writeHead(503, { 'content-type': 'text/plain' }); return res.end('Please try again shortly.'); }
     return inner(req, res);
   };
-  return { matches: clubMatches, handle, close: () => pool.end() };
+  return { capabilitySource: 'worker-app/mount.mjs', matches: clubMatches, handle, close: () => pool.end() };
 }

@@ -21,19 +21,19 @@ writeFileSync(path.join(apiDir, 'unregistered.js'), 'globalThis.__unregisteredCa
 const rewrites = [{ source: '/join', destination: '/join.html' }, { source: '/api/build-info', destination: '/api/db-health?probe=build-info' }];
 const redirects = [{ source: '/signup', destination: '/join', permanent: true }];
 const capabilityRegistry = createApiCapabilityRegistry({
-  version: 1, defaultDisposition: 'deny',
+  version: 1, defaultDisposition: 'deny', mountDispatcher: 'worker-app/mount.mjs',
   defaults: {
     environments: ['preview', 'production'], scope: 'synthetic fixture', activation: 'preserve-existing-handler-controls',
     owner: 'test', policy: 'test handler', consumer: 'test', effects: 'test', requirement: 'test',
   },
   handlers: [
-    { path: '/api/db-health', methods: ['GET'], source: 'fixture' },
-    { path: '/api/echo', methods: ['GET', 'POST'], source: 'fixture' },
-    { path: '/api/boom', methods: ['GET'], source: 'fixture' },
-    { path: '/api/raw', methods: ['POST'], source: 'fixture' },
+    { path: '/api/db-health', methods: ['GET'], source: 'api/db-health.js' },
+    { path: '/api/echo', methods: ['GET', 'POST'], source: 'api/echo.js' },
+    { path: '/api/boom', methods: ['GET'], source: 'api/boom.js' },
+    { path: '/api/raw', methods: ['POST'], source: 'api/raw.js' },
   ],
-  aliases: [{ path: '/api/build-info', methods: ['GET'], source: 'fixture', target: '/api/db-health', query: { probe: 'build-info' } }],
-  redirects: [{ path: '/signup', methods: ['GET', 'HEAD'], source: 'fixture', target: '/join' }],
+  aliases: [{ path: '/api/build-info', methods: ['GET'], source: 'config/routes.json', target: '/api/db-health', query: { probe: 'build-info' } }],
+  redirects: [{ path: '/signup', methods: ['GET', 'HEAD'], source: 'config/routes.json', target: '/join', status: 308 }],
   mounts: [], patterns: [],
 });
 

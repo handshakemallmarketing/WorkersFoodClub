@@ -348,6 +348,12 @@ binding, production exact-SHA controls, site gate and scheduler checks remain
 the authorization boundary. The registry does not widen access or change
 production activation. New paths/methods require explicit registration; a
 manifest edit alone is not evidence that the route is authorized.
+The selected dispatcher must also match the registration: a redirect uses a
+redirect entry, a Node handler or job uses its registered `api/*.js` source
+(including an alias target), and mounted entries use the declared mount
+dispatcher identity. An absent, non-claiming or differently identified
+extension cannot transfer a mounted registration to Node. This identity
+binds routing configuration; it is not independent source attestation.
 
 ## Compatibility and negative test matrix
 

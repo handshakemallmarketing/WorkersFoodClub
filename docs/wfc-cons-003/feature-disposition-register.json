@@ -3,6 +3,46 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
+      "path": "config/api-capabilities.json", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Candidate dispatch registrations preserve existing controls; independent policy review is unresolved.",
+      "actor": "Registry maintainers and reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository source; deployed configuration and activation unverified.", "consumer": "Node API capability registry.",
+      "effects": "Declares routing dispositions and unresolved metadata; it does not grant authorization.",
+      "disposition": "REPAIR", "rationale": "Route, policy, requirement, ownership and consumer evidence require independent review.",
+      "evidence": ["config/api-capabilities.json", "lib/api-capability-registry.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "lib/api-capability-registry.js", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Dispatch registration checks do not replace handler authorization or approve production activation.",
+      "actor": "Node server and registry reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Node server runtime; production use unverified.", "consumer": "server/app.mjs.",
+      "effects": "Reads registration data and makes route-dispatch decisions.",
+      "disposition": "REPAIR", "rationale": "Dispatch, requirements and ownership need independent review.",
+      "evidence": ["lib/api-capability-registry.js", "server/app.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "tests/node/api-capability-registry.test.mjs", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Synthetic test results do not independently establish authorization or deployment readiness.",
+      "actor": "Local test runner; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Synthetic local fixtures and repository source.", "consumer": "Registry maintainers and independent reviewers.",
+      "effects": "Runs local assertions using synthetic fixtures.", "disposition": "REPAIR",
+      "rationale": "Coverage and unresolved requirements require independent review.",
+      "evidence": ["tests/node/api-capability-registry.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
+      "path": "docs/remediation/WFC-CONS-005C-PLAN.md", "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "policy": "Planning and source observations are not policy or ownership approval.",
+      "actor": "Remediation reviewers; system and data owners unresolved.", "system_owner": "Unresolved", "data_owner": "Unresolved",
+      "environment": "Repository planning document; deployment unverified.", "consumer": "Registry and remediation reviewers.",
+      "effects": "Documents observations, proposals and unresolved decisions.", "disposition": "REPAIR",
+      "rationale": "Independent review and requirement mapping remain open.",
+      "evidence": ["docs/remediation/WFC-CONS-005C-PLAN.md", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+    },
+    {
       "path": "scripts/discover-source-surfaces.mjs", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "WFC-CONS-005A source discovery is a bounded lexical review aid, not independent completeness evidence.",
