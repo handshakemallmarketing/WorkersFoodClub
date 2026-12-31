@@ -492,3 +492,7 @@ Willie's own account holds only an `authority:owner` grant, no membership row; r
 membership before the employee/operator path would have locked him out of the tool that manages
 authority. The employee path's own auth (fresh OIDC + `employee_session` + Owner/Admin tier
 check) is unaffected by whatever the member-sign-in fix ends up doing.
+
+## 2026-12-30 — enterprise recovery release overlay; no switch changed
+
+Owner mandates recovery of mature enterprise member and staff experience, useful Cloudflare integration and certification of the combined system before domain cutover. [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) defines release gates E1–E9, and [WFC-BPC-001](BUSINESS_PLAN_CONFORMITY.md) adds mandatory independent business-plan conformity for every PR. No existing master switch, access gate or provider authority is flipped by this instruction; no automatic activation from a merge. Combined exact candidate, actual browser/database/hosted parity, recovery/rollback, independent review and separate explicit owner release approval required. Historical statuses retain exact evidence dates. Do not rely on older activation readiness to certify changed runtime.

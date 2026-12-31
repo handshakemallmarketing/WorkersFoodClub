@@ -70,3 +70,7 @@ Kept conditional. It runs only for the paths its workflow lists, and requiring a
 | G14 independent human approval | Owner-approved exception for the #184 merge. It is not proof that an independent review took place. |
 | G17 rollback | PROVISIONAL until the documented functional rollback scenario is exercised against restored data. |
 | Main protection | NOT ACTIVE (this section). |
+
+## Owner-mandated business and enterprise release gate (2026-12-30)
+
+[WFC-BPC-001](../governance/BUSINESS_PLAN_CONFORMITY.md) is mandatory for every PR including docs, alongside engineering checks; use its exact-head/body-bound independent approval and native ruleset candidate. #219 remains a governance bootstrap candidate; do not state that the check/ruleset is enforcing main until independent review, merge, administrator activation, read-back and falsification. The [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) E1–E9 gates prevent a policy/operational downgrade or live domain move despite green CI. Preserve exact candidate release approval, deferred policy boundaries and Railway containment when retiring Vercel remnants. No bypass or self-certification.

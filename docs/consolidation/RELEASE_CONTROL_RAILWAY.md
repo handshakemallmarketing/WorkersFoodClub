@@ -26,3 +26,7 @@ The old Vercel-targeted workflows are inert (Vercel is disconnected and must not
 
 ## Needed from the owner before first use
 1. A reviewed pull request that sets the production `serviceId` and `origin` in `config/release-targets.json` (project and environment are already pinned), after the owner approves the production service. 2. The secret `RAILWAY_TOKEN` in the `production` GitHub environment, and the variable `REQUIRED_IDENTITY_VARIABLE_NAMES` (the RC3 list). 3. A supervised read-only `dry-run`, which also proves the binding queries against the live Railway schema (they are written against the public GraphQL API and exercised only against recorded fakes). Nothing here has run against Railway.
+
+## M05 integration release constraint (2026-12-30)
+
+Railway and Cloudflare are the approved platforms. #217 must complete retired-provider operational retirement only after equivalent Railway release, containment, exact SHA, authorization and default-deny behavior are tested; do not infer that historical transports prove real usage or weaken a gate to make CI green. The [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) E1–E9 and WFC-BPC-001 additionally require full enterprise parity and independent certification before live-domain cutover. No execution, deployment, auto-deploy, secrets, permission or domain changes authorized by documentation.

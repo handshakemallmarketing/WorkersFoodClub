@@ -18,3 +18,15 @@
 | O-09 | Ratify the item-credit balance rule, overpayment rule and the credit and payroll freezes | open | owner; blocks the deferred part of #163 |
 | O-10 | Disconnect the Vercel GitHub App; retire the Vercel workflows after #186 merges | open | owner (app); engineering (workflows) |
 | O-11 | Independent re-review of #186 at `19e0f4d` | requested | second reviewer |
+
+## Owner-directed enterprise recovery decisions — 2026-12-30
+
+| Decision | Status / effect |
+|---|---|
+| Recover the mature enterprise experience, integrate useful Cloudflare additions around canonical Railway application and certify before live domain cutover | Owner directed; source/test and documentation work, not release or live migration approval |
+| WFC-BPC-001 business-plan conformity for every PR alongside engineering | Owner directed; technical gate/ruleset activation and independent qualified review still pending |
+| One canonical enterprise data authority and separate employee scope; preserve valid legacy compatibility | Target integration direction; actual verified mapping, data writer reconciliation and parity pending; no new policy or identity merge |
+| Combined frozen candidate, hosted synthetic execution, restore and rollback | Pending candidate/independent review and separately authorized hosted/recovery scope |
+| Production deployment, data migration, DNS cutover, live payments/credit, sends, reward payouts, service deletion, credential/permission changes | Not granted by enterprise mandate. Separate explicit authorization required. |
+
+See [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md); keep earlier decisions and historical provenance, do not infer revocation or activation. The live domain remains untouched.

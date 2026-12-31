@@ -82,3 +82,20 @@ The live `foodclub-survey` Worker was last modified at `2026-12-29T16:17:42Z`, t
 4. Version validation and the legacy-path defect are covered by the characterization tests in the repository; their behaviour on the live script is that of recorded version 5 and has not been exercised against live data.
 
 Deployment and rollback package: not prepared in this pass. It needs the Cloudflare deploy credential and the database binding identifier, neither of which is in the repository (decision O-08).
+
+## Superseding M05 enterprise recovery snapshot — 2026-12-30 ET
+
+Current GitHub baseline verified at `bfe8a032e366fd3fef645fc5fddce7d45aab8f8d`; #186 already merged at `21c081f9`, #214 inventory merged, #201 closed (working baseline, not independent certification). Older dated statuses above and parallel historic records do not establish present readiness. Owner mandate and complete implementation/dependency/acceptance matrix: [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md). Current status **NOT CERTIFIED / NO LIVE CUTOVER**.
+
+| Scope | State at inspection | Next evidence |
+|---|---|---|
+| #202/#217 retired provider | draft; no merge | Railway parity, authorized release/containment proof |
+| #203/#216 API authority | draft; no merge | manifest and default-deny functional tests |
+| #204/#215 survey | draft; no merge | consent/policy/provenance and source/runtime reconciliation |
+| #218 business positioning | draft | business conformity review |
+| #219 governance | draft | independent digest-bound approval and exact-head CI; rule activation/read-back pending |
+| #220 workspace recovery | draft `0be642b8b5fa83853a686fe00a7f62ffd648ceef` | 29/29 focused local tests reported; exact-head conformance and Production Access v2 success; PR186-only skip; [fixture Chromium fail 0/4](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52878365566) at initial visible CTA wait; no substantive browser journey proved; rectify, rerun, independently review |
+| #205–#211 | open dependencies | prospect/consent, qualified demand, supplier/catalog/inventory, canonical multi-member checkout/settlement, deferred financial controls, duplicate retirement and commercial measures as specified in baseline |
+| #212–#213 | open | freeze combined SHA and independently certify exact staging, recovery, parity and financial/stock reconciliation |
+
+Do not duplicate #189/#194/#191/#199, repeat 780-path inventory, or start another authority. Keep distinct workstreams; next assignment after dependency/ownership check. Update this snapshot in each material increment with exact SHA and evidence. No production, live data, funds, DNS, deployment or paid overage from this documentation.

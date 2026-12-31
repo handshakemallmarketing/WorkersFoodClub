@@ -1,5 +1,7 @@
 # Consolidation: Cloudflare Worker into the main application (one repository, one Railway app)
 
+> **Current direction (2026-12-30):** The standing [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) supersedes this original branch-era execution narrative for new work. Recover the mature member/employee enterprise experience rather than reverting the public route change; integrate the useful Cloudflare services in the canonical Railway application. Read the M05 work packages, acceptance gates, business-plan conformity policy and exact-candidate package before editing. Historical source and individual hosted evidence below remain valid only at their stated baselines. Combined system NOT CERTIFIED, no live cutover.
+
 Status: **review branch, not merged, nothing in production changed.** Source inventory: [SOURCE_INVENTORY.md](SOURCE_INVENTORY.md). Feature register: [FEATURE_REGISTER.md](FEATURE_REGISTER.md). Migration: [MIGRATION.md](MIGRATION.md). Railway: [RAILWAY_READINESS.md](RAILWAY_READINESS.md). Cutover and rollback: [CUTOVER.md](CUTOVER.md).
 
 ## What this branch does

@@ -51,3 +51,7 @@ All steps use synthetic data in the isolated test environment, simulated payment
 | Payment | provider, rails, fees, who receives webhooks |
 | Credit | repayment rule ratification, refund and unapplied-funds treatment |
 | Operations | pickup versus delivery, supplier terms |
+
+## M05 enterprise recovery commercial acceptance — 2026-12-30
+
+The [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) governs E5 and K. The earlier single synthetic order outline is not an acceptable substitute for the combined two-distinct-member browser + real PostgreSQL journey. Reuse non-binding cart model and durable commands; verify authenticated capacity/quantity/terms, commitment, simulated settlement, qualified demand, supplier/quote, custody/lot and allocation, pickup, receipt/acceptance, shortfall/refund and repeat purchase with wrong actor/amount/currency, replay and concurrency denials and reconciliation. Measure first fulfilled household and repeat cohorts, matched net savings after fees, comparable specification/time/place, landed cost, margin/contribution, loss, fulfillment reliability and acquisition cost; distinguish forecasts, isolated simulation and actual evidence. Never substitute survey registrations or reward claims for paying fulfilled households. Owner-approved commercial thresholds remain private. #220 is a partial workspace correction, not evidence that checkout works. Commercial readiness remains NOT CERTIFIED; no actual funds, procurement or live communications authorized.
