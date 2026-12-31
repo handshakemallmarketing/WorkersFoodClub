@@ -24,14 +24,17 @@ test('only current genuine Codex review summary can claim clean',()=>{
 
 test('complete live read separates main/PR checks, base, draft and open issues',async()=>{
  const calls=[];
+ const repo={id:1359601712};
+ const mainRun={repository:repo,head_repository:repo,head_branch:'main',event:'push'};
+ const prRun={repository:repo,head_repository:repo,event:'pull_request',pull_requests:[{number:239,head:{sha:head,repo},base:{ref:'main',sha:main,repo}}]};
  const read=async(path)=>{
   calls.push(path);
   if(path==='/branches/main')return {commit:{sha:main},protected:false};
-  if(path.startsWith('/pulls?'))return [{number:239,draft:true,head:{sha:head},base:{ref:'main',sha:main}}];
+  if(path.startsWith('/pulls?'))return [{number:239,draft:true,head:{sha:head,repo},base:{ref:'main',sha:main,repo}}];
   if(path.startsWith('/issues?'))return [{number:200},{number:222},{number:239,pull_request:{}}];
   if(path.startsWith('/compare/'))return {status:'ahead'};
-  if(path.startsWith('/actions/runs?')&&path.includes(main))return {workflow_runs:[workflow('constitutional-conformance',main,'success',11)]};
-  if(path.startsWith('/actions/runs?')&&path.includes(head))return {workflow_runs:[workflow('constitutional-conformance',head,'success',12),workflow('business-plan-conformity',head,'success',13),workflow('PR186 isolated browser regression',head,'skipped',14)]};
+  if(path.startsWith('/actions/runs?')&&path.includes(main))return {workflow_runs:[workflow('constitutional-conformance',main,'success',11,mainRun)]};
+  if(path.startsWith('/actions/runs?')&&path.includes(head))return {workflow_runs:[workflow('constitutional-conformance',head,'success',12,prRun),workflow('business-plan-conformity',head,'success',13,prRun),workflow('PR186 isolated browser regression',head,'skipped',14,prRun)]};
   if(path.startsWith('/issues/239/comments?'))return [bot(head)];
   throw Error('unexpected '+path);
  };
@@ -66,3 +69,30 @@ test('reader restricts repository, paths, host and verb; never reflects response
  assert.equal(calls.length,1);
 });
 
+
+test('runs from another PR sharing a SHA (or ambiguous association) cannot satisfy conformity', async()=>{
+ const repo={id:1359601712};
+ const association=n=>({number:n,head:{sha:head,repo},base:{ref:'main',sha:main,repo}});
+ const wrong=workflow('business-plan-conformity',head,'success',99,{repository:repo,head_repository:repo,event:'pull_request',pull_requests:[association(240)]});
+ const ambiguous=workflow('business-plan-conformity',head,'success',100,{repository:repo,head_repository:repo,event:'pull_request',pull_requests:[association(239),association(240)]});
+ const correct=workflow('business-plan-conformity',head,'failure',98,{repository:repo,head_repository:repo,event:'pull_request',pull_requests:[association(239)]});
+ const read=async path=>{
+  if(path==='/branches/main')return {commit:{sha:main},protected:false};
+  if(path.startsWith('/pulls?'))return [{number:239,draft:false,head:{sha:head,repo},base:{ref:'main',sha:main,repo}}];
+  if(path.startsWith('/issues?'))return [];
+  if(path.startsWith('/compare/'))return {status:'ahead'};
+  if(path.includes('head_sha='+main))return {workflow_runs:[]};
+  if(path.includes('head_sha='+head))return {workflow_runs:[wrong,ambiguous,correct]};
+  if(path.startsWith('/issues/239/comments?'))return [bot(head)];
+  throw Error('unexpected '+path);
+ };
+ const h=await collectHeartbeat(read);
+ assert.equal(h.prs[0].business.state,'FAIL');
+ assert.equal(h.prs[0].business.id,98);
+});
+
+test('rerun attempt execution time outranks a newer original run ID',()=>{
+ const olderRerun=workflow('x',main,'failure',1,{created_at:'2026-12-31T10:00:00Z',run_started_at:'2026-12-31T12:00:00Z',updated_at:'2026-12-31T12:02:00Z',run_attempt:2});
+ const newerOriginal=workflow('x',main,'success',2,{created_at:'2026-12-31T11:00:00Z',run_started_at:'2026-12-31T11:00:00Z'});
+ assert.equal(latestGate([newerOriginal,olderRerun],'x',main).state,'FAIL');
+});

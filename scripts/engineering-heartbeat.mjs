@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const REPO = 'handshakemallmarketing/WorkersFoodClub';
+const REPO_ID = 1359601712;
 const SHA = /^[0-9a-f]{40}$/;
 const PATH = /^(?:\/branches\/main|\/pulls\?state=open&per_page=100&page=\d+|\/issues\?state=open&per_page=100&page=\d+|\/issues\/\d+\/comments\?per_page=100&page=\d+|\/compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|\/actions\/runs\?head_sha=[0-9a-f]{40}&event=(?:push|pull_request)&per_page=100&page=\d+)$/;
 
@@ -42,7 +43,26 @@ function responseSha(branch){
   if(!SHA.test(sha??''))throw Error('Missing or invalid main SHA');
   return sha;
 }
-const order=(a,b)=>(Date.parse(b.created_at||'')||0)-(Date.parse(a.created_at||'')||0)||(b.id??0)-(a.id??0)||(b.run_attempt??0)-(a.run_attempt??0);
+function attemptTime(run){
+  const created=Date.parse(run.created_at||'')||0;
+  const started=Date.parse(run.run_started_at||'')||0;
+  const updated=Date.parse(run.updated_at||'')||0;
+  // A rerun of an old run can be the latest execution. For a queued rerun or
+  // a missing/old start timestamp, use its latest update rather than original creation.
+  if(run.run_attempt>1 && (run.status==='queued'||started<=created))return updated||started||created;
+  return started||created||updated;
+}
+const order=(a,b)=>attemptTime(b)-attemptTime(a)||(Date.parse(b.updated_at||'')||0)-(Date.parse(a.updated_at||'')||0)||(b.run_attempt??0)-(a.run_attempt??0)||(b.id??0)-(a.id??0);
+const forMain=run=>run.repository?.id===REPO_ID && run.head_repository?.id===REPO_ID && run.head_branch==='main' && run.event==='push';
+function forPull(run,p,main){
+  // The API can associate the same SHA with multiple PRs. Their body evidence
+  // and base may differ; ambiguous/missing association is not proof for any PR.
+  if(p.base?.repo?.id!==REPO_ID||!Number.isSafeInteger(p.head?.repo?.id)||run.repository?.id!==REPO_ID||run.head_repository?.id!==p.head.repo.id||run.event!=='pull_request'||run.pull_requests?.length!==1)return false;
+  const binding=run.pull_requests[0];
+  return binding.number===p.number && binding.base?.repo?.id===REPO_ID &&
+    binding.base?.ref==='main' && binding.base?.sha===main &&
+    binding.head?.sha===p.head.sha && binding.head?.repo?.id===p.head.repo?.id;
+}
 export function latestGate(runs,name,sha) {
   const matching=runs.filter(r=>r.name===name&&r.head_sha===sha).sort(order);
   const current=matching[0];
@@ -74,20 +94,21 @@ export async function collectHeartbeat(read,now=()=>new Date()){
   for(const p of pulls){
     const sha=p.head?.sha;
     if(!Number.isSafeInteger(p.number)||!SHA.test(sha??''))throw Error('Invalid PR head metadata');
-    const [runs,comments,comparison]=await Promise.all([pages(read,runsPath(sha,'pull_request'),'workflow_runs'),pages(read,'/issues/'+p.number+'/comments?per_page=100'),read('/compare/'+main+'...'+sha)]);
+    const [allRuns,comments,comparison]=await Promise.all([pages(read,runsPath(sha,'pull_request'),'workflow_runs'),pages(read,'/issues/'+p.number+'/comments?per_page=100'),read('/compare/'+main+'...'+sha)]);
+    const runs=allRuns.filter(r=>forPull(r,p,main));
     prs.push({number:p.number,sha,draft:p.draft===true,baseState:p.base?.ref!=='main'?'NON_MAIN':['ahead','identical'].includes(comparison?.status)?'CURRENT':['behind','diverged'].includes(comparison?.status)?'STALE':'UNKNOWN',engineering:latestGate(runs,'constitutional-conformance',sha),business:latestGate(runs,'business-plan-conformity',sha),browser:latestGate(runs,'PR186 isolated browser regression',sha),review:readReview(comments,sha)});
   }
   // Avoid presenting a mixed-time snapshot as current when a ref changed during collection.
   if(responseSha(await read('/branches/main'))!==main)throw Error('main moved during heartbeat; retry next run');
   if(pullSignature(await pages(read,pullsPath))!==pullSignature(pulls))throw Error('PR heads changed during heartbeat; retry next run');
   const open=issueRows.filter(i=>!i.pull_request&&Number.isSafeInteger(i.number));
-  return {checkedAt:now().toISOString(),main:{sha:main,protected:branch.protected===true?'REPORTED PROTECTED':branch.protected===false?'REPORTED UNPROTECTED':'UNKNOWN',engineering:latestGate(mainRuns,'constitutional-conformance',main)},openIssueCount:open.length,openTracked:open.map(i=>i.number).filter(n=>n>=200&&n<=234).sort((a,b)=>a-b),prs:prs.sort((a,b)=>a.number-b.number)};
+  return {checkedAt:now().toISOString(),main:{sha:main,protected:branch.protected===true?'REPORTED PROTECTED':branch.protected===false?'REPORTED UNPROTECTED':'UNKNOWN',engineering:latestGate(mainRuns.filter(forMain),'constitutional-conformance',main)},openIssueCount:open.length,openTracked:open.map(i=>i.number).filter(n=>n>=200&&n<=234).sort((a,b)=>a-b),prs:prs.sort((a,b)=>a.number-b.number)};
 }
 const gateText=g=>g.state+(g.id?' ([run '+g.id+'](https://github.com/'+REPO+'/actions/runs/'+g.id+'))':'')+(g.previousFailures?' — '+g.previousFailures+' earlier failure(s)':'');
 export function renderHeartbeat(h){
   const lines=['# WorkersFoodClub engineering heartbeat','', 'CHECKED (GitHub repository evidence only) at '+h.checkedAt,'','Main: `'+h.main.sha+'` — '+gateText(h.main.engineering),'Branch protection: '+h.main.protected+'; required ruleset enforcement and bypass status not certified.','Open issues: '+h.openIssueCount,'Open tracked M05 issues: '+(h.openTracked.map(n=>'#'+n).join(', ')||'none'),'','| PR | Exact head | Base / Draft | Engineering | Business evidence | PR186 browser | Codex code review |','|---|---|---|---|---|---|---|'];
   for(const p of h.prs)lines.push('| [#'+p.number+'](https://github.com/'+REPO+'/pull/'+p.number+') | `'+p.sha+'` | '+p.baseState+(p.draft?' / DRAFT':'')+' | '+gateText(p.engineering)+' | '+gateText(p.business)+' | '+gateText(p.browser)+' | '+p.review+' |');
-  lines.push('','Review summary is recorded evidence, not semantic business authorization or independent security review. Missing/skipped/pending never means pass. Latest run per exact head is shown, with prior failures retained.','**NOT CERTIFIED — no hosted, operational, commercial or live-cutover proof.** No code writes, merges, issue updates, deployments, provider calls, customer data or financial effects.');
+  lines.push('','Review summary is recorded evidence, not semantic business authorization or independent security review. Missing/skipped/pending never means pass. Latest attempt per exact head and unambiguous PR/repository/current base is shown, with prior failures retained.','**NOT CERTIFIED — no hosted, operational, commercial or live-cutover proof.** No code writes, merges, issue updates, deployments, provider calls, customer data or financial effects.');
   return lines.join('\n')+'\n';
 }
 async function mainCli(){
