@@ -14201,6 +14201,26 @@
         "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml"
       ]
+    },
+    {
+      "path": "docs/remediation/WFC-CONS-005B-PLAN.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "WFC-CONS-005B; preserve fail-closed release authorization; no production execution or private provider decommission.",
+      "actor": "Repository maintainers; release operator subject to distinct authorization.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Source documentation; no hosted verification.",
+      "consumer": "Release maintainers and reviewers.",
+      "effects": "Records source guard scope and remaining private retirement and recovery evidence.",
+      "disposition": "KEEP",
+      "rationale": "Preserve explicit limits; do not treat manual containment as automatic recovery.",
+      "evidence": [
+        "docs/remediation/WFC-CONS-005B-PLAN.md",
+        "scripts/check-production-authorization-workflows.mjs",
+        "tests/node/railway-release-authorization.test.mjs"
+      ]
     }
   ],
   "capabilities": [
