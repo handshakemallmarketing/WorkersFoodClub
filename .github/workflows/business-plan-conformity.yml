@@ -1,0 +1,35 @@
+name: business-plan-conformity
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  business-plan-conformity:
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Evaluate PR evidence using trusted base checker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Once installed, the base version decides whether a change can pass. The first installation
+          # uses the proposed checker; exact-head CI, owner-directed policy and administrative activation apply.
+          if git cat-file -e "$BASE_SHA:scripts/check-business-plan-conformity.mjs" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/check-business-plan-conformity.mjs" > "$RUNNER_TEMP/wfc-bpc-check.mjs"
+          else
+            echo 'BOOTSTRAP: checker is not yet present on base; verify candidate and required CI before installing.'
+            cp scripts/check-business-plan-conformity.mjs "$RUNNER_TEMP/wfc-bpc-check.mjs"
+          fi
+          node "$RUNNER_TEMP/wfc-bpc-check.mjs"
+      - name: Verify checker regression suite
+        if: always()
+        run: node --test tests/node/business-plan-conformity-gate.test.mjs

@@ -63,3 +63,7 @@ Aim: recover the business if any one of Railway, Cloudflare or GitHub is lost.
 - **Repository:** GitHub stays the single authoritative repository; a mirror, if wanted, is a read-only push target, not a development remote.
 - **Test:** restore from the second copy into a scratch database once per quarter and record the result here.
 - **Cost:** a small object store plan; no resource is created until the owner approves.
+
+## Reconciled historic observation from PR #191 — 2026-12-30
+
+At #191 head `c04a955fe3638d1390d2771b6b54d58a55f9ed94`, the original ownership session reported observing a D1 Time Travel bookmark for each club and survey database at about 20:00 UTC on 2026-12-29. The later 22:15Z refresh did not read those bookmarks. This is historical reported evidence, not independent confirmation, retention proof or restore proof. Missing watchdog runs (last recorded 2026-12-28; 2026-12-29 not observed) are already described in the later inventory above; recheck actual authorized metadata. No backup job, restore, provider, credential or infrastructure operation is authorized. The ownership role mapping from #191 is consolidated in [master execution register 01](01-MASTER-EXECUTION-REGISTER.md) to avoid creating a duplicate register. See E7–E9 in the standing enterprise recovery baseline.
