@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isAlias, parseAllDocuments, visit } from 'yaml';
 
 export const ACTIVATION_WORKFLOW = 'production-application-access-activation.yml';
 export const REMOVED_AUTOMATIC_SYNC = 'production-sha-gate-sync.yml';
@@ -36,6 +37,26 @@ const RETIRED_PROVIDER_OPERATIONS = [
   /\b(?:wait-for-vercel-status|test-paystack-provider-rehearsal|test-production-access-rollback|test-production-identity-rehearsal)\.(?:mjs|cjs|js)\b/i,
 ];
 
+function workflowEvents(source) {
+  const documents = parseAllDocuments(source, { uniqueKeys: true });
+  if (documents.length !== 1 || documents[0].errors.length || documents[0].warnings.length) {
+    throw new Error('INVALID_WORKFLOW_YAML');
+  }
+  visit(documents[0], (_, node) => {
+    if (isAlias(node)) throw new Error('WORKFLOW_ALIAS_UNSUPPORTED');
+  });
+  const workflow = documents[0].toJS({ mapAsMap: true, maxAliasCount: 0 });
+  if (!(workflow instanceof Map) || !workflow.has('on')) throw new Error('WORKFLOW_TRIGGERS_MISSING');
+  const events = workflow.get('on');
+  if (typeof events === 'string') return new Map([[events, null]]);
+  if (Array.isArray(events) && events.every((event) => typeof event === 'string')) {
+    if (new Set(events).size !== events.length) throw new Error('WORKFLOW_TRIGGERS_DUPLICATED');
+    return new Map(events.map((event) => [event, null]));
+  }
+  if (events instanceof Map && [...events.keys()].every((event) => typeof event === 'string')) return events;
+  throw new Error('WORKFLOW_TRIGGERS_INVALID');
+}
+
 export function assertNoRetiredProviderOperations({ filename, source }) {
   if (RETIRED_PROVIDER_OPERATIONS.some((pattern) => pattern.test(source))) {
     throw new Error(`RETIRED_PROVIDER_OPERATION_IN_RAILWAY_WORKFLOW:${filename}`);
@@ -43,10 +64,15 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
 
   const expectedCommands = RAILWAY_RELEASE_COMMANDS.get(filename);
   if (!expectedCommands) return;
-  const triggerBlock = source.match(/^on:[ \t]*\n([\s\S]*?)(?=^[A-Za-z_][A-Za-z0-9_-]*:[ \t]*(?:#.*)?$)/m)?.[1] ?? '';
-  const configuredEvents = [...triggerBlock.matchAll(/^[ \t]{2}([A-Za-z_][A-Za-z0-9_-]*):/gm)]
-    .map((match) => match[1]);
-  if (configuredEvents.length !== 1 || configuredEvents[0] !== 'workflow_dispatch') {
+  let events;
+  try {
+    events = workflowEvents(source);
+  } catch {
+    throw new Error(`RAILWAY_RELEASE_TRIGGERS_UNVERIFIED:${filename}`);
+  }
+  const dispatch = events.get('workflow_dispatch');
+  if (events.size !== 1 || !events.has('workflow_dispatch')
+      || (dispatch !== null && !(dispatch instanceof Map))) {
     throw new Error(`RAILWAY_RELEASE_TRIGGERS_UNVERIFIED:${filename}`);
   }
   const actualCommands = [...source.matchAll(/^\s*run:\s*(.*?)\s*$/gm)].map((match) => match[1]);
@@ -57,24 +83,19 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
 }
 
 export function mainPushTrigger(source) {
-  const normalizedSource = source.replace(/^(?:'on'|"on"):/gm, 'on:');
-  const inlineOn = normalizedSource.match(/^on:[ \t]*(.+)$/m)?.[1]?.trim() ?? '';
-  if (inlineOn === 'push' || /^\[[^\]]*\bpush\b[^\]]*\]$/.test(inlineOn)) return true;
-  if (/^\{[^}]*\bpush\s*:/.test(inlineOn)) return true;
-  const onBlock = normalizedSource.match(/^on:[ \t]*\n([\s\S]*?)(?=^[A-Za-z_][A-Za-z0-9_-]*:[ \t]*(?:#.*)?$)/m)?.[1] ?? '';
-  const pushMatch = onBlock.match(/^[ \t]{2}push:[ \t]*([^\n#]*)?(?:#.*)?(?:\n([\s\S]*?)(?=^[ \t]{2}[A-Za-z_][A-Za-z0-9_-]*:[ \t]*(?:#.*)?$|(?![\s\S])))?/m);
-  const pushInline = pushMatch?.[1]?.trim() ?? '';
-  const pushBlock = pushMatch?.[2];
-  if (/^\{/.test(pushInline)) return true;
-  if (pushBlock === undefined) return false;
-  if (!/^\s{4}branches:/m.test(pushBlock)) return true;
-  const branchLines = pushBlock.match(/^[ \t]{4}branches:[ \t]*\[[^\]]*\][ \t]*$/m)?.[0]
-    ?? pushBlock.match(/^[ \t]{4}branches:[ \t]*(?:#.*)?\n(?:^[ \t]{6}-[^\n]+\n?)+/m)?.[0]
-    ?? '';
-  const normalized = branchLines.replace(/[\[\],]/g, ' ').split(/\s+/)
-    .map((token) => token.replace(/^[-'\"]+|['\"]+$/g, ''))
-    .filter(Boolean);
-  return normalized.some((pattern) => pattern === 'main' || pattern.includes('*') || pattern.includes('?'));
+  let events;
+  try {
+    events = workflowEvents(source);
+  } catch {
+    return true;
+  }
+  if (!events.has('push')) return false;
+  const push = events.get('push');
+  if (!(push instanceof Map) || !push.has('branches') || push.has('branches-ignore')) return true;
+  const branches = push.get('branches');
+  if (!Array.isArray(branches) || branches.length === 0) return true;
+  return branches.some((branch) => typeof branch !== 'string'
+    || branch === 'main' || /[*?[\]!\\]/.test(branch));
 }
 
 export function productionMutationCapability(source) {
@@ -125,9 +146,6 @@ export function assertSafeWorkflow({ filename, source, governedSha }) {
   if (productionMutationCapability(source) && !PRODUCTION_MUTATION_WORKFLOW_ALLOWLIST.has(filename)) {
     throw new Error(`UNALLOWLISTED_PRODUCTION_MUTATION_WORKFLOW:${filename}`);
   }
-  if (mainPushTrigger(source) && productionMutationCapability(source)) {
-    throw new Error(`PUSH_TO_MAIN_PRODUCTION_MUTATION_FORBIDDEN:${filename}`);
-  }
   if (applicationAccessEnableWriter(source)
       && filename !== ACTIVATION_WORKFLOW
       && filename !== 'production-access-v2-recovery.yml') {
@@ -144,7 +162,15 @@ export function assertSafeWorkflow({ filename, source, governedSha }) {
     throw new Error(`PREVIEW_REHEARSAL_PRODUCTION_MUTATION_FORBIDDEN:${filename}`);
   }
 
-  if (!authorizationPinWriter(source)) return;
+  const checkMainPush = () => {
+    if (mainPushTrigger(source) && productionMutationCapability(source)) {
+      throw new Error(`PUSH_TO_MAIN_PRODUCTION_MUTATION_FORBIDDEN:${filename}`);
+    }
+  };
+  if (!authorizationPinWriter(source)) {
+    checkMainPush();
+    return;
+  }
   if (filename !== ACTIVATION_WORKFLOW) {
     throw new Error(`UNALLOWLISTED_PRODUCTION_AUTHORIZATION_WRITER:${filename}`);
   }
@@ -177,6 +203,7 @@ export function assertSafeWorkflow({ filename, source, governedSha }) {
       throw new Error(`NON_GOVERNED_PRODUCTION_AUTHORIZATION_CANDIDATE:${filename}`);
     }
   }
+  checkMainPush();
 }
 
 export async function checkProductionAuthorizationWorkflows(root = process.cwd()) {

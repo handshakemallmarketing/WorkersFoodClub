@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertNoRetiredProviderOperations, assertSafeWorkflow, ACTIVATION_WORKFLOW } from '../../scripts/check-production-authorization-workflows.mjs';
+import { readFileSync } from 'node:fs';
+import { assertNoRetiredProviderOperations, assertSafeWorkflow, mainPushTrigger, ACTIVATION_WORKFLOW } from '../../scripts/check-production-authorization-workflows.mjs';
 
 const check = (run, filename = 'x.yml') => () => assertSafeWorkflow({ filename, governedSha: 'a'.repeat(40), source: `on: workflow_dispatch\njobs:\n  a:\n    steps:\n      - run: |\n          ${run}\n` });
 
@@ -76,6 +77,67 @@ test('manual Railway containment is not mistaken for an automatic recovery guard
     }),
     /RAILWAY_RELEASE_TRIGGERS_UNVERIFIED/,
   );
+});
+
+test('Railway workflows reject unexpected events in all supported YAML trigger forms', () => {
+  const filename = 'railway-production-access-containment.yml';
+  const original = readFileSync(new URL(`../../.github/workflows/${filename}`, import.meta.url), 'utf8');
+  const unexpected = [
+    original.replace('\npermissions:', '\n  "push":\n    branches: [main]\npermissions:'),
+    original.replace('\npermissions:', "\n  'push': {branches: [main]}\npermissions:"),
+    original.replace('  workflow_dispatch:\n', '    workflow_dispatch:\n').replace('\npermissions:', '\n    push: {branches: [main]}\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'on: {workflow_dispatch: {}, push: {branches: [main]}}\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'on: [workflow_dispatch, push]\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'on: {workflow_dispatch: {}, workflow_run: {types: [completed]}}\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'on: {workflow_dispatch: {}, "p\\u0075sh": {branches: [main]}}\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'on: {workflow_dispatch: invalid}\npermissions:'),
+    original.replace(/on:\n[\s\S]*?\npermissions:/, 'events: &events {workflow_dispatch: {}, push: {}}\non: *events\npermissions:'),
+    original.replace('\npermissions:', '\non: push\npermissions:'),
+    original.replace('\npermissions:', '\n---\non: push\npermissions:'),
+  ];
+  assert.doesNotThrow(() => assertSafeWorkflow({ filename, source: original, governedSha: 'a'.repeat(40) }));
+  for (const source of unexpected) {
+    assert.throws(
+      () => assertSafeWorkflow({ filename, source, governedSha: 'a'.repeat(40) }),
+      /RAILWAY_RELEASE_TRIGGERS_UNVERIFIED/,
+      source,
+    );
+  }
+  assert.equal(mainPushTrigger(unexpected[0]), true);
+  assert.equal(mainPushTrigger(unexpected[2]), true);
+  assert.equal(mainPushTrigger(unexpected[3]), true);
+});
+
+test('Railway workflows accept equivalent manual-only YAML event syntax', () => {
+  const filename = 'railway-identity-config-preflight.yml';
+  const original = readFileSync(new URL(`../../.github/workflows/${filename}`, import.meta.url), 'utf8');
+  for (const trigger of [
+    '"on":\n    "workflow_dispatch":',
+    "on: {'workflow_dispatch': {}}",
+    'on: [workflow_dispatch]',
+    'on: workflow_dispatch',
+  ]) {
+    const source = original.replace('on:\n  workflow_dispatch:', trigger);
+    assert.doesNotThrow(
+      () => assertSafeWorkflow({ filename, source, governedSha: 'a'.repeat(40) }),
+      trigger,
+    );
+  }
+});
+
+test('main push detection handles quoted and flow events and fails closed on ambiguous YAML', () => {
+  for (const source of [
+    'on: {"push": {branches: [main]}}',
+    "on:\n    'push':\n        branches: [main]",
+    'on: {push: {branches-ignore: [main]}}',
+    'on: {push: {branches: ["release/**"]}}',
+    'on: [workflow_dispatch, push]',
+    'on: workflow_dispatch\non: push',
+    'events: &events {push: {}}\non: *events',
+    'on: workflow_dispatch\n---\non: push',
+  ]) assert.equal(mainPushTrigger(source), true, source);
+  assert.equal(mainPushTrigger('on: {push: {branches: [release-only]}}'), false);
+  assert.equal(mainPushTrigger('on: workflow_dispatch'), false);
 });
 
 test('retired-provider wording and safety denylists are not provider operations', () => {
