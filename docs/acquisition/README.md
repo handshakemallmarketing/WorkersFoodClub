@@ -26,3 +26,7 @@ Status: **WFC-CAI-001A audit delivered for owner review; WFC-CAI-001B in progres
 Nothing in these documents authorizes a live change, a deployment, a message, a payment or a launch.
 
 Evidence classes are kept apart throughout: local test, CI, hosted verification, production certification. This delivery has only **review** evidence; the code facts come from reading `main` at `cc03c66f`, the deployed Cloudflare Worker bundle and D1 schema and aggregate counts as of 2026-12-29 (UTC).
+
+## Current M05 integration (2026-12-30)
+
+Acquisition is an integrated capability, not a separate storefront. [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) is the current standing work-package/acceptance baseline; D/E/F/G/H/K cover survey provenance, prospect/consent, demand, procurement/stock, canonical simulated purchasing and first fulfilled/repeat measurement. Keep the survey/intake and consent useful Cloudflare additions, but retain one canonical member relationship; do not duplicate accounts or infer ordering/consent from responses. Historical PR/branch statuses above are not current; refresh actual evidence. No live campaign, migration, payouts or cutover authorized.

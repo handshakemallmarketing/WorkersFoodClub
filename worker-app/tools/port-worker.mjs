@@ -90,8 +90,40 @@ export const EDITS = [
   ["The retail benchmark is the price the member price is compared against.", "The retail benchmark is the price the member price is compared against. These are illustrative sample figures, not current offers, and no saving is guaranteed."],
 ];
 
-export function port(source) {
+// WFC business-positioning correction, based on BizPlan ch. 1-2 and WFC-BP-002 ch. 1-7.
+// Literal, count-checked changes only: preserve the frozen source, handlers and session rules.
+// The legacy candidate is copy-only and not authorization to publish or enable membership.
+const BUSINESS_COPY_EDITS = [
+  ["Workers Food Club: a member-based food purchasing club for working households in Ghana, starting with government workers in Greater Accra.", "WorkersFoodClub organizes member household food demand and coordinates sourcing and fulfilment to improve purchasing power and price resilience in Ghana.", 1],
+  ["Workers Food Club — Buying food together for working households", "Workers Food Club — Stronger household food purchasing power", 1],
+  ["Buying food together, for <em>working households.</em>", "Stronger food purchasing power for <em>member households.</em>", 1],
+  ["Workers Food Club is a member-based food purchasing club in Ghana. Members combine their buying and the club buys on their behalf. We are starting with government workers in Greater Accra.", "WorkersFoodClub is a member-centered enterprise that organizes household food demand and coordinates sourcing, inventory and fulfilment to help members achieve lower comparable food costs and greater price resilience. The proposed first pilot focuses on government-worker households in Greater Accra.", 1],
+  ["Register as a member", "Create a website account", 2],
+  ["<h3>Register</h3><p>Create an account in a minute. You can log in straight away.</p>", "<h3>Create an account</h3><p>You can sign in after creating an account. Account creation does not establish eligibility or active membership.</p>", 1],
+  ["<h3>Order together</h3><p>Members place their food orders ahead of time, so the club buys what is already wanted.</p>", "<h3>Organize household demand</h3><p>Members share their food requirements and purchasing preferences. Interest is not a binding order or procurement authorization.</p>", 1],
+  ["<h3>Collect</h3><p>The club buys in bulk and members collect from a collection point near them.</p>", "<h3>Coordinate supply and fulfilment</h3><p>WorkersFoodClub assesses qualified supply, full costs and feasible collection arrangements before making authorized offers. No saving, price or availability is guaranteed.</p>", 1],
+  ["The club has not opened yet. We are registering members and planning the first collection point in Greater Accra. Prices, locations and start dates will appear here once they are confirmed.", "The commercial pilot has not opened. We are collecting website account registrations and planning the first collection point in Greater Accra. Prices, locations and start dates will appear here once confirmed. Payments are not open.", 1],
+  ["<h2>Join the club</h2><form id=\"f\"", "<h2>Create a website account</h2><form id=\"f\"", 1],
+  ["At least 8 characters. You will be logged in right away, and we will email you a link to confirm your address.", "At least 8 characters. You will be logged in right away, and we will email you a link to confirm your address. A website account is not active membership.", 1],
+  ["Sign me up</button>", "Create account</button>", 1],
+  ["Already a member? <a href=\"/login\">Log in</a>", "Already have an account? <a href=\"/login\">Log in</a>", 1],
+  ["Registering is open to anyone. The first collection point will serve government workers in Greater Accra.", "Creating a website account does not establish membership eligibility. Government-worker households are the initial market, not the permanent definition of WorkersFoodClub. Acceptance follows the governing eligibility policy.", 1],
+  ["Membership terms have not been set yet. Nothing is charged when you register.", "Ordinary eligible applicants require approval and confirmed settlement of the governed annual membership subscription before active membership rights are established. Nothing is charged when you create a website account.", 1],
+  ["<dt>Member since</dt>", "<dt>Account created</dt>", 1],
+  ["Welcome to the club!", "Website account created.", 2],
+];
+export function alignBusinessCopy(source) {
   let out = source;
+  for (const [oldText, newText, expected] of BUSINESS_COPY_EDITS) {
+    const n = out.split(oldText).length - 1;
+    if (n !== expected) throw new Error(`business copy edit matched ${n} times (expected ${expected}): ${oldText.slice(0, 60)}`);
+    out = out.replaceAll(oldText, () => newText);
+  }
+  return out;
+}
+
+export function port(source) {
+  let out = alignBusinessCopy(source);
   for (const [a, b] of EDITS) {
     const n = out.split(a).length - 1;
     if (n !== 1) throw new Error(`port edit matched ${n} times (expected 1): ${a.slice(0, 60)}`);
@@ -105,6 +137,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = readFileSync(here('../source/cloudflare/worker.js'), 'utf8');
   const hash = createHash('sha256').update(src.trim()).digest('hex');
   if (hash !== SNAPSHOT_SHA256) { console.error(`snapshot hash ${hash} does not match PROVENANCE.md; refusing to port`); process.exit(1); }
+  if (process.argv.includes('--legacy-copy')) {
+    // Write candidate bytes to stdout only; never call a provider or overwrite the source.
+    process.stdout.write(alignBusinessCopy(src));
+    process.exit(0);
+  }
   const out = port(src);
   const target = here('../worker.mjs');
   if (process.argv.includes('--check')) {

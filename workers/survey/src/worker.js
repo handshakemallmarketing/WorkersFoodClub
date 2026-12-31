@@ -6,9 +6,10 @@ import html from "./index.html";
 import adminHtml from "./admin.html";
 
 // src/research.js
-var CONSENT_VERSION = "c2";
+// c3 applies to newly recorded notices only; historical c2 consent events retain their exact wording and version.
+var CONSENT_VERSION = "c3";
 var CONSENT = {
-  survey_admin: "We use your answers to plan WorkersFoodClub's online service for groceries and household items. Our hosting provider stores them for us. We do not sell them.",
+  survey_admin: "We use your answers to research household purchasing needs and plan WorkersFoodClub's member-centered food purchasing, supply and fulfilment activities. Our hosting provider stores them for us. We do not sell them.",
   airtime: "If you qualify for airtime, we give your phone number to the airtime service that sends it to you. We use it for nothing else unless you tick a box below.",
   followup: "Contact me about the groceries and household items and quantities I said I need, and about specific offers that match them.",
   marketing: "Send me ongoing offers and news from WorkersFoodClub.",

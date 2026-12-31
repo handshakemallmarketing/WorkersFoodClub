@@ -1295,3 +1295,7 @@ Method: file-level and patch comparison against `main`; refreshed after #185 and
 | 230+ other branches (`business-logic-v2/*`, `sw1-*`, `a0/*`, `backup/*`, `claude/*`) | Historical | various | Not yet classified | | | Classify in a later pass |
 
 Open items: classify the remaining branches by merged/unmerged and last activity; confirm owners.
+
+## Enterprise recovery disposition overlay — 2026-12-30
+
+The merged #214 register is the 780-path working inventory. [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) is the standing requirement, source reuse, work-package and closure matrix for M05. Add #220's four proposed new file dispositions only through its reviewed branch; do not duplicate them or declare completeness of orphan/owner validation. Old member workspace retained at /app; old public/app.js/auth.js/workforce.js are separate historical candidates, not proof of a second production route. Preserve canonical member and employee authorities, legacy account/media/calendar compatibility, catalog/inventory and checkout/settlement primitives. Any disappearance or deletion requires actual old/new behavior and dependency proof; unknown stays unresolved. Refresh authoritative requirement, route/method, data writer, owners/consumers, disposition, test level and exact head in existing machine-readable register when changes land.

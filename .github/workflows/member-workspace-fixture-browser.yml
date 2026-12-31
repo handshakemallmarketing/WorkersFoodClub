@@ -1,0 +1,28 @@
+name: member-workspace-fixture-browser
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'tests/e2e/member-workspace-fixture-browser.mjs'
+      - '.github/workflows/member-workspace-fixture-browser.yml'
+permissions:
+  contents: read
+jobs:
+  member-workspace-fixture-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install pinned isolated browser runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wfc-browser" --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          "$RUNNER_TEMP/wfc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/wfc-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Exercise real workspace JS with synthetic HTTP fixtures only
+        run: node tests/e2e/member-workspace-fixture-browser.mjs
