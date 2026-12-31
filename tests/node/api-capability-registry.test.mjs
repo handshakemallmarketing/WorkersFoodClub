@@ -223,3 +223,74 @@ test('ambiguous registered patterns fail closed instead of selecting by declarat
     path: '/events/42.ics', method: 'GET', environment: 'preview',
   }).status, 404);
 });
+
+test('dispatch cannot borrow another kind of registration', async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'wfc-dispatch-binding-'));
+  const apiDir = path.join(root, 'api'), publicDir = path.join(root, 'public');
+  mkdirSync(apiDir); mkdirSync(publicDir);
+  writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+  for (const name of ['login', 'signup', 'member', 'job', 'pattern']) {
+    writeFileSync(path.join(apiDir, `${name}.js`),
+      `globalThis.__dispatchImports++;export default (req,res)=>{globalThis.__dispatchEffects++;res.status(200).json({ok:true})}`);
+  }
+  const registry = createApiCapabilityRegistry({
+    version: 1, defaultDisposition: 'deny', defaults: standardDefaults,
+    handlers: [
+      { path: '/api/member', methods: ['GET'], source: 'api/member.js' },
+      { path: '/api/job', methods: ['GET'], source: 'api/job.js', kind: 'job' },
+    ],
+    aliases: [{ path: '/api/alias', methods: ['GET'], source: 'config/routes.json', target: '/api/member', query: {} }],
+    redirects: [{ path: '/api/redirect', methods: ['GET'], source: 'config/routes.json', target: '/join' }],
+    mounts: [
+      { path: '/api/login', methods: ['POST'], source: 'worker-app/worker.mjs' },
+      { path: '/api/signup', methods: ['*'], source: 'worker-app/mount.mjs', activation: 'retired-tombstone' },
+    ],
+    patterns: [{ path: '/api/{name}', pattern: '^/api/(?:pattern|member)$', methods: ['GET'], source: 'worker-app/worker.mjs' }],
+  });
+  const rewrites = [{ source: '/api/alias', destination: '/api/member' }];
+  const run = async (extension, url, method = 'GET', redirects = []) => {
+    const server = createApp({ env: { APP_ENV: 'production' }, apiDir, publicDir, rewrites, redirects, extension, capabilityRegistry: registry });
+    await new Promise(resolve => server.listen(0, resolve));
+    try { return (await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method, redirect: 'manual' })).status; }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  };
+  globalThis.__dispatchImports = 0;
+  globalThis.__dispatchEffects = 0;
+  try {
+    await t.test('missing or non-claiming extension cannot dispatch mount handlers as Node files', async () => {
+      for (const extension of [null, { matches: () => false, handle: () => { throw new Error('unexpected'); } }]) {
+        assert.equal(await run(extension, '/api/login', 'POST'), 404);
+        assert.equal(await run(extension, '/api/signup', 'POST'), 404);
+        assert.equal(await run(extension, '/api/pattern'), 404);
+      }
+    });
+    await t.test('extension cannot claim handler, job, or alias targets', async () => {
+      const extension = { matches: () => true, handle: (_req, res) => { globalThis.__dispatchEffects++; res.end(); } };
+      for (const url of ['/api/member', '/api/job', '/api/alias']) assert.equal(await run(extension, url), 404, url);
+    });
+    await t.test('redirect cannot consume a handler registration', async () => {
+      assert.equal(await run(null, '/api/member', 'GET', [{ source: '/api/member', destination: '/api/member', permanent: true }]), 404);
+    });
+    await t.test('extension with a different dispatcher source cannot consume a mount registration', async () => {
+      const extension = {
+        capabilitySource: 'other/extension.mjs',
+        matches: pathname => pathname === '/api/signup',
+        handle: (_req, res) => { globalThis.__dispatchEffects++; res.end(); },
+      };
+      assert.equal(await run(extension, '/api/signup', 'POST'), 404);
+    });
+    await t.test('matched mount retains tombstone behavior', async () => {
+      const extension = {
+        capabilitySource: 'worker-app/mount.mjs',
+        matches: pathname => pathname === '/api/signup',
+        handle: (_req, res) => { res.writeHead(410); res.end(); },
+      };
+      assert.equal(await run(extension, '/api/signup', 'POST'), 410);
+    });
+    assert.equal(globalThis.__dispatchImports, 0);
+    assert.equal(globalThis.__dispatchEffects, 0);
+  } finally {
+    delete globalThis.__dispatchImports;
+    delete globalThis.__dispatchEffects;
+  }
+});
