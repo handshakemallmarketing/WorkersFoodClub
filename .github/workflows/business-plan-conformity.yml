@@ -3,8 +3,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
 permissions:
   contents: read
   pull-requests: read
@@ -24,11 +22,11 @@ jobs:
         run: |
           set -euo pipefail
           # Once installed, the base version decides whether a change can pass. The first installation
-          # uses the proposed checker; an independent review and administrative activation are required.
+          # uses the proposed checker; exact-head CI, owner-directed policy and administrative activation apply.
           if git cat-file -e "$BASE_SHA:scripts/check-business-plan-conformity.mjs" 2>/dev/null; then
             git show "$BASE_SHA:scripts/check-business-plan-conformity.mjs" > "$RUNNER_TEMP/wfc-bpc-check.mjs"
           else
-            echo 'BOOTSTRAP: checker is not yet present on base; require independent review before installing.'
+            echo 'BOOTSTRAP: checker is not yet present on base; verify candidate and required CI before installing.'
             cp scripts/check-business-plan-conformity.mjs "$RUNNER_TEMP/wfc-bpc-check.mjs"
           fi
           node "$RUNNER_TEMP/wfc-bpc-check.mjs"

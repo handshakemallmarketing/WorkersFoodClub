@@ -14,4 +14,4 @@ Outstanding decisions: [list unresolved decisions and resulting containment, or 
 - Linked issue(s), dependencies, exclusions and rollback:
 
 ## Reviewer
-An independent eligible human reviews business alignment, reuse, preserved capabilities, boundaries and engineering evidence at the exact head. The conformity check prints the digest-bound review line; submit it in an APPROVE review only after verification. A green check is not production authorization.
+Review the exact candidate against business alignment, reuse, preserved capabilities, boundaries and engineering evidence. Automated or AI-assisted review is acceptable; a human approval is not required. Record real findings and resolve material defects before merge. The conformity check verifies evidence form and freshness, not its semantic truth. A green check is not production authorization.

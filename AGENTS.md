@@ -9,3 +9,8 @@ Preserve the existing canonical enterprise runtime, member identity, catalog, in
 ## Standing enterprise recovery mandate (2026-12-30)
 
 Read the [enterprise recovery and certification baseline](docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) before any change. It is the self-contained standing execution specification; issue numbers are tracking references. Reuse the existing canonical application and previously delivered member/employee workspace, integrating Cloudflare acquisition/compatibility features with explicit data authority. Do not re-enable the retired monolith or introduce parallel identity, catalog, inventory, cart, order, payment or settlement paths. Follow the dependency and acceptance matrix; verify behavior, not merely source presence. Review the current PR heads, avoid overlapping edits, retain historical evidence and keep the master register and exact-candidate package current. No live cutover until independent exact-candidate engineering, business, real-browser, PostgreSQL, recovery and rollback certification are complete and the owner separately approves the release.
+
+
+## Owner directive — 31 December 2026
+
+Human approval is not mandatory for PR merge. Review exact candidate and business evidence, use AI/automated technical review where appropriate, resolve material findings and require green applicable CI. The WFC-BPC-001 evidence check and separate hosted/release gates remain mandatory; never fabricate reviewer approval, infer production readiness from CI, or bypass unresolved safety boundaries.

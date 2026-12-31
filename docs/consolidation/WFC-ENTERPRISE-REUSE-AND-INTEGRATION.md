@@ -75,7 +75,7 @@ Evidence classes must remain distinct: source inspection, failing-then-passing l
 
 | Gate | Required positive and adversarial evidence |
 |---|---|
-| E1 Business and reuse | Every PR satisfies WFC-BPC-001 six evidence fields, cited requirements and independent body-bound actual-head human approval; exact engineering CI and ruleset read-back with noncompliant merge blocked. No unapproved positioning or authority drift. |
+| E1 Business and reuse | Every PR satisfies WFC-BPC-001 six evidence fields, cited requirements and actual-head independent business/engineering review (AI or automated review acceptable; no required human approval); exact engineering CI and ruleset read-back with noncompliant merge blocked. No unapproved positioning or authority drift. |
 | E2 Public and compatibility | One public enterprise home; /app reachable on mobile/desktop, price/survey/intents and canonical Join/sign-in, announcements/events as authorized, mail/reset/verification/ICS links preserved; no redirects of API/callbacks or new enrollment authority. |
 | E3 Identity and private workspace | Separate guest/member A/member B/employee roles, verified crosswalk and quarantine, canonical member sign-in/account/household/history; logout, switch, revocation, stale/delayed requests cannot expose old data or grant rights; employee without membership and scope-denial cases. |
 | E4 Catalog and physical stock | Staff create/revise/publish/retract governed offer; appropriate authority, no duplicate writer, SKU/lot/custody/quote/quantity provenance, accepted receipt and allocation; rejected lot, stale quote, unauthorized and concurrent changes denied. |
