@@ -83,7 +83,7 @@ test('signup: validation, turnstile, duplicate, session, verification mail', asy
   assert.equal((await call('/api/signup', { method: 'POST', json: signupBody() })).status, 409);
   const acct = await call('/account', { cookie: member });
   assert.equal(acct.status, 200); assert.match(acct.text, /Welcome, Test One/); assert.match(acct.text, /not verified/);
-  assert.match(acct.text, new RegExp('Member since</dt><dd>\\d{4}-\\d{2}-\\d{2}<'));
+  assert.match(acct.text, new RegExp('Account created</dt><dd>\\d{4}-\\d{2}-\\d{2}<'));
   assert.equal((await call('/api/me', { cookie: member })).j.user.name, 'Test One');
 });
 
