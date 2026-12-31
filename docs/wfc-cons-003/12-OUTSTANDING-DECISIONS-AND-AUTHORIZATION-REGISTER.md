@@ -30,3 +30,7 @@
 | Production deployment, data migration, DNS cutover, live payments/credit, sends, reward payouts, service deletion, credential/permission changes | Not granted by enterprise mandate. Separate explicit authorization required. |
 
 See [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md); keep earlier decisions and historical provenance, do not infer revocation or activation. The live domain remains untouched.
+
+## Legacy financial branch reconciliation (2026-12-30)
+
+#189 migration 041 remains a separate policy-neutral candidate; exact-head conformance succeeded, no independent approving review. #194 migration 042 remains draft; its proposed balance/state and overpayment rule, compensating reversal/refund authority, unapplied receipt treatment, acceleration, provider/deposit evidence lineage, and claimed CAGD/credit-deposit/receivable freezes are **not ratified**. Closure or supersession of historical #163 does not close these obligations. They are tracked in [master register 01](01-MASTER-EXECUTION-REGISTER.md) and M05 I/#209 with #189/#194. No live provider, migration or credit/payroll activation. Do not treat technical approval as policy approval.
