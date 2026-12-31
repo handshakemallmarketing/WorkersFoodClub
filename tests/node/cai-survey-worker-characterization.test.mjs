@@ -260,6 +260,32 @@ test('optional marketing consent and survey answers do not determine participati
   assert.deepEqual(outcomes, Array(4).fill({ status: 'pending', kind: 'participation', amount_pesewas: 1000 }));
 });
 
+test('malformed optional consent cannot be recorded as an affirmative choice', async () => {
+  for (const consents of [
+    { marketing: 'false', followup: false, channels: ['sms'] },
+    { marketing: 1, followup: false, channels: ['sms'] },
+    { marketing: false, followup: 'false', channels: ['sms'] },
+    { marketing: false, followup: {}, channels: ['sms'] },
+    'yes',
+    []
+  ]) {
+    const { env, db } = freshEnv();
+    const res = await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consents }) });
+    assert.equal(res.json.status, 'rejected');
+    assert.equal(count(db, 'responses'), 0);
+    assert.equal(count(db, 'consents'), 0);
+    assert.equal(count(db, 'payouts'), 0);
+  }
+});
+
+test('omitted optional consent choices remain non-grants and do not prevent participation', async () => {
+  const { env, db } = freshEnv();
+  const res = await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consents: {} }) });
+  assert.equal(res.json.status, 'pending');
+  const rows = db.prepare("SELECT purpose, granted FROM consents WHERE purpose IN ('followup','marketing') ORDER BY purpose").all();
+  assert.deepEqual(rows.map((r) => `${r.purpose}:${r.granted}`), ['followup:0', 'marketing:0']);
+});
+
 test('submission: a fast completion is flagged for review; reuse of a code or a phone is rejected', async () => {
   const { env, db } = freshEnv();
   const fast = await call(env, '/api/submit', { method: 'POST', body: g1Payload({ seconds_total: 10 }) });
