@@ -31,6 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - name: Install pinned test dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Prove token-independent Production access and OIDC verifier controls
         run: node --test tests/node/sw1-production-access-v2.test.mjs
       - name: Prove recovery authorization and containment invariants
@@ -64,7 +69,7 @@ jobs:
           grep -q -- '--arg sha "$ACTIVATION_SHA"' "$activation"
           grep -q -- '--env PRODUCTION_APPLICATION_ACCESS_AUTHORIZED_SHA="$ACTIVATION_SHA"' "$activation"
       - name: Prove no push can authorize its own commit
-        run: node --test tests/node/production-authorization-boundary.test.mjs
+        run: node --test tests/node/production-authorization-boundary.test.mjs tests/node/railway-release-authorization.test.mjs
       - name: Prove canonical Vercel binding is consistent
         shell: bash
         run: |
