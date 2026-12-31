@@ -57,7 +57,7 @@ const lastLink = (kind) => { const l = [...logLines].reverse().find((x) => x.inc
 const signupBody = (o = {}) => ({ name: 'Test One', email: 'one@example.test', password: 'password-one', party_size: 3, notes: 'no nuts', 'cf-turnstile-response': 'ok', ...o });
 
 test('public pages and health', async () => {
-  const home = await call('/'); assert.equal(home.status, 200); assert.match(home.text, /Buying food together/);
+  const home = await call('/'); assert.equal(home.status, 200); assert.match(home.text, /Stronger food purchasing power/); assert.match(home.text, /greater price resilience/); assert.match(home.text, /website account does not establish membership eligibility/); assert.doesNotMatch(home.text, /buys on their behalf|Register as a member/);
   assert.equal((await call('/privacy')).status, 200);
   assert.equal((await call('/nope')).status, 404);
   assert.equal((await call('/healthz')).text, 'ok');
@@ -83,7 +83,7 @@ test('signup: validation, turnstile, duplicate, session, verification mail', asy
   assert.equal((await call('/api/signup', { method: 'POST', json: signupBody() })).status, 409);
   const acct = await call('/account', { cookie: member });
   assert.equal(acct.status, 200); assert.match(acct.text, /Welcome, Test One/); assert.match(acct.text, /not verified/);
-  assert.match(acct.text, new RegExp('Member since</dt><dd>\\d{4}-\\d{2}-\\d{2}<'));
+  assert.match(acct.text, new RegExp('Account created</dt><dd>\\d{4}-\\d{2}-\\d{2}<'));
   assert.equal((await call('/api/me', { cookie: member })).j.user.name, 'Test One');
 });
 

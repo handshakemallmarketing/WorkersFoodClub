@@ -11,6 +11,26 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 import { readFileSync } from 'node:fs';
 const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 
+test('enterprise positioning remains aligned across integrated, legacy candidate, and acquisition surfaces', async () => {
+  const { alignBusinessCopy, port } = await import('../../worker-app/tools/port-worker.mjs');
+  const snapshot = readFileSync(at('../../worker-app/source/cloudflare/worker.js'), 'utf8');
+  const generated = readFileSync(at('../../worker-app/worker.mjs'), 'utf8');
+  const home = readFileSync(at('../../public/index.html'), 'utf8');
+  const candidate = alignBusinessCopy(snapshot);
+  const required = /greater price resilience/;
+  const obsolete = /member-based food purchasing club|buys on their behalf|Register as a member/;
+  for (const text of [home, generated, candidate]) {
+    assert.match(text, required);
+    assert.doesNotMatch(text, obsolete);
+  }
+  assert.equal(port(snapshot), generated);
+  assert.match(snapshot, /member-based food purchasing club/, 'historical snapshot remains unchanged');
+  assert.match(candidate, /Creating a website account does not establish membership eligibility/);
+  const acquisition = readFileSync(at('../../docs/acquisition/TRACEABILITY.md'), 'utf8');
+  assert.match(acquisition, /supply-orchestration and price-resilience enterprise/);
+  assert.doesNotMatch(acquisition, /The business is an online discount grocery/);
+});
+
 test('route claims: club paths yes, main app paths no, "/" never', () => {
   for (const p of ['/login', '/prices', '/account', '/api/signup', '/api/me', '/events/12.ics', '/img/3', '/admin/members/4/logins', '/admin/sessions']) assert.ok(clubMatches(p), p);
   for (const p of ['/join', '/activate', '/employee', '/settings', '/api/membership-apply', '/api/member-number-recovery-start', '/api/db-health', '/styles.css', '/events/x', '/img/', '/admin']) assert.ok(!clubMatches(p), p);
@@ -46,6 +66,7 @@ test('mounted end to end on one server', { skip: !process.env.DATABASE_URL && 's
     const cookie = gate.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     const get = (p, h = {}) => fetch(base + p, { redirect: 'manual', headers: { 'x-forwarded-proto': 'https', cookie, ...h } });
     const home = await get('/'); assert.equal(home.status, 200); const homeHtml = await home.text(); assert.ok(homeHtml.includes('id="wfc-site-header"') && !/<form|api\/signup/.test(homeHtml), '/ is the main application\'s one integrated home (shared header, no second signup form), not the Worker page');
+    assert.match(homeHtml, /Stronger food purchasing power/); assert.match(homeHtml, /greater price resilience/); assert.doesNotMatch(homeHtml, /member-based food purchasing club|buys on their behalf/);
     const prices = await get('/prices'); assert.equal(prices.status, 200); assert.ok(prices.headers.get('content-security-policy'), 'club response has club security headers');
     assert.equal((await get('/login')).status, 200);
     assert.equal((await get('/account')).status, 302);

@@ -78,9 +78,11 @@ test('an allocation must equal the evidence amount, so no received money is sile
 
 test('exact and partial repayments through the handler keep balance and allocations equal', async () => {
   const r = await receivable(300), e1 = await evidence(100, r), e2 = await evidence(200, r);
-  assert.ok(await repay(h.db, r, e1));
+  const partial = await repay(h.db, r, e1);
+  assert.deepEqual(partial, (await h.db.query(`SELECT * FROM item_credit_receivable WHERE receivable_id=$1`, [r])).rows[0], 'partial repayment preserves complete original receivable response and current balance');
   assert.deepEqual(await sums(r), { o: 200, state: 'ACTIVE', allocated: 100, consumed: 1 });
-  assert.ok(await repay(h.db, r, e2));
+  const paid = await repay(h.db, r, e2);
+  assert.deepEqual(paid, (await h.db.query(`SELECT * FROM item_credit_receivable WHERE receivable_id=$1`, [r])).rows[0], 'payoff preserves complete original receivable response and current state');
   assert.deepEqual(await sums(r), { o: 0, state: 'PAID', allocated: 300, consumed: 2 });
 });
 

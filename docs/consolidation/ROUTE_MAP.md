@@ -6,12 +6,12 @@ Every page carries one header (`public/site-nav.js`, or the same markup on pages
 ## Public (no sign-in)
 | Route | Owner | Notes |
 |---|---|---|
-| `/` | `public/index.html` | The one homepage. Worker design and content, copy aligned with the canonical enrollment. One h1, no form. The Worker's own `HOME` is unreachable (the mount never claims `/`) and carries the retired signup form; it stays unreferenced. |
+| `/` | `public/index.html` | The one enterprise homepage. Copy reflects the member-centered food purchasing, supply-orchestration and price-resilience mission, with online ordering as one function and canonical enrollment as a separate journey. One h1, no form. The Worker's own `HOME` is unreachable (the mount never claims `/`) and carries the retired signup form; it stays unreferenced. |
 | `/join`, `/apply` | `public/join.html`, `api/enrollment-verify-*`, `api/membership-apply` | The one enrollment journey (verify phone, Member Number, annual invoice, settlement activates). |
 | `/signin` | `public/signin.html` | Chooser: Member (`/app#signin`), existing club account (`/login`), Employee (`/employee`). |
 | `/prices` | Worker | Price list. |
 | `/privacy` | Worker | Privacy policy. |
-| `/app` | `public/app.html` | Offers and orders application (formerly `/`). Browsing offers needs no sign-in; ordering needs a member session. |
+| `/app` | `public/app.html` | Member commerce surface (formerly `/`), one function of the broader enterprise. Browsing offers needs no sign-in; ordering needs a member session. |
 | `/login`, `/forgot`, `/reset` | Worker | Existing club accounts (migrated, linked to a Member Number after staff review). |
 | `/unsubscribe`, `/verify`, `/confirm-email`, `/events.ics` | Worker | Links held in email and calendars. Never redirected. |
 
@@ -44,5 +44,5 @@ Rules: exact path match, GET/HEAD only, same-origin destination only, no loops, 
 
 ## Decisions made and where they can be changed
 1. **Events and announcements stay members-only.** The brief lists them as public information; the Worker gates them behind login and they can list member-only content. Making them public is a privacy decision, not a routing one. A public "Where we are" section on `/` covers the public need until decided.
-2. **`/` serves no application data.** Offers moved to `/app` so the homepage cannot disagree with the Worker's public design.
+2. **`/` serves no application data.** Offers sit at `/app`; the enterprise homepage communicates the business purpose and does not imply that order placement alone creates member value.
 3. Payments remain sandbox-only; the homepage says so.
