@@ -329,6 +329,48 @@ test('reward: the budget cap blocks an approval that would pass it and creates n
   assert.equal(db.prepare('SELECT status FROM responses WHERE id=2').get().status, 'pending');
 });
 
+test('employee-pilot clean count excludes clean pending responses in other campaigns', async () => {
+  const { env, db } = freshEnv();
+  await submitAndApprove(env);
+  db.prepare("INSERT INTO responses (ts,status,flags,code,answers,campaign_id,survey_version) VALUES (1,'pending','[]','SYN-OTHER','{}','prospect-research','g1')").run();
+  const summary = await call(env, '/api/admin/summary', { token: TOKEN });
+  assert.equal(summary.json.responses.pending, 1);
+  assert.equal(summary.json.clean_pending, 1);
+});
+
+test('bulk clean approval acts only on employee-pilot responses and checks the expected count', async () => {
+  const { env, db } = freshEnv();
+  await submitAndApprove(env);
+  db.prepare("INSERT INTO responses (ts,status,flags,code,answers,campaign_id,survey_version) VALUES (1,'pending','[]','SYN-OTHER','{}','prospect-research','g1')").run();
+
+  const post = (expect, token = TOKEN) => call(env, '/api/admin/approve-clean', {
+    method: 'POST', token, body: { expect }
+  });
+  assert.equal((await post(1, 'wrong')).status, 401);
+  assert.equal((await post(0)).status, 409);
+  assert.equal(count(db, 'payouts'), 0);
+  const approved = await post(1);
+  assert.equal(approved.status, 200);
+  assert.deepEqual(approved.json.results, [{ id: 1, ok: true }]);
+  assert.equal(db.prepare('SELECT status FROM responses WHERE id=2').get().status, 'pending');
+  assert.equal(count(db, 'payouts'), 1);
+  assert.equal((await post(1)).status, 409);
+  assert.equal(count(db, 'payouts'), 1);
+});
+
+test('approval permits the exact synthetic budget cap and rejects a zero cap', async () => {
+  for (const [budget, approved] of [['10', true], ['0', false]]) {
+    const { env, db } = freshEnv({ BUDGET_GHS: budget });
+    await submitAndApprove(env);
+    const res = await call(env, '/api/admin/decide', {
+      method: 'POST', token: TOKEN, body: { ids: [1], decision: 'approve' }
+    });
+    assert.equal(res.json.results[0].ok, approved);
+    assert.equal(count(db, 'payouts'), Number(approved));
+    assert.equal(db.prepare('SELECT status FROM responses').get().status, approved ? 'approved' : 'pending');
+  }
+});
+
 test('sequential submission and approval replays do not create duplicate reward liabilities', async () => {
   const { env, db } = freshEnv();
   const payload = g1Payload();
