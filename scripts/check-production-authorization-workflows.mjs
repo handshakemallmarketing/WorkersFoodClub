@@ -32,7 +32,7 @@ const RAILWAY_RELEASE_COMMANDS = new Map([
 const RETIRED_PROVIDER_OPERATIONS = [
   /\bVERCEL_[A-Z0-9_]+\b/,
   /\b(?:npx\s+)?vercel\s+(?:pull|build|deploy|env|curl|link|redeploy)\b/i,
-  /https?:\/\/api\.vercel\.com(?:\/|\b)/i,
+  /https?:\/\/[^\s'"]*\bvercel\.(?:app|com)\b/i,
   /\b(?:wait-for-vercel-status|test-paystack-provider-rehearsal|test-production-access-rollback|test-production-identity-rehearsal)\.(?:mjs|cjs|js)\b/i,
 ];
 

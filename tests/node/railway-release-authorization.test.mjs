@@ -24,6 +24,7 @@ test('Railway release workflows reject direct retired-provider operations and cr
   for (const source of [
     'run: vercel deploy --prod',
     'run: curl https://api.vercel.com/v10/projects/project/env',
+    'run: node -e "fetch(\'https://workers-food-club.vercel.app/api/build-info\')"',
     'env:\n  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}',
   ]) {
     assert.throws(
