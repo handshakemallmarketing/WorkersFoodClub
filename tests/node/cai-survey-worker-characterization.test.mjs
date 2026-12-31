@@ -122,7 +122,7 @@ function g1Payload(overrides = {}, answerOverrides = {}) {
   return {
     campaign_id: 'employee-pilot',
     survey_version: 'g1',
-    consent_version: 'c2',
+    consent_version: 'c3',
     seconds_total: 120,
     ms_per_screen: {},
     demand: [],
@@ -158,6 +158,8 @@ test('public pages: survey, admin shell and opt-out are served; unknown paths 40
   const home = await call(env, '/');
   assert.equal(home.status, 200);
   assert.match(home.headers.get('content-type'), /text\/html/);
+  assert.match(home.text, /strengthens household food purchasing power/);
+  assert.doesNotMatch(home.text, /online service for groceries and household items/);
   const admin = await call(env, '/admin');
   assert.equal(admin.status, 200);
   assert.equal(admin.headers.get('x-robots-tag'), 'noindex');
@@ -175,7 +177,9 @@ test('/api/config: unknown campaign is 404; known campaign exposes consent texts
   assert.equal(ok.json.campaign.requires_code, true);
   assert.equal(ok.json.campaign.reward, true);
   assert.equal(ok.json.campaign.version, 'g1');
-  assert.equal(ok.json.consent.version, 'c2');
+  assert.equal(ok.json.consent.version, 'c3');
+  assert.match(ok.json.consent.texts.survey_admin, /research household purchasing needs/);
+  assert.match(ok.json.consent.texts.notice, /do not place an order/);
   assert.deepEqual(Object.keys(ok.json.consent.texts).sort(), ['airtime', 'followup', 'marketing', 'notice', 'survey_admin', 'withdraw']);
   assert.doesNotMatch(ok.text, /SYN-000|0200000/);
 });
@@ -210,6 +214,7 @@ test('submission: eligibility and honeypot rejections', async () => {
   assert.match((await send({ respondent_type: 'other' })).json.reason, /not meant for your group/);
   assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ survey_version: 'g0' }) })).json.status, 'rejected');
   assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consent_version: 'c1' }) })).json.status, 'rejected');
+  assert.equal((await call(env, '/api/submit', { method: 'POST', body: g1Payload({ consent_version: 'c2' }) })).json.status, 'rejected');
   assert.equal(count(db, 'payouts'), 0);
   assert.equal(count(db, 'consents'), 0);
 });
@@ -224,10 +229,10 @@ test('submission: a clean employee response is pending, records four consent row
   assert.equal(row.flags, '[]');
   assert.equal(row.survey_version, 'g1');
   assert.equal(row.incentivized, 1);
-  assert.equal(row.consent_version, 'c2');
+  assert.equal(row.consent_version, 'c3');
   assert.equal(row.phone, PHONE);
   const purposes = db.prepare('SELECT purpose, granted, wording_version FROM consents ORDER BY id').all().map((r) => `${r.purpose}:${r.granted}:${r.wording_version}`);
-  assert.deepEqual(purposes, ['survey_admin:1:c2', 'airtime:1:c2', 'followup:0:c2', 'marketing:0:c2']);
+  assert.deepEqual(purposes, ['survey_admin:1:c3', 'airtime:1:c3', 'followup:0:c3', 'marketing:0:c3']);
   assert.equal(count(db, 'payouts'), 0, 'a submission alone must not create a reward liability');
   assert.equal(count(db, 'orders'), 0, 'a submission must not create an order');
 });
@@ -388,4 +393,19 @@ test('KNOWN DEFECT DEF-CAI-09: an unknown invite code and a used invite code get
   const used = await call(env, '/api/submit', { method: 'POST', body: g1Payload({}, { phone_norm: PHONE2 }) });
   const unknown = await call(env, '/api/submit', { method: 'POST', body: g1Payload({}, { code: 'NOPE-9999', phone_norm: PHONE2 }) });
   assert.notEqual(used.json.reason, unknown.json.reason);
+});
+
+test('business positioning: new c3 consent is recorded without altering historical c2 wording or expanding optional grants', async () => {
+  const { env, db } = freshEnv();
+  const prior = { version: 'c2', wording: 'Original survey notice kept verbatim' };
+  db.prepare("INSERT INTO consents (response_id,purpose,granted,wording_version,wording_text,channels,source,ts,campaign_id) VALUES (999,'survey_admin',1,?,?,'[]','survey',0,'employee-pilot')").run(prior.version, prior.wording);
+  const config = await call(env, '/api/config?c=employee-pilot');
+  const reply = await call(env, '/api/submit', { method: 'POST', body: g1Payload() });
+  assert.equal(reply.json.status, 'pending');
+  const old = db.prepare('SELECT wording_version,wording_text FROM consents WHERE response_id=999').get();
+  assert.equal(old.wording_version, prior.version); assert.equal(old.wording_text, prior.wording);
+  const fresh = db.prepare("SELECT wording_version,wording_text FROM consents WHERE response_id<>999 AND purpose='survey_admin'").get();
+  assert.equal(fresh.wording_version, 'c3'); assert.equal(fresh.wording_text, config.json.consent.texts.survey_admin);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consents WHERE response_id<>999 AND purpose IN ('followup','marketing') AND granted=1").get().n, 0);
+  assert.equal(count(db, 'orders'), 0);
 });

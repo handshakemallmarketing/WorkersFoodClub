@@ -174,14 +174,14 @@ function grocerySurvey(a) {
       { key: "difficulty", type: "choice", label: "What is the most challenging part of shopping for your household or family?", req: true, options: [["price", "Prices"], ["quality", "Quality"], ["time", "Time or travel"], ["availability", "Finding what I need"], ["trust", "Trusting sellers"], ["other", "Something else"], ["none", "Nothing"]] },
       OTHER("difficulty")
     ]},
-    { id: "online", title: "Ordering online", intro: "Would an online service for groceries and household items be worth it?", fields: [
+    { id: "online", title: "Online participation", intro: "An online ordering channel is one way to participate. What would make it worthwhile for your household?", fields: [
       { key: "motive", type: "choice", label: "I will order online if…", req: true, options: [["savings", "it costs me less overall"], ["convenience", "it is more convenient"], ["quality", "the quality is better"], ["freshness", "the food is fresher"], ["reliability", "supply is reliable"], ["selection", "there is more choice"], ["not_online", "I would not order online"]] },
       { key: "barrier", type: "choice", label: "What would most stop you?", req: true, options: [["price_total", "Total cost with fees"], ["quality", "Quality worries"], ["freshness", "Freshness"], ["delivery", "Delivery or collection"], ["trust", "Trusting a new service"], ["payment", "How to pay"], ["digital", "Using a phone or website"], ["other", "Something else"], ["none", "Nothing"]] },
       OTHER("barrier")
     ]}
   ];
   const mid = notOnline(a) ? [] : [
-    { id: "items", title: "What would your household want?", intro: "Items WorkersFoodClub may offer. Choose up to three. Prices shown are planned, not confirmed.", fields: [
+    { id: "items", title: "What would your household want?", intro: "We are researching possible food and related household requirements, not promising an assortment. Choose up to three. Prices shown are planned, not confirmed.", fields: [
       { key: "items", type: "multi", label: "Which would you consider buying?", req: true, max: 3, none: ["none", "None of these"],
         options: cfg.products.map(p => [p.key, p.name + " – " + p.pack_label + " – " + money(p.price_pesewas)]) }
     ]},
@@ -263,8 +263,8 @@ function render() {
 function renderWelcome(s) {
   const T = cfg.consent.texts;
   nextBtn.textContent = "I understand, start";
-  main.innerHTML = `<h1>Help shape WorkersFoodClub's online service for groceries and household items</h1>
-    <p class="intro">Tell us what your household buys (groceries and household items), when you need it, and what would make ordering online worthwhile. It takes about 3–4 minutes.</p>
+  main.innerHTML = `<h1>Help shape how WorkersFoodClub strengthens household food purchasing power</h1>
+    <p class="intro">Tell us what your household needs, when you need it, and what would help you purchase food at lower comparable cost and with greater reliability. Your answers help us understand collective demand and assess feasible supply and fulfilment. It takes about 3–4 minutes.</p>
     <div class="notice">${esc(T.notice)}</div>
     ${invited() ? `<div class="reward">Get <b>${CONFIG.reward} airtime</b> when your answers are approved.</div>` : `<p class="note">There is no payment and no airtime for this survey.</p>`}
     <p class="note">${esc(T.survey_admin)}${invited() ? " " + esc(T.airtime) : " We only keep a phone number if you choose to be contacted."} You can stop at any time.${invited() ? " Only adults with an invite code can take part." : ""}</p>`;

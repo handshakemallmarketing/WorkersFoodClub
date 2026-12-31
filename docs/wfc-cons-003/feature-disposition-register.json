@@ -13792,6 +13792,84 @@
       ]
     },
     {
+      "path": "docs/remediation/PR-163-RECONCILIATION.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Repository reconciliation record; prior claims remain bounded.",
+      "actor": "Engineering reviewer",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation",
+      "consumer": "Developers and independent review",
+      "effects": "Records historical dispositions, deferrals and migration obligations; no execution.",
+      "disposition": "KEEP",
+      "rationale": "Required preservation of #163 replacement and residual obligations.",
+      "evidence": [
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "packages/durability/sql/041_payment_evidence_immutability.sql",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Candidate migration 041 protects immutable payment evidence and normalized provider references; no policy or live activation.",
+      "actor": "Database migration operator (separate approval for live)",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated rehearsal; any live migration separately authorized.",
+      "consumer": "Migration runner and payment evidence consumers.",
+      "effects": "Installs normalized uniqueness and immutable consumption/evidence triggers; locks claim lineage; refuses dirty history.",
+      "disposition": "KEEP",
+      "rationale": "Standalone policy-neutral evidence integrity candidate, not certified until exact review.",
+      "evidence": [
+        "packages/durability/sql/041_payment_evidence_immutability.sql",
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "scripts/preflight/041-payment-evidence-immutability.sql",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Read-only preflight for migration 041; publish redacted results only.",
+      "actor": "Authorized database reviewer",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated synthetic DB or separately authorized read-only rehearsal.",
+      "consumer": "Migration preflight operator.",
+      "effects": "Read-only checks for duplicate normalized references and existing history; no writes.",
+      "disposition": "KEEP",
+      "rationale": "Required dirty-history/rollback decision evidence, not live authority.",
+      "evidence": [
+        "scripts/preflight/041-payment-evidence-immutability.sql",
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "tests/node/payment-evidence-immutability.test.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Behavioral regression suite for migration 041.",
+      "actor": "Test runner",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated PostgreSQL CI only.",
+      "consumer": "Engineering and independent reviewers.",
+      "effects": "Synthetic DB fixtures and transaction tests; no live data.",
+      "disposition": "KEEP",
+      "rationale": "Tests normalization, consumed evidence and claims, migration refusal and serialization.",
+      "evidence": [
+        "tests/node/payment-evidence-immutability.test.mjs",
+        "docs/remediation/PR-163-RECONCILIATION.md"
+      ]
+    },
+    {
       "path": ".github/workflows/member-workspace-fixture-browser.yml",
       "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
