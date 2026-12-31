@@ -36,15 +36,18 @@
       "differences_from_deployed": "worker.js lines 5 and 6 only: the two import paths were shortened from the hashed asset names to ./index.html and ./admin.html."
     },
     "current": {
-      "src/index.html": "bd8b9748fa1901024ae00916692e9b3dcc18132026ed7268168492d4f1edbb6d",
+      "src/index.html": "63f380487db52ede6af01d3d7535d1df8865ed60dbbf6cf6d7c6f03360442a6b",
       "src/admin.html": "b69cabfda33fce1053f134b50514d37f7e52e16e509c32b28a205e94f01297b3",
-      "src/worker.js": "0041a438cd84b0d99f6618c2b13b4eaa5c25d86184fb1206dc50aa57ef6b9bf0"
+      "src/worker.js": "4b2cd458b9f81f359a563bffe6f2dc352264fcf91071f2ad346c759cd7a301f7"
     },
     "changes_since_baseline": [
       "DEF-CAI-08: a submission without survey_version is refused for any campaign whose survey_version is not v1.",
-      "DEF-CAI-02: CONVERSION has no default (null). The legacy segment table shows 'uncalibrated' until an operator sets a value. admin.html text and table cell updated to match."
+      "DEF-CAI-02: CONVERSION has no default (null). The legacy segment table shows 'uncalibrated' until an operator sets a value. admin.html text and table cell updated to match.",
+      "WFC-CONS-005D: the employee-pilot clean-pending count and bulk approval select only employee-pilot responses.",
+      "WFC-CONS-005D: malformed optional follow-up and marketing choices or contact channels are rejected rather than coerced to consent.",
+      "Merged #218: repository-only c3 consent and member purchasing-power positioning; historic c2 records and deployed evidence unchanged."
     ],
-    "deployed_state": "The live Worker still runs the recovered baseline, not the current files. These changes are not deployed."
+    "deployed_state": "The 2026-12-29 observation recorded the recovered baseline, not the current files. Current deployment identity and contents have not been reverified."
   },
   "not_recoverable": [
     "The original pre-bundle sources (src/worker.js, src/planning.js and any other modules). The deployed script is the esbuild output, so the repository holds the bundle.",

@@ -14221,6 +14221,28 @@
         "scripts/check-production-authorization-workflows.mjs",
         "tests/node/railway-release-authorization.test.mjs"
       ]
+    },
+    {
+      "path": "docs/remediation/WFC-CONS-005D-PLAN.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "WFC-CONS-005D; purpose-specific consent, noncommitment intake, separate authorized deployment and reward policy.",
+      "actor": "Source maintainers; authorized survey administrators for operational actions.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository source and synthetic fixtures only.",
+      "consumer": "Survey reconciliation and continuity reviewers.",
+      "effects": "Documents candidate and historic hashes, tests, outstanding data and release gaps.",
+      "disposition": "KEEP",
+      "rationale": "Maintain source-to-deployment distinction and continuity limitations.",
+      "evidence": [
+        "docs/remediation/WFC-CONS-005D-PLAN.md",
+        "tests/node/cai-survey-worker-characterization.test.mjs",
+        "workers/survey/PROVENANCE.json",
+        "workers/survey/README.md",
+        "workers/survey/src/worker.js"
+      ]
     }
   ],
   "capabilities": [
