@@ -1,6 +1,6 @@
 # Credit repayment allocation: tested behavior and proposed rule (G04)
 
-Status: **Proposed; implementation prepared, not ratified.** Migration 042 (draft PR) implements the rule below. It is not to be merged or applied until the owner ratifies it. Item credit stays withheld and the repayment endpoint stays blocked in production (`ITEM_CREDIT_REPAYMENT_NOT_LIVE_AUTHORIZED`).
+Status: **Owner-ratified repayment rules; implementation prepared, not certified.** Migration 042 (draft PR) implements the bounded rule below. #189 dependency, independent exact-head review and CI remain required before merge; no application to live data authorized. Item credit stays withheld and the repayment endpoint stays blocked in production (`ITEM_CREDIT_REPAYMENT_NOT_LIVE_AUTHORIZED`).
 
 ## Correction to an earlier statement
 
@@ -25,7 +25,7 @@ The tests run the statement read from `api/item-credit-repayment.js` against a f
 3. **Wrong error class on replay** (above): safe, but a client gets 503 and may retry.
 4. **Overpayment has no recorded home.** The endpoint refuses the whole payment, so money a member already sent to the provider would have no ledger entry for the excess. Whether that can happen depends on how evidence is created; that path was not tested here.
 
-## Proposed rule (for the owner to ratify or change)
+## Ratified repayment rule (owner approval, 2026-12-30)
 
 1. Allocated repayments never exceed the eligible outstanding balance.
 2. Excess received funds are refused before collection, or recorded separately as unapplied funds or a refundable liability. A received amount never disappears from the record.
@@ -66,4 +66,12 @@ Because allocations are now immutable, a refund or reversal must be a new compen
 
 
 ## Independent review correction
-The deferred constraint now checks new receivables and every receivable update (including principal-only changes); the migration/preflight reject inconsistent existing balances even without allocations and invalid PAID state. CLOSED at zero remains the explicit existing terminal-state exception. The preview evidence endpoint requires an actual Bearer token and validates its current session in the same statement as receipt creation, locking the session row against concurrent revocation. These are correctness fixes to the draft, not ratification of the rule or authorization for live use. PostgreSQL regression evidence is pending exact-head CI.
+The deferred constraint now checks new receivables and every receivable update (including principal-only changes); the migration/preflight reject inconsistent existing balances even without allocations and invalid PAID state. CLOSED at zero remains the explicit existing terminal-state exception. The preview evidence endpoint requires an actual Bearer token and validates its current session in the same statement as receipt creation, locking the session row against concurrent revocation. These were correctness fixes to the pre-ratification draft, not authorization for live use. See the subsequent owner ratification above/below. PostgreSQL regression evidence is pending exact-head CI.
+
+## Owner ratification — 2026-12-30 (BLV2-DEC-051)
+
+System Owner instruction: "#194 policy approved", approving the six rules below as presented at PR #194 head `ec9c51e25a6e30b7b75bc98c9aecc51f614377bb`. The policy gap is CLOSED-BY-POLICY for repayment integrity, not authority to originate credit, collect or move money, activate CAGD/payroll, apply migrations to a hosted/live database, deploy, or certify release. PR-19 and PR-20 initial live-operation WITHHELD boundaries remain binding.
+
+The approval ratifies: allocation never exceeds the eligible outstanding amount; excess is refused before collection or separately accounted for as unapplied funds/refundable liability; the database enforces principal minus allocations and PAID at zero (the existing CLOSED-at-zero terminal exception in the candidate is preserved); corrections/reversals must be new compensating entries, never edits/deletions of allocations; acceleration changes state only, not balance; and receipt/evidence remains distinct from allocation.
+
+The approval does **not** choose a specific disposition for unapplied receipts (hold versus refund), authorize an actor to refund, establish compensating-entry schema/effect/reopen design, or approve a live provider/deposit/callback/reconciliation pathway or the separate claimed deposit/receivable and CAGD enrollment freezes. Those remain gated, with existing legitimate liabilities preserved. Migration 042 implements only the bounded prospective/preview allocation integrity and receipt visibility scope. Its historical SQL comment refers to the prior unratified state; bytes/checksum unchanged in this documentation update. Validate exact-head real PostgreSQL tests, current stack with #189, independent review, and WFC-BPC-001 before merge; live authority requires separate explicit approval.
