@@ -57,7 +57,7 @@ const lastLink = (kind) => { const l = [...logLines].reverse().find((x) => x.inc
 const signupBody = (o = {}) => ({ name: 'Test One', email: 'one@example.test', password: 'password-one', party_size: 3, notes: 'no nuts', 'cf-turnstile-response': 'ok', ...o });
 
 test('public pages and health', async () => {
-  const home = await call('/'); assert.equal(home.status, 200); assert.match(home.text, /Buying food together/);
+  const home = await call('/'); assert.equal(home.status, 200); assert.match(home.text, /Stronger food purchasing power/); assert.match(home.text, /greater price resilience/); assert.match(home.text, /website account does not establish membership eligibility/); assert.doesNotMatch(home.text, /buys on their behalf|Register as a member/);
   assert.equal((await call('/privacy')).status, 200);
   assert.equal((await call('/nope')).status, 404);
   assert.equal((await call('/healthz')).text, 'ok');

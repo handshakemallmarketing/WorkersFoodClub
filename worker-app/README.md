@@ -1,11 +1,11 @@
 # Club site (Cloudflare Worker ported to Node + Postgres)
 
-Runs the Workers Food Club sign-up site on Railway so it can run beside the main app.
+Ports the legacy website account, price-list and member-facing information surfaces to Railway beside the canonical WorkersFoodClub operating application. The enterprise organizes household demand and coordinates supply to improve purchasing power and price resilience; the legacy site is not the enterprise or membership authority.
 
 **Status: ported from Cloudflare Worker version 42** (`7535c8dd-051e-4ac6-a5c1-c0facc63c36d`, captured 2026-12-27). The frozen
 snapshot and its provenance are in `source/cloudflare/`; `worker.mjs` is generated from it by `node tools/port-worker.mjs` and must not be edited
 by hand (`--check` runs in CI). The consolidation plan, feature register, migration and cutover documents are in `../docs/consolidation/`.
-It can run alone (`node server.mjs`) or be mounted into the main server with `CLUB_SITE_ENABLED=true` (`mount.mjs`).
+It can run alone (`node server.mjs`) or be mounted into the main server with `CLUB_SITE_ENABLED=true` (`mount.mjs`). The source snapshot is immutable historical evidence. `node tools/port-worker.mjs --legacy-copy` prints a count-checked copy-only candidate for a separately approved legacy Cloudflare release; it never uploads anything.
 
 ## What maps to what
 | Worker binding | Here |
