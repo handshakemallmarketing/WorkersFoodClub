@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8'));
 const jobs = read('config/jobs.json').jobs;
@@ -32,4 +32,35 @@ test('runners fail closed and report failure: switched off without the flag, htt
 test('backup schedules: the test environment is daily; the Live leap-day-only schedule is recorded as a gap, not claimed as protection', () => {
   const doc = readFileSync(new URL('../../docs/consolidation/OPERATIONAL_GAPS.md', import.meta.url), 'utf8');
   assert.match(doc, /29 February/); assert.match(doc, /0 3 \* \* \*/);
+});
+
+const source = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+
+test('L1 scheduler inventory distinguishes declared application jobs from event-driven workflows and backup entrypoints', () => {
+  // Source-only guard. This does not read provider schedules, secrets or execute any job.
+  const endpoints = new Set(jobs.map(j => j.path));
+  assert.deepEqual([...endpoints].sort(), ['/api/membership-renewal-cron', '/api/offer-intent-purge']);
+  for (const { path } of jobs) assert.ok(existsSync(new URL(`../..${path}.js`, import.meta.url)));
+  for (const config of ['worker-app/source/cloudflare/wrangler.jsonc', 'workers/survey/wrangler.jsonc']) {
+    // JSONC source has no declared triggers/crons. A new declaration requires reconciliation.
+    assert.doesNotMatch(source(config), /["'](?:triggers|crons)["']\s*:/, config);
+  }
+  const workflows = readdirSync(new URL('../../.github/workflows/', import.meta.url)).filter(p => /\.ya?ml$/.test(p));
+  assert.ok(workflows.length > 0);
+  for (const workflow of workflows) {
+    // No scheduled GitHub workflow at this baseline. Recognize quoted/inline YAML keys as well.
+    assert.doesNotMatch(source(`.github/workflows/${workflow}`), /(?:^|[\s{[,])["']?schedule["']?\s*(?::|[,\]])/m, workflow);
+  }
+  assert.match(source('.github/workflows/production-access-v2-recovery-guard.yml'), /workflow_run:/);
+  assert.match(source('.github/workflows/railway-production-access-containment.yml'), /workflow_dispatch:/);
+  assert.match(source('backup/Dockerfile'), /CMD \["sh", "\/backup\.sh"\]/);
+  assert.match(source('backup/backup.sh'), /BACKUP_SCRIPT:-run\.sh/);
+  assert.match(source('backup/check.sh'), /MAX_AGE_HOURS/);
+  assert.match(source('backup/d1.sh'), /D1_DATABASE_ID/);
+});
+
+test('L1 evidence register expressly preserves unknown provider ownership and recovery gates', () => {
+  const doc = source('docs/wfc-cons-003/08-RAILWAY-OPERATIONAL-READINESS-REGISTER.md');
+  for (const name of ['membership-renewal-cron', 'offer-intent-purge', 'backup/run.sh', 'backup/check.sh', 'backup/d1.sh', 'packages/communications/src/scheduler.ts', 'production-access-v2-recovery-guard.yml', 'railway-production-access-containment.yml']) assert.ok(doc.includes(name), name);
+  for (const label of ['#202', '#204', '#233', 'UNKNOWN — not freshly verified', 'NOT CERTIFIED']) assert.ok(doc.includes(label), label);
 });
