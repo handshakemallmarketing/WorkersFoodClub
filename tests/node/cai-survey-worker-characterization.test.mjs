@@ -266,6 +266,9 @@ test('malformed optional consent cannot be recorded as an affirmative choice', a
     { marketing: 1, followup: false, channels: ['sms'] },
     { marketing: false, followup: 'false', channels: ['sms'] },
     { marketing: false, followup: {}, channels: ['sms'] },
+    { marketing: true, followup: false, channels: { 0: 'sms' } },
+    { marketing: true, followup: false, channels: ['sms', 'invalid'] },
+    { marketing: false, followup: false, channels: null },
     'yes',
     []
   ]) {
