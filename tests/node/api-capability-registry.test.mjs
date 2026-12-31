@@ -60,8 +60,12 @@ test('aliases, all exact mounts, patterns and declared jobs have explicit regist
   assert.equal(manifest.mounts.length, exact.length);
   assert.deepEqual(manifest.mounts.map(route => route.path).sort(), exact);
   const patternSource = /const PATTERNS = \[(.*?)\];/s.exec(mountSource)[1];
-  const patterns = [...patternSource.matchAll(/\/((?:\\.|[^/])+)\/[a-z]*/g)]
-    .map(match => match[1].replaceAll('\\/', '/').replaceAll('\\d', '[0-9]')).sort();
+  const patterns = patternSource.split(',').map(literal => {
+    const firstSlash = literal.indexOf('/');
+    const lastSlash = literal.lastIndexOf('/');
+    return literal.slice(firstSlash + 1, lastSlash)
+      .replaceAll('\\/', '/').replaceAll('\\d', '[0-9]');
+  }).sort();
   assert.deepEqual(manifest.patterns.map(route => route.pattern).sort(), patterns);
 
   const jobs = JSON.parse(readFileSync(path.join(repo, 'config/jobs.json'), 'utf8')).jobs;
