@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../server/app.mjs';
+import { createApiCapabilityRegistry } from '../../lib/api-capability-registry.js';
 import settings from '../../api/system-service-settings.js';
 import { credentialFingerprint } from '../../lib/external-service-runtime.js';
 
@@ -16,9 +17,21 @@ writeFileSync(path.join(publicDir, 'join.html'), 'JOINPAGE');
 writeFileSync(path.join(apiDir, 'echo.js'), 'export default (req,res)=>res.status(200).json({auth:req.headers.authorization??null});');
 writeFileSync(path.join(apiDir, 'membership-renewal-cron.js'), 'export default (req,res)=>res.status(200).json({ran:true});');
 const preview = { APP_ENV: 'preview', SITE_PASSWORD: 'correct horse' };
+const capabilityRegistry = createApiCapabilityRegistry({
+  version: 1, defaultDisposition: 'deny',
+  defaults: {
+    environments: ['preview', 'production'], scope: 'synthetic fixture', activation: 'preserve-existing-handler-controls',
+    owner: 'test', policy: 'test handler', consumer: 'test', effects: 'test', requirement: 'test',
+  },
+  handlers: [
+    { path: '/api/echo', methods: ['GET'], source: 'fixture' },
+    { path: '/api/membership-renewal-cron', methods: ['GET'], source: 'fixture', kind: 'job' },
+  ],
+  aliases: [], redirects: [], mounts: [], patterns: [],
+});
 
 async function withServer(env, run) {
-  const server = createApp({ env, apiDir, publicDir, rewrites: [] });
+  const server = createApp({ env, apiDir, publicDir, rewrites: [], capabilityRegistry });
   await new Promise((r) => server.listen(0, r));
   const call = (url, { method = 'GET', body, headers = {} } = {}) => new Promise((resolve, reject) => {
     const q = http.request({ port: server.address().port, path: url, method, headers }, (res) => {

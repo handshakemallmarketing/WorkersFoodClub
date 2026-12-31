@@ -2,16 +2,16 @@
 
 ## Status and baseline
 
-Stage 1 only: this is a static inventory and proposal, not an authoritative
-feature register, authorization decision, implementation, or evidence of
-production activation or an exploitable path. Main was
-`21c081f9b1cdb31cd7add57001259f44207e74c9` when checked; the working branch
-started from that commit. Issue #201 and its draft PR #214 are still open;
-the register is not independently accepted. Stage 2 is blocked until it is
-accepted and available. Then reconcile against that exact accepted baseline
-and re-inventory main and open PRs before implementing anything.
-Draft PR #216 carries this Stage 1 plan; it is not an acceptance or
-completion record.
+This document began as the Stage 1 inventory at main
+`21c081f9b1cdb31cd7add57001259f44207e74c9`. Owner continuation comment
+`8239108296` released bounded Stage 2 source/test work after #214 merged and
+#201 closed. The branch has been reconciled with accepted main
+`bfe8a032e366fd3fef645fc5fddce7d45aab8f8d`. That register is an implementation
+baseline, not independent certification, policy ratification, operational
+readiness or production activation. Its requirements, route reviews,
+integration/orphan evidence and ownership remain unresolved where marked;
+this plan and registry do not resolve them. Draft PR #216 remains incomplete
+pending exact-head evidence and independent review.
 
 PR #189 covers payment-evidence immutability; draft PR #194 builds on it and
 requires credit-rule ratification. Neither establishes approval for credit,
@@ -24,12 +24,13 @@ filename or UI link.
 ## Registration inventory
 
 `server/index.mjs` loads `config/routes.json` and optionally mounts the club
-extension. `server/app.mjs` snapshots the immediate `.js` filenames in
-`api/` at startup, rewrites exact paths, checks the API environment and site
-gate, gives the extension first refusal, then dynamically imports a matching
-API file. There is no central route/method capability registration in that
-dispatch. Individual handlers may enforce their own methods and policies.
-The inventory below describes entry points, not proof of their reachability or
+extension. At the accepted main baseline, `server/app.mjs` snapshots
+immediate `.js` filenames in `api/`, rewrites exact paths, checks the API
+environment and site gate, gives the extension first refusal, then imports a
+matching API file; it had no central route/method registration. This branch
+adds the registry check before extension or API handler dispatch. Individual
+handlers remain responsible for their existing authorization and effects.
+The inventory below describes entry points, not proof of reachability or
 authorization.
 
 ### Filesystem handlers
@@ -304,7 +305,7 @@ the production access flag and matching full commit SHAs in production.
 These controls apply where called; the inventory does not imply they guard
 every entry point. Navigation visibility is not authorization.
 
-## Proposed manifest contract (not yet implemented)
+## Capability registry contract and bounded implementation
 
 Use explicit records at the externally reachable route **and method** level,
 including patterned mount paths, aliases/rewrites, redirects, jobs and
@@ -322,17 +323,33 @@ owner review:
 | `owner`, `consumer`, `policy` | Accountable role/owner, known caller or journey, and ratified policy/requirement reference. Mark unresolved explicitly, never invent approval. |
 | `evidence` | Source, tests, decision and accepted-register references with baseline SHA; no secrets, customer data or sensitive proof. |
 
-Proposed enforcement: startup/build validation rejects duplicate, ambiguous,
-incomplete or conflicting records, unknown environments and unregistered
-entry points; request-time dispatch denies anything without an explicit
-approved route/method/environment disposition. It must not bypass existing
-handler authentication, actor binding, production SHA controls, site gate or
-scheduler checks. Decide failure responses and rollout compatibility with
-owners before implementation; do not silently enable or disable existing
-interfaces. Enumerate direct paths as well as rewritten paths and check mount
-precedence so an alias, pattern or extension cannot bypass a policy.
+`config/api-capabilities.json` now records the baseline dispatch surface:
+67 shallow API handlers (including two declared jobs), four API rewrites,
+four compatibility redirects, all 51 exact extension paths, and its three
+bounded patterns. The common
+manifest defaults explicitly retain unresolved scope, owner, consumer,
+requirement and effect information. The registration state preserves only
+the current routing to existing source-level controls; it is not an
+authorization grant or independent policy approval. The retired mounted
+signup route remains a 410 tombstone, and direct, aliased and mounted route
+records are separate.
 
-## Proposed compatibility and negative test matrix
+`lib/api-capability-registry.js` validates route/method/environment entries,
+rejects duplicates and invalid patterns, requires aliases to target registered
+handlers, and treats ambiguous pattern matches as not found. In
+`server/app.mjs`, API and mount resolution runs after the existing APP_ENV
+check and site gate but before extension/handler dispatch. Compatibility
+redirects are checked against registered targets before redirecting, and
+registered redirect paths reject non-GET/HEAD methods. Unknown API or claimed
+extension routes return not found; method mismatches return 405; pending routes
+and disallowed environments fail closed. Registered requests continue through
+the same extension or handler, so existing handler authentication, actor
+binding, production exact-SHA controls, site gate and scheduler checks remain
+the authorization boundary. The registry does not widen access or change
+production activation. New paths/methods require explicit registration; a
+manifest edit alone is not evidence that the route is authorized.
+
+## Compatibility and negative test matrix
 
 All tests use isolated synthetic identities, data, environments and service
 fakes; assert status **and absence of side effects**, not status alone. Exact
@@ -355,21 +372,30 @@ Existing reference tests include `tests/node/club-mount.test.mjs`,
 `tests/node/sw1-production-access-v2.test.mjs` and
 `tests/node/production-authorization-boundary.test.mjs`. They do not establish
 manifest completeness or replace the proposed integrated matrix. Repository
-commands are in `package.json`, including `test:kernel` and `conformance`;
-use focused existing tests first, then full appropriate conformance at Stage 2.
-Do not run live rollback probes as part of this work.
+commands are in `package.json`, including `test:kernel` and `conformance`.
+`tests/node/api-capability-registry.test.mjs` verifies handler/method, alias,
+mount, pattern and job inventory against source and exercises synthetic
+direct/alias/mounted/job requests, wrong/stale actors, environment/method
+mismatches, pending and unregistered routes, and side-effect absence. The
+server suite also tests an unregistered on-disk handler is denied before
+import. Record focused local results and the exact implementation SHA in the
+PR progress; mounted database tests require an isolated configured database
+and must remain skipped when none is available. Do not run live rollback
+probes.
 
 ## Stage 2 gates and unresolved decisions
 
-1. Obtain independent acceptance of #201 and its authoritative register;
-   reconcile its exact commit and refresh all inventory and related PRs.
+1. #201 is closed and #214 merged; the exact accepted main baseline is
+   `bfe8a032e366fd3fef645fc5fddce7d45aab8f8d`. Its unresolved entries are
+   preserved and are not represented as independent acceptance here.
 2. Resolve route-level ownership, consumers, environment/method dispositions,
    pattern overlap, static/worker boundary and policy references with decision
    owners. Unknowns remain blocked, not implicitly approved.
-3. Add failing synthetic regression tests before changes where applicable;
-   implement and validate the registry and defense-in-depth without changing
-   production activation or approved access. Coordinate financial boundaries
-   with #189/#194.
+3. Keep the failing-before-fix regression evidence and synthetic tests; extend
+   coverage only with owner-approved evidence, without asserting unverified
+   actor/scope mappings. The bounded registry implementation preserves current
+   handler controls and does not change production activation or access.
+   Coordinate financial boundaries with #189/#194.
 4. Run full appropriate conformance on the exact candidate commit. Arrange
    independent review with isolated fixtures and record evidence in the
    parent register; sensitive findings go only to an approved private channel.

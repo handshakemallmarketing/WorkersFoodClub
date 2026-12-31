@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { appEnvironment } from '../lib/app-environment.js';
+import { apiCapabilityRegistry } from '../lib/api-capability-registry.js';
 import { siteGate } from './site-gate.mjs';
 import { compileRedirects, resolveRedirect } from '../lib/route-compat.js';
 
@@ -34,7 +35,7 @@ function parseBody(text, type = '') {
   return text;
 }
 
-export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], extension = null }) {
+export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], extension = null, capabilityRegistry = apiCapabilityRegistry }) {
   const redirectTable = compileRedirects(redirects);
   const apiNames = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)));
 
@@ -44,9 +45,23 @@ export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], ex
     let url;
     try { url = new URL(req.url, 'http://localhost'); } catch { return refuse(res, 400, 'BAD_REQUEST'); }
     let pathname = url.pathname;
+    const externalPath = pathname;
     const moved = resolveRedirect(redirectTable, req.method, pathname, url.search);
-    if (moved && (await siteGate(req, res, env))) { res.writeHead(moved.status, { Location: moved.location, 'Cache-Control': 'no-store' }); return res.end(); }
-    if (moved) return;
+    if (moved) {
+      if (!(await siteGate(req, res, env))) return;
+      const decision = capabilityRegistry.resolve({
+        path: externalPath,
+        effectivePath: new URL(moved.location, url).pathname,
+        method: req.method,
+        environment: appEnvironment(env),
+      });
+      if (!decision.ok) {
+        if (decision.allow?.length) res.setHeader('Allow', decision.allow.join(', '));
+        return refuse(res, decision.status, decision.error);
+      }
+      res.writeHead(moved.status, { Location: moved.location, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
     const rule = rewrites.find((r) => r.source === pathname);
     if (rule) {
       const target = new URL(rule.destination, 'http://localhost');
@@ -57,6 +72,20 @@ export function createApp({ env, apiDir, publicDir, rewrites, redirects = [], ex
     const isApi = pathname.startsWith('/api/');
     if (isApi && !appEnvironment(env)) return refuse(res, 503, 'APP_ENV_INVALID');
     if (!(await siteGate(req, res, env))) return;
+
+    if (isApi || extension?.matches(pathname) || capabilityRegistry.isRedirect(externalPath)) {
+      const decision = capabilityRegistry.resolve({
+        path: externalPath,
+        effectivePath: pathname,
+        query: url.searchParams,
+        method: req.method,
+        environment: appEnvironment(env),
+      });
+      if (!decision.ok) {
+        if (decision.allow?.length) res.setHeader('Allow', decision.allow.join(', '));
+        return refuse(res, decision.status, decision.error);
+      }
+    }
 
     // Optional mounted app (the club site). It claims only the exact paths it lists, so nothing else changes.
     if (extension?.matches(pathname)) { req.url = pathname + url.search; return extension.handle(req, res); }
