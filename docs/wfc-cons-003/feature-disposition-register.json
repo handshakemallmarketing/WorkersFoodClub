@@ -3,165 +3,6 @@
   "baseline_tree": "a55c80da0ffb4d8b6c8052b582df8dd0b4e46d85",
   "entries": [
     {
-      "path": ".github/pull_request_template.md",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Repository PR metadata, no runtime effect.",
-      "consumer": "PR authors and reviewers",
-      "effects": "Required evidence fields for all PRs; GitHub loads template.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        ".github/pull_request_template.md",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": ".github/workflows/business-plan-conformity.yml",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Candidate CI; ruleset activation unverified.",
-      "consumer": "GitHub Actions PR and review events",
-      "effects": "Read-only evidence and reviewer check; exact head; runs regression tests.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        ".github/workflows/business-plan-conformity.yml",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "AGENTS.md",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Repository guidance.",
-      "consumer": "Repository coding agents and maintainers",
-      "effects": "Owner-directed conformity/reuse discipline; no authority to deploy.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "AGENTS.md",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Design and audit evidence.",
-      "consumer": "M05 issue implementers and reviewers",
-      "effects": "Maps existing modules and integration acceptance; no proof of hosted readiness.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "docs/consolidation/main-ruleset.business-conformity.json",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Repository settings proposal only.",
-      "consumer": "Repository administrator and reviewers",
-      "effects": "Candidate ruleset requires engineering and business conformity checks and independent approval; application not verified.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "docs/consolidation/main-ruleset.business-conformity.json",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Policy document, no automatic activation.",
-      "consumer": "PR authors, reviewers and administrator",
-      "effects": "WFC-BPC-001 owner-directed evidence and acceptance process.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "scripts/check-business-plan-conformity.mjs",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "CI; GitHub read-only token.",
-      "consumer": ".github/workflows/business-plan-conformity.yml; regression tests",
-      "effects": "Reads current PR metadata and reviews; computes body digest and exact-head review check; does not establish semantic conformity.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "scripts/check-business-plan-conformity.mjs",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
-      "path": "tests/node/business-plan-conformity-gate.test.mjs",
-      "requirement": "Unmapped",
-      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
-      "requirement_status": "Unresolved",
-      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
-      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
-      "system_owner": "Unresolved",
-      "data_owner": "Unresolved",
-      "environment": "Isolated local or CI tests.",
-      "consumer": "Node test:kernel and dedicated Actions workflow",
-      "effects": "Tests missing evidence, duplicate classification, body edits, stale heads, non-independent reviews and dismissal.",
-      "disposition": "KEEP",
-      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
-      "evidence": [
-        "tests/node/business-plan-conformity-gate.test.mjs",
-        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
-        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
-      ]
-    },
-    {
       "path": "scripts/discover-source-surfaces.mjs", "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
       "policy": "WFC-CONS-005A source discovery is a bounded lexical review aid, not independent completeness evidence.",
@@ -13947,6 +13788,243 @@
         "workers/survey/README.md",
         "workers/survey/PROVENANCE.json",
         "docs/acquisition/DESIGN.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "docs/remediation/PR-163-RECONCILIATION.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Repository reconciliation record; prior claims remain bounded.",
+      "actor": "Engineering reviewer",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository documentation",
+      "consumer": "Developers and independent review",
+      "effects": "Records historical dispositions, deferrals and migration obligations; no execution.",
+      "disposition": "KEEP",
+      "rationale": "Required preservation of #163 replacement and residual obligations.",
+      "evidence": [
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "packages/durability/sql/041_payment_evidence_immutability.sql",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Candidate migration 041 protects immutable payment evidence and normalized provider references; no policy or live activation.",
+      "actor": "Database migration operator (separate approval for live)",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated rehearsal; any live migration separately authorized.",
+      "consumer": "Migration runner and payment evidence consumers.",
+      "effects": "Installs normalized uniqueness and immutable consumption/evidence triggers; locks claim lineage; refuses dirty history.",
+      "disposition": "KEEP",
+      "rationale": "Standalone policy-neutral evidence integrity candidate, not certified until exact review.",
+      "evidence": [
+        "packages/durability/sql/041_payment_evidence_immutability.sql",
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "scripts/preflight/041-payment-evidence-immutability.sql",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Read-only preflight for migration 041; publish redacted results only.",
+      "actor": "Authorized database reviewer",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated synthetic DB or separately authorized read-only rehearsal.",
+      "consumer": "Migration preflight operator.",
+      "effects": "Read-only checks for duplicate normalized references and existing history; no writes.",
+      "disposition": "KEEP",
+      "rationale": "Required dirty-history/rollback decision evidence, not live authority.",
+      "evidence": [
+        "scripts/preflight/041-payment-evidence-immutability.sql",
+        "docs/remediation/PR-163-RECONCILIATION.md",
+        "tests/node/payment-evidence-immutability.test.mjs"
+      ]
+    },
+    {
+      "path": "tests/node/payment-evidence-immutability.test.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Behavioral regression suite for migration 041.",
+      "actor": "Test runner",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated PostgreSQL CI only.",
+      "consumer": "Engineering and independent reviewers.",
+      "effects": "Synthetic DB fixtures and transaction tests; no live data.",
+      "disposition": "KEEP",
+      "rationale": "Tests normalization, consumed evidence and claims, migration refusal and serialization.",
+      "evidence": [
+        "tests/node/payment-evidence-immutability.test.mjs",
+        "docs/remediation/PR-163-RECONCILIATION.md"
+      ]
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository PR metadata, no runtime effect.",
+      "consumer": "PR authors and reviewers",
+      "effects": "Required evidence fields for all PRs; GitHub loads template.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        ".github/pull_request_template.md",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": ".github/workflows/business-plan-conformity.yml",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Candidate CI; ruleset activation unverified.",
+      "consumer": "GitHub Actions PR and review events",
+      "effects": "Read-only evidence and reviewer check; exact head; runs regression tests.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        ".github/workflows/business-plan-conformity.yml",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository guidance.",
+      "consumer": "Repository coding agents and maintainers",
+      "effects": "Owner-directed conformity/reuse discipline; no authority to deploy.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Design and audit evidence.",
+      "consumer": "M05 issue implementers and reviewers",
+      "effects": "Maps existing modules and integration acceptance; no proof of hosted readiness.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "docs/consolidation/main-ruleset.business-conformity.json",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Repository settings proposal only.",
+      "consumer": "Repository administrator and reviewers",
+      "effects": "Candidate ruleset requires engineering and business conformity checks and independent approval; application not verified.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "docs/consolidation/main-ruleset.business-conformity.json",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Policy document, no automatic activation.",
+      "consumer": "PR authors, reviewers and administrator",
+      "effects": "WFC-BPC-001 owner-directed evidence and acceptance process.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "scripts/check-business-plan-conformity.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "CI; GitHub read-only token.",
+      "consumer": ".github/workflows/business-plan-conformity.yml; regression tests",
+      "effects": "Reads current PR metadata and reviews; computes body digest and exact-head review check; does not establish semantic conformity.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "scripts/check-business-plan-conformity.mjs",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "path": "tests/node/business-plan-conformity-gate.test.mjs",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Owner-directed WFC-BPC-001; independently reconciled requirement and ownership evidence pending.",
+      "actor": "Repository contributors, reviewers or authorized administrator as appropriate.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Isolated local or CI tests.",
+      "consumer": "Node test:kernel and dedicated Actions workflow",
+      "effects": "Tests missing evidence, duplicate classification, body edits, stale heads, non-independent reviews and dismissal.",
+      "disposition": "KEEP",
+      "rationale": "New governance/integration acceptance surface; retain without treating proposed metadata as verified requirement, owner, approval or runtime status.",
+      "evidence": [
+        "tests/node/business-plan-conformity-gate.test.mjs",
+        "docs/governance/BUSINESS_PLAN_CONFORMITY.md",
         "docs/business-logic-v2/master-journey-truth-matrix.yaml"
       ]
     }
