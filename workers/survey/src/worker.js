@@ -139,6 +139,7 @@ async function submitGrocery(env, body, campaign) {
   if (c.status !== "live") return json({ status: "rejected", reason: "This survey is not open yet." });
   if (body.survey_version !== c.survey_version) return json({ status: "rejected", reason: "This survey was updated. Please reload the page and start again." });
   if (body.consent_version !== CONSENT_VERSION) return json({ status: "rejected", reason: "This survey was updated. Please reload the page and start again." });
+  if (body.consents !== void 0 && (body.consents === null || typeof body.consents !== "object" || Array.isArray(body.consents) || ["followup", "marketing"].some((key) => body.consents[key] !== void 0 && typeof body.consents[key] !== "boolean"))) return json({ status: "rejected", reason: "Please review your contact choices and try again." });
   async function finish(status, reason, flags2, extra) {
     const t = now();
     const wantsContact2 = !!(body.consents?.followup || body.consents?.marketing);
