@@ -56,9 +56,11 @@ async function fixture({holdA=false,readyOrder=false}={}){
    await route.fulfill({status,json:body}).catch(()=>{});
  });
  await page.goto(base+'/app');
- await page.getByRole('button',{name:'Sign in to order'}).waitFor();
- async function signIn(id=memberA){
-   await page.locator('#auth-chip').click();
+ await page.getByRole('button',{name:'Browse Offers',exact:true}).click();
+ await page.getByRole('button',{name:'Sign in to order',exact:true}).waitFor();
+ async function signIn(id=memberA,fromOffer=false){
+   if(fromOffer) await page.getByRole('button',{name:'Sign in to order',exact:true}).click();
+   else await page.locator('#auth-chip').click();
    await page.getByPlaceholder('Member Number').fill(id);
    await page.getByRole('button',{name:'Send phone verification code'}).click();
    await page.getByPlaceholder('6-digit code').fill('123456');
@@ -73,7 +75,7 @@ const cases=[
    const h=await fixture();try{
      const {page,calls}=h;
      assert.equal(calls.filter(c=>c.p==='/api/commit-sandbox').length,0);
-     await h.signIn();
+     await h.signIn(h.memberA,true);
      const button=page.locator('[data-commit-offer]');
      assert.equal(await button.getAttribute('data-commit-offer'),offer.offerId);
      await button.click();
