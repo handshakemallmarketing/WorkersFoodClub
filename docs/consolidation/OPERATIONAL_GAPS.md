@@ -76,3 +76,7 @@ Railway is the application host; Cloudflare provides DNS, protection and approve
 | Rollback after Railway accepts writes | functional rollback proven; production rollback after new writes is not | a reconciliation procedure; treat cutover as one-way until it exists |
 
 **Survey and outreach inventory (read-only; no feature work here).** `api/product-request-survey.js` exists (member product-request survey, table `member_product_request_survey`, listed in `docs/governance/GO_LIVE_REGISTER.md`). No outreach sender or campaign tooling is present in `api/`, `lib/` or `public/`; outreach would be member communication and needs its own approval. It is not changed by #185 or #186.
+
+## Current enterprise operational gaps (2026-12-30)
+
+The [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) and E1–E9 now control M05; previous observations remain dated. Open gates: business-plan check and actual ruleset activation, client workspace browser failure (#220), canonical multi-member checkout/settlement, catalog/physical stock authority and parity, D1/identity and survey reconciliation, single scheduler ownership and backup/restore evidence, retirement without weakened release controls, independent frozen-candidate hosted certification and recoverable cutover. A closed inventory issue or passing conformance does not close any of these items. Do not infer live service state from old records; re-probe approved metadata privately. No activation or live write authorized.

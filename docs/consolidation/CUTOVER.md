@@ -1,5 +1,7 @@
 # Production cutover checklist and rollback (prepared, **not authorized**)
 
+> **Mandatory superseding gate (2026-12-30):** Execute none of the historical steps below until E1–E9 in the [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) are accepted on the exact integrated candidate and the owner separately approves the live release. The historical window plan is a rehearsal outline, not an executable authorization. Require full old-view capability parity (member and employee), canonical cart/stock/settlement, real browser + isolated PostgreSQL, independent business-plan approval, isolated restore, no duplicate jobs, and measured rollback. Before final export enumerate *all* current write paths, verify source/runtime/targets, freeze or capture every write; do not assume only one writer or a tiny dataset. Do not discard Live imports or switch DNS without proved safe containment, authorized reconciliation and a reverse-write plan preserving every post-cutover identity/order/financial/stock change. If reconciliation cannot be guaranteed, abort and keep the current Worker. No production data, DNS, release or provider action authorized.
+
 Nothing below is done. Each numbered gate needs its own approval. Not authorized by this work: merging, production deploy or migration, DNS cutover, enabling new production authentication, real announcement emails, live Paystack/funds/CAGD/credit expansion, weakening approvals or exact-release controls, deleting/archiving/disconnecting anything, disabling the Cloudflare Worker.
 
 ## Before the window

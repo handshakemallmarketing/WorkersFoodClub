@@ -1,0 +1,30 @@
+# WFC-BPC-001 — Business-plan conformity acceptance standard
+
+Owner directive, 2026-12-30. Applies to EVERY pull request against main: product, backend, UI, docs, test, dependencies, refactor, CI/automation, security, and maintenance. No blanket docs-only exception. Engineering conformance remains a separate required condition.
+
+## Authority and purpose
+
+The authoritative business references are WorkersFoodClub BizPlan chapters 1–2 and WFC-BP-002 Master Business Plan (26 December 2026), chapters 1–2 and capability-specific chapters. WorkersFoodClub is a member-centered food purchasing, supply-orchestration and price-resilience enterprise whose purpose is to durably increase and stabilize members' real household food purchasing power. Collective demand, source-neutral qualified supply, viable economics, reliable fulfillment and evidence of savings are means to that end. Online ordering is a channel/function, not the enterprise identity. Government-worker households are the initial market, not its permanent definition.
+
+Business documents are not automatic authorization to change ratified policy or activation. Use the binding [constitution](../../constitution/WORKERSFOODCLUB_CONSTITUTION_V1.md), [journey matrix](../business-logic-v2/master-journey-truth-matrix.yaml), [decision register](../business-logic-v2/decision-register.jsonl), [feature disposition register](../wfc-cons-003/feature-disposition-register.json) and [identity/data ownership register](../wfc-cons-003/05-CANONICAL-IDENTITY-AND-DATA-OWNERSHIP-REGISTER.md). Resolve conflicts explicitly through the owner and applicable decision process; retain source versions and evidence. Do not publish confidential business documents or sensitive data.
+
+## Acceptance evidence for every PR
+
+Use the six exact, single-line fields in the PR template. Each must be substantive and relevant. Preserves-business or governance-only is allowed only with a specific rationale and preservation evidence. Cite chapter/requirement and decision IDs as appropriate, not merely the document name. Identify existing code, route, data authority, consumers and reuse before introducing a replacement; identify intentionally retained compatibility and evidence. Explain what behavior changes, what must still work and how it was tested; distinguish planned, local, CI, hosted and production evidence. Describe activation restrictions and any unresolved decision; no unsupported commercial claim or live activity.
+
+Owner directive, 31 December 2026: human approval is not a merge requirement. Review the actual diff and evidence against the business reference, capability preservation and duplication, security and engineering evidence; independent AI/Codex or automated review is acceptable. Resolve material findings before merge. Record the reviewed exact head and evidence digest, without fabricating a formal approval or claiming independent review when it was not performed. A green test does not certify a wrong business model.
+
+The automated checker enforces the six evidence fields, basic form, exact-head and current-body freshness; it cannot determine semantic truth or independently validate business results. GitHub must require both engineering conformance and business-plan-conformity checks; the native required approving-review count is zero, with no last-push or code-owner approval requirement. Findings and unresolved substantive business/engineering issues remain visible; production/release authorization stays separate.
+
+## Activation and verification
+
+1. Review and merge the bootstrap PR after full engineering CI under the owner's direction; no production trigger is authorized.
+2. Confirm the new business-plan-conformity check runs on a test PR targeting main on the current head, fails for missing/ambiguous evidence or stale head/body, then passes with complete current evidence without human approval. Existing PRs must update evidence before merge; no grandfathering for PRs merged after activation.
+3. Apply [main-ruleset.business-conformity.json](../consolidation/main-ruleset.business-conformity.json) in GitHub Settings using a repository administrator. Check exact job contexts/integration IDs, no bypass, require PR, conformance and business-plan-conformity, zero required human reviews, no last-push approval, conversation resolution, up-to-date branch, no force push or deletion. Do not replace other valid protections.
+4. Read back the ruleset and demonstrate a failing/noncompliant test PR cannot merge, including an attempt after evidence edit or new commit; verify compliant PR can merge. No direct production changes. Record actual verification in the release governance register.
+
+Until step 3–4, policy is owner-mandated and review agents must refuse to recommend nonconforming PRs, but technical enforcement is NOT ACTIVE. No one may report branch protection or certification without evidence. Existing automation should check both gates and report actual enforcement status.
+
+## Enterprise recovery applicability (2026-12-30)
+
+The approved standing [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) is mandatory alongside business-plan and engineering conformity. Acceptance evidence must identify which old operational behaviors are preserved, distinguish the canonical from compatibility paths, and document distinct member/employee scope, recoverable member workspace, catalog, inventory, basket, order, financial settlement and fulfillment. For changes to these capabilities, require behavioral before/after evidence and negative tests; no new duplicate authority, no quiet removal, no production inference. For documents, CI or maintenance, identify preserved behaviors and limits without making a claim of execution. The combined-candidate E1–E9 gates are required before live-domain cutover. Owner instruction is effective as policy; technical enforcement is pending bootstrap merge and administrator read-back. Documentation-only changes receive the same evidence and exact-head CI requirements; no human approval required.

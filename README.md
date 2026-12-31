@@ -1,4 +1,23 @@
-# Food Club Ghana — SW0-11
+# WorkersFoodClub
+
+**Current milestone: WFC-M05 / WFC-CONS-005 — enterprise recovery, integrated operations and certification. NOT CERTIFIED; no live-domain cutover.**
+
+WorkersFoodClub is a member-centered food purchasing, supply-orchestration and price-resilience enterprise. Its purpose is to durably increase and stabilize members' real household food purchasing power; online ordering is one function. The approved infrastructure direction is one canonical Railway application and PostgreSQL authority with Cloudflare for public entry, edge protection, survey/intake and approved storage. Preserve the mature member and employee experience; integrate useful Cloudflare capabilities instead of creating another storefront, identity, catalog or checkout.
+
+### Start here — standing project instructions
+
+- [Enterprise recovery and certification baseline](docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md): current architecture, source-backed reuse, all implementation slices and dependencies, acceptance scenarios, evidence requirements and no-cutover rule. Issues are tracking references, not requirements that must be rediscovered.
+- [Business-plan conformity](docs/governance/BUSINESS_PLAN_CONFORMITY.md) and [agent instructions](AGENTS.md): mandatory for every PR alongside engineering conformance.
+- [Master execution register](docs/wfc-cons-003/01-MASTER-EXECUTION-REGISTER.md), [feature disposition register](docs/wfc-cons-003/feature-disposition-register.json), [architecture](docs/wfc-cons-003/03-APPLICATION-AND-INFRASTRUCTURE-ARCHITECTURE.md) and [identity/data ownership](docs/wfc-cons-003/05-CANONICAL-IDENTITY-AND-DATA-OWNERSHIP-REGISTER.md).
+- [Commercial scorecard](docs/wfc-cons-003/09-COMMERCIAL-READINESS-SCORECARD.md), [exact-candidate package](docs/wfc-cons-003/10-EXACT-COMMIT-CERTIFICATION-PACKAGE.md), [cutover gate](docs/consolidation/CUTOVER.md) and [rollback runbook](docs/wfc-cons-003/11-PRODUCTION-MIGRATION-AND-ROLLBACK-RUNBOOK.md).
+- [Hourly monitoring contract](docs/consolidation/MONITORING_PROMPT.md).
+
+Refresh actual GitHub head, open PRs, runtime and evidence before making readiness claims. Main and open candidates are distinct. No cutover, provider activation, production data migration or deployment by documentation or green CI alone.
+
+---
+
+## Historical SW0-11 milestone record
+
 Constitutional RED Frontier Closure — v0.10.0-alpha.1
 
 **Baseline:** CB-00 v0.1 / SW0-01 v0.1  

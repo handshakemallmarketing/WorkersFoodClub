@@ -20,3 +20,7 @@ To verify read-only next: job idempotency and concurrency safety, secret referen
 - `live-postgres` is an image service, not a repository service, so a git push cannot redeploy it.
 - The only repository-connected Live services are the two backup cron services (root directory `/backup`). Their worst case is one extra backup run. Merging does not authorize a production deployment, and no deployment was triggered or requested.
 - The test environment services pin commits and carry the only migration command (`node scripts/migrate.mjs`); they use their own database.
+
+## Enterprise recovery staging target — 2026-12-30
+
+Use the existing isolated Railway test environment and approved Cloudflare compatibility/survey staging boundaries, not a new operational app. Verify actual exact candidate and environment/runtime/config identity, PostgreSQL target and schema, synthetic fixtures, no provider live credentials or writes, scheduler owner and backup-watch behavior. Test all E2–E8 journeys in [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md), collect measurable restore/rollback and teardown, and require independent evidence. #220's browser fixture failure cannot be closed by a local or older hosted claim. Live topology above is a historical observation, not a fresh read; no DNS or production service deployment authorized. #212 owns the consolidated hosted/recovery execution plan; separately authorize any hosted exercise.

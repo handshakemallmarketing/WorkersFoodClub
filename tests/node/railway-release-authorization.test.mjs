@@ -161,3 +161,20 @@ test('retired-provider wording and safety denylists are not provider operations'
     source: "if (/vercel\\.(app|com)/.test(pin.origin)) throw fail('TARGET_IS_RETIRED_HOST');",
   }));
 });
+
+test('Railway command allowlist rejects flow-map commands, quoted keys and unexpected actions', () => {
+  const filename = 'railway-production-access-containment.yml';
+  const original = readFileSync(new URL(`../../.github/workflows/${filename}`, import.meta.url), 'utf8');
+  for (const extra of [
+    '      - {run: echo unexpected}\n',
+    '      - {"run": echo unexpected}\n',
+    '      - {uses: example/unreviewed-action@v1}\n',
+    '      - name: Unexpected\n        "run": echo unexpected\n',
+  ]) {
+    assert.throws(
+      () => assertSafeWorkflow({ filename, source: original + extra, governedSha: 'a'.repeat(40) }),
+      /RAILWAY_RELEASE_COMMANDS_UNVERIFIED/,
+      extra,
+    );
+  }
+});

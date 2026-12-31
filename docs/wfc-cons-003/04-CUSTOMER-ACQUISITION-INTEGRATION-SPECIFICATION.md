@@ -13,3 +13,7 @@ survey participation · expressed purchase interest · verified customer identit
 - Economic rules: the owner directed only the GH₵10 airtime reward, subject to eligibility controls. The GH₵4 referral reward and any budget cap are not authorized (`docs/acquisition/REGISTERS.md`). Preserve this; do not change it.
 - Specify consent, privacy notice, retention, referral-fraud, duplicate-participation and attribution audit requirements.
 - Specify the backoffice view of survey intelligence (preferences, demand, acquisition cost, conversion) with explicit authorization, validation, audit and tests for any mutation.
+
+## M05 mandatory integration — 2026-12-30
+
+Preserve useful Cloudflare survey/outreach, acquisition and offer-intent functions as intake/engagement, not an alternate storefront or authority. Reuse canonical relationship and verified membership in Railway; versioned purpose/consent, attribution, deduplicated demand by household, and quarantine of ambiguous matches. Public copy reflects the member purchasing-power mission; ordering is a channel. D, E, F, G, H and K in the [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) specify implementation dependencies and actual synthetic acceptance: no survey response creates member rights, qualified commitments, stock orders or permission to contact. No live campaign, incentive payout or import; reward policy unchanged. Link first fulfilled and repeat purchase with truthful consent-aware metrics; test denied and replayed cases.

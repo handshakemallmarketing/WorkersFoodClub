@@ -159,3 +159,7 @@ The Worker's `payouts.status` has five values (queued, exported, sent, failed, c
 | Rejected or cancelled | `declined` response or `cancelled` payout |
 
 The ledger runs in simulated mode until an owner authorization and verified provider documentation exist. Cost per valid response, per qualified prospect, per first fulfilled order, referral acquisition cost, fraud and rejection rates, liability and incremental contribution are computed from these events and from attribution, and show "not available" while a denominator is zero.
+
+## M05 integration constraint (2026-12-30)
+
+Owner-directed [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) makes enterprise recovery the standing target. Keep Cloudflare as useful acquisition/survey intake, map to a single canonical Railway household/prospect relationship through verified crosswalk and auditable versioned purpose consent; no parallel membership or commerce authority. Separate unverified preference, verified demand, commitment, settlement and actual fulfillment; no assumed purchase/stock, marketing permission or reward approval. D/E/F/G/H/K implementation and tests are in the baseline, extending this proposal. Preserve ratified policies and all deferred decisions; no live import, campaign, procurement, payout, outreach or activation.

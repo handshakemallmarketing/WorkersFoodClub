@@ -37,3 +37,7 @@ Equal runtime trees support the statement that the code was exercised, but the e
 | Preview | HMAC preview tokens in `APP_ENV=preview`; proves the permission shape, not the identity provider. |
 | Canonical session | Real tables and live grant checks with a bound principal; the OIDC verifier is replaced by a test stand-in. |
 | Real provider | A real OIDC login on the production path. **Not run for any backoffice check.** |
+
+## Enterprise UAT extension — 2026-12-30
+
+Full M05 supervised UAT criteria are E2–E8 in [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md): public→canonical onboarding→member workspace→catalog/basket→simulated settlement→qualified demand→staff inventory/fulfillment→acceptance/exception/repeat, at least two real isolated member sessions and separate scoped employee. Assert durable DB state, security, quantity/money/evidence conservation, failure/recovery and old-view parity. Require mobile and desktop, direct routes, cross-member denials, stale auth and compatibility/account linking. #220 fixture Chromium failed 0/4 at initial CTA wait; no user journey executed successfully in that run. Do not equate the fixture with hosted real-server proof. The updated full candidate has not been hosted certified.

@@ -28,3 +28,7 @@ A 401 from a protected endpoint ends the session only when (a) the response name
 ## Limits
 
 Preview only. This is not production identity: no production OIDC provider, no production configuration, no hosted production-mode run. Production behaviour is exercised locally only.
+
+## Enterprise workspace recovery contract (2026-12-30)
+
+Maintain one canonical membership/session owner; legacy club/account bridge is compatibility only and employee session is distinct. #220 addresses client selected-offer retention, authorized order navigation, canonical pickup-code bearer, generation/sequence guards on order/notification projections and removal of private state on logout/switch. Exact-head engineering conformance passed but Chromium fixture failed at initial CTA wait; independently prove real account A→logout/switch→B, late requests and revocation, wrong actor, pickup-code and no restoration of A data at both browser and server boundaries. Never expose prior-member state or weaken server guards just to make checkout work. The sandbox HTTP checkout remains separate synthetic preview; #208 carries canonical lineage through simulated checkout without bypass. [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md) E3/E5 govern acceptance, not old hosted evidence alone.

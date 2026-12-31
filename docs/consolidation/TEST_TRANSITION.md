@@ -13,3 +13,7 @@ Preconditions: UAT sign-off by the owner; no open UAT session; main head contain
 Verification: deployed SHA equals main head; gate answers 401 without password; run the existing hosted certifier (`scripts/certify-hosted.mjs`) with a temporary runner; cleanup `remaining: 0`.
 
 Rollback: Railway keeps removed deployments rollback-capable (`22746c3b`, `85990e7b`, `cef2d361`); alternatively reconnect the source to `integration/workersfoodclub-consolidation` and redeploy `bcb8b4cb`. Database migrations already applied are additive; a rollback of code does not undo them.
+
+## Enterprise recovery staging transition condition (2026-12-30)
+
+Earlier deployment metadata is historical; verify actual current environment privately. After reviewed dependencies and exact-head tests, freeze one combined candidate with #218/#219/#220 and canonical acquisition/catalog/stock/checkout/settlement slices. Prepare a separately authorized isolated Railway test transition against synthetic data, record exact runtime/config/migration identities, execute E2–E8 in [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md), restore/rollback and record evidence. Do not deploy on an old preview pin, reassign service during active UAT, touch Live, or claim a fixture browser check equals hosted proof.

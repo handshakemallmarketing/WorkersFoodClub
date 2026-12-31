@@ -37,7 +37,7 @@ const RETIRED_PROVIDER_OPERATIONS = [
   /\b(?:wait-for-vercel-status|test-paystack-provider-rehearsal|test-production-access-rollback|test-production-identity-rehearsal)\.(?:mjs|cjs|js)\b/i,
 ];
 
-function workflowEvents(source) {
+function parseWorkflow(source) {
   const documents = parseAllDocuments(source, { uniqueKeys: true });
   if (documents.length !== 1 || documents[0].errors.length || documents[0].warnings.length) {
     throw new Error('INVALID_WORKFLOW_YAML');
@@ -47,6 +47,10 @@ function workflowEvents(source) {
   });
   const workflow = documents[0].toJS({ mapAsMap: true, maxAliasCount: 0 });
   if (!(workflow instanceof Map) || !workflow.has('on')) throw new Error('WORKFLOW_TRIGGERS_MISSING');
+  return workflow;
+}
+
+function workflowEvents(workflow) {
   const events = workflow.get('on');
   if (typeof events === 'string') return new Map([[events, null]]);
   if (Array.isArray(events) && events.every((event) => typeof event === 'string')) {
@@ -64,9 +68,10 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
 
   const expectedCommands = RAILWAY_RELEASE_COMMANDS.get(filename);
   if (!expectedCommands) return;
-  let events;
+  let workflow, events;
   try {
-    events = workflowEvents(source);
+    workflow = parseWorkflow(source);
+    events = workflowEvents(workflow);
   } catch {
     throw new Error(`RAILWAY_RELEASE_TRIGGERS_UNVERIFIED:${filename}`);
   }
@@ -75,7 +80,26 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
       || (dispatch !== null && !(dispatch instanceof Map))) {
     throw new Error(`RAILWAY_RELEASE_TRIGGERS_UNVERIFIED:${filename}`);
   }
-  const actualCommands = [...source.matchAll(/^\s*run:\s*(.*?)\s*$/gm)].map((match) => match[1]);
+  const jobs = workflow.get('jobs');
+  const actualCommands = [];
+  if (!(jobs instanceof Map) || jobs.size !== 1) {
+    throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
+  }
+  for (const job of jobs.values()) {
+    const steps = job instanceof Map && job.get('steps');
+    if (!Array.isArray(steps) || job.has('uses')) {
+      throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
+    }
+    for (const step of steps) {
+      if (!(step instanceof Map) || step.has('run') === step.has('uses')) {
+        throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
+      }
+      if (step.has('run')) actualCommands.push(step.get('run'));
+      else if (!['actions/checkout@v4', 'actions/setup-node@v4'].includes(step.get('uses'))) {
+        throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
+      }
+    }
+  }
   if (actualCommands.length !== expectedCommands.length
       || expectedCommands.some((command, index) => actualCommands[index] !== command)) {
     throw new Error(`RAILWAY_RELEASE_COMMANDS_UNVERIFIED:${filename}`);
@@ -85,7 +109,7 @@ export function assertNoRetiredProviderOperations({ filename, source }) {
 export function mainPushTrigger(source) {
   let events;
   try {
-    events = workflowEvents(source);
+    events = workflowEvents(parseWorkflow(source));
   } catch {
     return true;
   }

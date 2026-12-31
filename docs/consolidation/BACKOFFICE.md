@@ -77,3 +77,7 @@ Goal: let a support or catalog operator carry out concrete management tasks from
 | Employee sponsorship of a membership | `employee_membership_entitlement` workflow | Entitlement row action | Existing eligibility rules; no second membership created. |
 
 Not in the increment: free-form relationship editing (there is no table for it), supplier records (no table), exports and counts (must reuse the scoped queries), bulk operations. Acceptance for every task: an API test with deny cases per scope, a browser check for the denied and success states, a hosted run through the existing certifier, and no change to member numbers.
+
+## Enterprise operations recovery boundary (2026-12-30)
+
+Preserve scoped staff access and protections independent of membership. Read-only backoffice is not a replacement for existing catalog publishing, inventory/receiving, allocation, fulfillment and exception/remedy operations. Reuse existing /catalog-admin, /operator-fulfillment and canonical domain primitives; verify authorize/deny, separation of duties, canonical publisher/writer, stock/settlement reconciliation and member privacy in #207/#208 with E4–E6 in [enterprise recovery baseline](WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md). Do not duplicate staff login, backoffice, inventory or catalog writers. Earlier draft/hosted notes are historical, not evidence of integrated enterprise parity.

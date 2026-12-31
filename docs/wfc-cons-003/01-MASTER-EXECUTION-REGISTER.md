@@ -82,3 +82,69 @@ The live `foodclub-survey` Worker was last modified at `2026-12-29T16:17:42Z`, t
 4. Version validation and the legacy-path defect are covered by the characterization tests in the repository; their behaviour on the live script is that of recorded version 5 and has not been exercised against live data.
 
 Deployment and rollback package: not prepared in this pass. It needs the Cloudflare deploy credential and the database binding identifier, neither of which is in the repository (decision O-08).
+
+## Superseding M05 enterprise recovery snapshot — 2026-12-30 ET
+
+Current GitHub baseline verified at `bfe8a032e366fd3fef645fc5fddce7d45aab8f8d`; #186 already merged at `21c081f9`, #214 inventory merged, #201 closed (working baseline, not independent certification). Older dated statuses above and parallel historic records do not establish present readiness. Owner mandate and complete implementation/dependency/acceptance matrix: [enterprise recovery baseline](../consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md). Current status **NOT CERTIFIED / NO LIVE CUTOVER**.
+
+| Scope | State at inspection | Next evidence |
+|---|---|---|
+| #202/#217 retired provider | draft; no merge | Railway parity, authorized release/containment proof |
+| #203/#216 API authority | draft; no merge | manifest and default-deny functional tests |
+| #204/#215 survey | draft; no merge | consent/policy/provenance and source/runtime reconciliation |
+| #218 business positioning | draft | business conformity review |
+| #219 governance | draft | independent digest-bound approval and exact-head CI; rule activation/read-back pending |
+| #220 workspace recovery | draft `0be642b8b5fa83853a686fe00a7f62ffd648ceef` | 29/29 focused local tests reported; exact-head conformance and Production Access v2 success; PR186-only skip; [fixture Chromium fail 0/4](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52878365566) at initial visible CTA wait; no substantive browser journey proved; rectify, rerun, independently review |
+| #205–#211 | open dependencies | prospect/consent, qualified demand, supplier/catalog/inventory, canonical multi-member checkout/settlement, deferred financial controls, duplicate retirement and commercial measures as specified in baseline |
+| #212–#213 | open | freeze combined SHA and independently certify exact staging, recovery, parity and financial/stock reconciliation |
+
+Do not duplicate #189/#194/#191/#199, repeat 780-path inventory, or start another authority. Keep distinct workstreams; next assignment after dependency/ownership check. Update this snapshot in each material increment with exact SHA and evidence. No production, live data, funds, DNS, deployment or paid overage from this documentation.
+
+## Pre-#214 PR reconciliation and workstream ownership — verified 2026-12-30
+
+All five open predecessors reviewed against main `bfe8a032e366fd3fef645fc5fddce7d45aab8f8d`. Issue/PR closure is administrative disposition, not certification or policy ratification; retain original branches/history and do not merge obsolete content. Two documentation candidates are consolidated into the pending #219 governance baseline, not main yet. Their unique evidence and role mapping are preserved, so they are selected for administrative supersession, with direct closure state verified separately. No pending work is silently lost.
+
+| PR / exact head | Exact-head CI and review state | Disposition / owner of remaining work |
+|---|---|---|
+| #163 `d0cf4754491886f8aa8c14900f043eb481717789` | Historical conformance and Production Access v2 success; draft, merge conflict, no approved review | **HOLD—superseded** by merged #164/#167 and other main containment/subscription lineage, #189 migration 041 and #194 migration 042 candidate. Don't merge/rebase. Close after #189 accepted/merged and explicit remaining obligation mapping below retained in register and #209. |
+| #189 `017d170c097a974732b1b1495568b85833f3dac1` | [conformance PASS](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52662537110); PR186-only skip, ready/clean in GitHub, no exact-head approving review (bot comment references older head) | **Review next**; policy-neutral immutable consumed evidence and normalized references, serialization, dirty-history refusal and redacted preflight. Require WFC-BPC-001, re-review against current main and exact-head/merge-candidate CI before merge; no live 041 application. |
+| #194 `ec9c51e25a6e30b7b75bc98c9aecc51f614377bb` | [conformance PASS](https://github.com/handshakemallmarketing/WorkersFoodClub/actions/runs/52662562009); PR186-only skip, draft and no approving review | **Policy HOLD**; stacked on #189. After #189 merges, reconcile duplicate 041 and manifest changes; owner ratifies balance, state, excess/unapplied receipts, reversal/refund/acceleration before acceptance. Preserve existing branch and evidence; do not activate/pay or merge pending ratification. |
+| #191 `c04a955fe3638d1390d2771b6b54d58a55f9ed94` | Conformance PASS; draft, no approving review | Documentary substance consolidated into #219 register 01 and report 07; 13 role table absorbed here, not a duplicate file. Close as superseded after confirming replacement commit. Restore and watchdog gaps remain open under L/#212. |
+| #199 `f412642372402aa3db5071888d0addc302e96a02` | Conformance PASS; draft, no approving review | Documentary substance consolidated into #219 register 01 and CERTIFICATION.md. Close as superseded after confirming replacement commit; retain all historical evidence. |
+
+Verified #186 merged at `21c081f9b1cdb31cd7add57001259f44207e74c9`, head `bd1b7188b4da844948b4531ec4cb2ff113b78930`; direct exact-head constitutional conformance, enrollment, Production Access v2, isolated browser success and independent APPROVED review. #196 merged as `2e00532bd000402d3be36d8179e2b2c49bda14d3`, #197 as `c85559e06cdcac0b6dcc9730709cf065b9f155f7`; #214 merged as current main. Historical Request 10 was older runtime `e8fe6ce`, not hosted proof for R2 or M05. See [CERTIFICATION.md](../consolidation/CERTIFICATION.md).
+
+### Ownership (from #191, updated for current recovery; roles, not new authority)
+
+| Workstream | Responsible role | Boundary / remaining work |
+|---|---|---|
+| Integrated application and backoffice | Application engineering | #185/#186 merged; #220 workspace pending browser fix and independent review, fresh hosted candidate required |
+| Payment evidence | Application engineering | #189 exact-head review, no live migration |
+| Credit allocation, legacy evidence and payroll | Application engineering + owner policy | #194 stacked/draft; #163 obsolete; #209 deferred controls, preserve verified existing obligations |
+| Survey source, consent and prospect/demand | Acquisition engineering | #193 recovered source merged; #215 provenance, E/F later; deployment/campaign/backup authorization separate |
+| Railway test and hosted certification | Application engineering prepares; owner authorizes exercise | Verify actual test service identity, exact runtime and rollback on each candidate |
+| Backup/watchdogs and Live infrastructure | Infrastructure operations | Report 07 and register 08; unresolved trigger/owner/last-run and restore evidence |
+| Credential remediation | Owner and authorized private operator | No rotation or scope change by this register |
+| Disaster recovery | Owner and infrastructure operations | No restore authorization by register |
+| Legacy Cloudflare club Worker | Infrastructure operations | Last recorded v42, no activation/cutover authorization |
+| Unrelated account resources | Outside WFC | Excluded |
+  
+Before touching a branch read exact head and active PRs; use expected-SHA lease, no force push or branch deletion, no duplicate concurrent work. No secret/session identifiers or credential reach in public evidence. Coordinate roles in the existing register; owner authority and independent review are separate.
+
+### Residual #163 obligations (must remain visible, not treated as done)
+- Merged containment/#164–#167, manifest and subscription lineage replacement are historical verified lineage; do not reintroduce obsolete migration number 037 or workflow copies.
+- #189 covers normalized provider reference and consumed evidence/claim immutability across consumers; independent review/merge still pending.
+- #194 proposed repayment allocation invariants, lineage and simulated receipt path. Balance/reversal/unapplied funds and policy ratification are outstanding; deposit evidence lifecycle not delivered.
+- Remaining claimed credit-deposit/receivable binding freezes, claimed CAGD enrollment freezes, credit claim-function tightening, refund/reversal and unapplied-funds disposition are **open** in M05 workstream I/#209; preserve legitimate obligations, specify ratified authority and negative PostgreSQL tests before changing behavior. No duplicate 041/042 migration; no credit/payroll/promotions/rewards expansion or production use.
+- Once #189 lands, independently confirm residual items are explicitly tracked and then close #163 as superseded, not completed/merged. #194 remains isolated draft until separate owner policy decision and exact acceptance.
+
+Current release verdict unchanged: **NOT CERTIFIED — NO CUTOVER**. No live production, DNS, funds, credentials or provider changes during reconciliation.
+
+### Current-main candidate reconciliation (branch only)
+
+#189 advanced to `b89a5dd11c05cf538856e972b294dd5da1a5c064`, merging current main `bfe8a032e366fd3fef645fc5fddce7d45aab8f8d` into its existing branch without force push, preserving all six original changed blobs exactly. Four added paths are accounted for in the new feature-disposition register (784 entries, all original 780 entries and 232 capabilities preserved). Tree/hash verification passed; fresh exact-head engineering CI, independent business/engineering review and merge remain outstanding. Historical 017d170c CI does not certify the new merge candidate. #194 remains at its existing stacked head until #189 accepted; no duplicate 041 or inventory edits. Both candidate PR descriptions now record business-plan conformity evidence and explicit limits. This does not authorize merge to main or live application.
+
+
+## Owner continuation — 31 December 2026
+
+#189 merged at `62fc588140f33ff2b2cd2f170e4e529d4f25266a`; no live migration. #218 merged at `e764e1d7e883857d4ab2516ff16ac26103e35d3b` after conformance. #194 repayment policy ratification is recorded in BLV2-DEC-051; live provider, refunds/reversals and payroll remain withheld. #220 initial corrected browser fixture passed 4/4 and conformance; after main changes the reconciled candidate requires fresh CI. #163 remains obsolete and residuals remain tracked by #194/I/#209. Owner no longer requires human PR approval; AI/automated independent review, exact-head CI, business evidence, material finding resolution and separate hosted/production release gates remain. Earlier rows are historical checkpoints, not live status.

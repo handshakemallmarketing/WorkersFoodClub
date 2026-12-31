@@ -1,6 +1,6 @@
 (() => {
   const upstream = window.fetch.bind(window);
-  const protectedPaths = new Set(['/api/member-orders', '/api/member-notifications', '/api/commit-sandbox', '/api/pay-sandbox', '/api/accept-fulfillment', '/api/offer-intent', '/api/club-session']);
+  const protectedPaths = new Set(['/api/member-orders', '/api/member-notifications', '/api/commit-sandbox', '/api/pay-sandbox', '/api/accept-fulfillment', '/api/fulfillment-release-code', '/api/offer-intent', '/api/club-session']);
   const remediationPaths = new Set(['/api/membership-status']);
   let token = null;
   let memberAccess = false;
@@ -89,7 +89,7 @@
     document.body.dataset.memberAccess = memberAccess ? 'enabled' : 'disabled'; document.body.dataset.clubSession = club;
     window.dispatchEvent(new CustomEvent('foodclub:auth-state', { detail: { identityVerified: authenticated, memberAccessAvailable: memberAccess, clubSession: club, clubSignedIn: club === 'ok' || (clubHint && !authenticated), operatorAccessAvailable: false, superUserAccessAvailable: false, accessState: status?.accessState || null, route: status?.route || null, invoice: status?.invoice || null, authenticationMethod: authenticated ? 'WFC_MEMBER_SESSION' : null } }));
     const label = el('auth-chip-label'), chip = el('auth-chip');
-    if (label) label.textContent = memberAccess ? 'Member' : authenticated ? 'Membership payment required' : clubHint ? 'Account signed in' : notice ? 'Signed out · sign in again' : 'Member sign in';
+    if (label) label.textContent = memberAccess ? 'Member account' : authenticated ? 'Membership payment required' : clubHint ? 'Account signed in' : notice ? 'Signed out · sign in again' : 'Member sign in';
     if (chip) chip.className = authenticated || clubHint ? 'auth-chip signed-in' : 'auth-chip';
   }
   function close() { const modal = el('auth-modal'); if (modal) modal.hidden = true; document.querySelectorAll('.app-shell').forEach(node => { node.inert = false; }); }
