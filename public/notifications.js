@@ -20,15 +20,25 @@
     root.innerHTML = notifications.map((item) => `<div class="timeline-row"><span class="timeline-dot done"></span><div><strong>${escapeHtml(item.subject)}</strong><p>${escapeHtml(item.body)}</p><p class="order-evidence">${escapeHtml(item.eventType)} · ${escapeHtml(item.status)} · event ${escapeHtml(item.eventId)}</p></div><time>${new Date(item.deliveredAt || item.sentAt || item.queuedAt).toLocaleString()}</time></div>`).join('');
   }
 
+  let active = false, generation = 0, request = 0;
+  function clear() {
+    const root = list(), badge = source();
+    if (root) root.innerHTML = '';
+    if (badge) { badge.textContent = 'Sign in to view notifications'; badge.className = 'badge neutral'; }
+  }
   async function refresh() {
+    if (!active) return;
+    const gen = generation, ticket = ++request, current = () => active && generation === gen && request === ticket;
     const badge = source();
     if (!badge) return;
     try {
       const response = await fetch('/api/member-notifications', { headers: { Accept: 'application/json' }, cache: 'no-store' });
       const body = await response.json();
+      if (!current()) return;
       if (!response.ok || body?.ok !== true || !Array.isArray(body.notifications)) throw new Error('unavailable');
       render(body.notifications);
     } catch {
+      if (!current()) return;
       badge.textContent = 'Notifications unavailable';
       badge.className = 'badge danger';
       const root = list();
@@ -50,8 +60,10 @@
 
   window.addEventListener('foodclub:auth-state', (event) => {
     const detail = event.detail || {};
+    const was = active; active = accessAvailable(detail);
     applyAccess(detail);
-    if (accessAvailable(detail)) refresh();
+    if (!active) { generation++; request++; clear(); }
+    else if (!was) refresh();
   });
   nav()?.addEventListener('click', refresh);
   window.refreshMemberNotifications = refresh;
