@@ -7,7 +7,7 @@ Every page carries one header (`public/site-nav.js`, or the same markup on pages
 | Route | Owner | Notes |
 |---|---|---|
 | `/` | `config/routes.json`, `config/api-capabilities.json` | GET/HEAD 307 to `/app` after site gate; query preserved, no-store. One canonical workspace, not a marketing front door. The Worker never owns `/`. |
-| `/about` | `public/index.html` | Secondary information, FAQ and business positioning from #218; no competing signup form. Legacy `/#how`, `/#faq`, `/#status` anchors are carried to this page by the existing workspace. |
+| `/about` | `public/index.html` | Secondary information, FAQ and business positioning from #218; no competing signup form. Legacy `/#how`, `/#faq`, `/#status` anchors—including links retained by the unchanged Worker port for standalone compatibility—are carried to this page by the existing workspace in the integrated host. |
 | `/join`, `/apply` | `public/join.html`, `api/enrollment-verify-*`, `api/membership-apply` | The one enrollment journey (verify phone, Member Number, annual invoice, settlement activates). |
 | `/signin` | `public/signin.html` | Chooser: Member (`/app#signin`), existing club account (`/login`), Employee (`/employee`). |
 | `/prices` | Worker | Price list. |

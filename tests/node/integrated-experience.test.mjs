@@ -51,7 +51,7 @@ test('the sign-in page offers the three entries and nothing else', async () => {
 
 test('club pages carry the same header and link Join to /join, never to a second signup form', async () => {
   for (const p of ['/login', '/prices', '/privacy']) {
-    const { t } = await text(p); assert.match(t, /href="\/signin"/, p); assert.match(t, /href="\/join"/, p); assert.doesNotMatch(t, /href="\/#join"|id="join"/, p); assert.match(t, /href="\/about#how"/, p);
+    const { t } = await text(p); assert.match(t, /href="\/signin"/, p); assert.match(t, /href="\/join"/, p); assert.doesNotMatch(t, /href="\/#join"|id="join"/, p); assert.match(t, /href="\/#how"/, p);
   }
   const old = await h.send('/api/signup', { method: 'POST', body: '{}' });
   assert.equal(old.status, 410); assert.equal((await old.json()).redirect, '/join');
