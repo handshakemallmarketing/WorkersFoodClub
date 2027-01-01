@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "protocol": "WFC-MA-001",
+  "checkpoint_date_et": "2026-12-31",
+  "main_sha": "f499ed1a95d554934bf37c7ecbba47ba8b9e377c",
+  "master_issue": 200,
+  "max_feature_streams": 3,
+  "coordination": "ChatGPT single dispatcher; current issue/PR evidence supersedes snapshot; not an atomic lock",
+  "workstreams": [
+    {
+      "issue": 222,
+      "parent": 205,
+      "agent": "Claude",
+      "state": "candidate_active",
+      "pr": 241,
+      "branch": "claude/wfc-cons-006-e1-222-durable",
+      "observed_head": "a7c77dfe82f7c267ad2a6199c342a770bda12ebb",
+      "reservations": [
+        "api/prospect-identity.js",
+        "lib/prospect-identity-*.js",
+        "packages/durability/sql/043_prospect_identity_consent.sql",
+        "packages/durability/sql/MANIFEST.sha256",
+        "config/api-capabilities.json (shared with #242; sequential integration)",
+        "prospect identity and consent tests and docs"
+      ],
+      "next": "Exact-head review; reconcile after P0 #242 integration or explicit dependency-driven reordering; no #223 until acceptance."
+    },
+    {
+      "issue": 200,
+      "scope": "P0 enterprise entry correction only",
+      "agent": "existing P0 implementation branch; ChatGPT coordinates",
+      "state": "candidate_active",
+      "pr": 242,
+      "branch": "wfc-cons-006/enterprise-first-entry-p0",
+      "observed_head": "05529c53b2d3293bdcd614899e1581886fd5cbc8",
+      "reservations": [
+        "config/api-capabilities.json (shared with #241; sequential integration)",
+        "config/routes.json",
+        "public entry/nav and deterministic worker port",
+        "entry browser and route tests",
+        "feature disposition register"
+      ],
+      "next": "P0 first when exact CI/review safe; no hosted activation."
+    }
+  ],
+  "governance": [
+    {
+      "pr": 240,
+      "state": "candidate_active",
+      "observed_head": "3723b31c7709c2bd95eed0a4d7de70c125da08a2",
+      "scope": "proposed ownership mapping; reconcile current path/capability additions; do not invent named ownership"
+    }
+  ],
+  "copilot": {
+    "state": "blocked_last_observed_insufficient_credits",
+    "not_before_et": "2027-01-01",
+    "allowed_overage": false,
+    "excluded_issue": 222,
+    "next": "Verify entitlement and safe startup; verify #232 source acceptance of merged #237; select only eligible nonoverlapping residual #231 or #203, never duplicate source or overlapping parent/child."
+  },
+  "shared_conflicts": [
+    {
+      "path": "config/api-capabilities.json",
+      "prs": [
+        242,
+        241
+      ],
+      "integration_order": [
+        242,
+        241
+      ],
+      "rule": "P0 first if safe; re-review actual rebased second candidate; no third writer; override only documented dependency"
+    }
+  ],
+  "gated": [
+    223,
+    224,
+    221,
+    225,
+    226,
+    227,
+    228,
+    230,
+    229,
+    233,
+    210,
+    211,
+    213
+  ],
+  "operational_release_authorized": false
+}
