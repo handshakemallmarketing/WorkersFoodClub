@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../../server/app.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const types = { html:'text/html', js:'text/javascript', css:'text/css' };
 const server = createServer(async (req,res) => {
@@ -71,6 +74,38 @@ async function fixture({holdA=false,readyOrder=false}={}){
  return {page,context,calls,signIn,logout,memberA,memberB,hold(){waitForA=true;},entered,pending};
 }
 const cases=[
+ ['enterprise-first browser entry uses the real dispatch and retains secondary information on desktop and mobile',async()=>{
+   const at=p=>fileURLToPath(new URL(p,import.meta.url));
+   const {rewrites,redirects}=JSON.parse(readFileSync(at('../../config/routes.json'),'utf8'));
+   const entryServer=createApp({env:{APP_ENV:'preview',SITE_PASSWORD:'synthetic-entry-password'},apiDir:at('../../api'),publicDir:at('../../public'),rewrites,redirects});
+   await new Promise(resolve=>entryServer.listen(0,'127.0.0.1',resolve));
+   const origin='http://127.0.0.1:'+entryServer.address().port;
+   try{
+     for(const viewport of [{width:1280,height:800},{width:375,height:700}]){
+       const context=await browser.newContext({viewport});
+       try{
+         await context.route('**/api/**',route=>route.fulfill({status:401,json:{ok:false,error:'FIXTURE_GUEST'}}));
+         const page=await context.newPage();
+         await page.goto(origin+'/'); await page.locator('input[name=password]').fill('synthetic-entry-password');
+         await page.getByRole('button',{name:'Enter'}).click();
+         await page.waitForURL(origin+'/app'); await page.locator('#wfc-site-header').waitFor();
+         assert.equal(await page.locator('#dashboard').isVisible(),true);
+         assert.equal(await page.locator('[data-view="orders"]').isVisible(),false);
+         assert.equal(await page.locator('[data-view="notifications"]').isVisible(),false);
+         assert.match(await page.locator('#dashboard h2').innerText(),/Stronger household food purchasing power/);
+         await page.getByRole('link',{name:'How it works'}).click(); await page.waitForURL(origin+'/about#how');
+         assert.match(await page.locator('h1').innerText(),/Stronger food purchasing power/);
+         await page.goto(origin+'/#faq'); await page.waitForURL(origin+'/about#faq');
+         await page.locator('#wfc-site-header .logo').click(); await page.waitForURL(origin+'/app');
+         await page.locator('#wfc-site-header').waitFor();
+         for(const p of ['/','/about','/signin','/join','/employee']){
+           await page.goto(origin+p); await page.locator('#wfc-site-header').waitFor();
+           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),p+' must not overflow at '+viewport.width);
+         }
+       }finally{await context.close();}
+     }
+   }finally{entryServer.closeAllConnections();await new Promise(resolve=>entryServer.close(resolve));}
+ }],
  ['guest-to-member transition retains exact offer identifier and checkout CTA',async()=>{
    const h=await fixture();try{
      const {page,calls}=h;
