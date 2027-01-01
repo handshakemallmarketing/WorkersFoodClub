@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "protocol": "WFC-MA-001",
-  "checkpoint_date_et": "2026-12-31",
+  "checkpoint_date_et": "2027-01-01",
   "main_sha": "f499ed1a95d554934bf37c7ecbba47ba8b9e377c",
   "master_issue": 200,
   "max_feature_streams": 3,
@@ -21,26 +21,49 @@
         "packages/durability/sql/043_prospect_identity_consent.sql",
         "packages/durability/sql/MANIFEST.sha256",
         "config/api-capabilities.json (shared with #242; sequential integration)",
-        "prospect identity and consent tests and docs"
+        "prospect identity and consent tests and docs",
+        "tests/node/enrollment-member-record-contract.test.mjs (shared with #242; sequential integration)"
       ],
-      "next": "Exact-head review; reconcile after P0 #242 integration or explicit dependency-driven reordering; no #223 until acceptance."
+      "next": "After safe P0 #242 integration, reconcile #241 with current main preserving registry and deterministic enrollment fixture, exact-head independent review/CI; no #223 until acceptance."
     },
     {
       "issue": 200,
       "scope": "P0 enterprise entry correction only",
-      "agent": "existing P0 implementation branch; ChatGPT coordinates",
+      "agent": "ChatGPT",
       "state": "candidate_active",
       "pr": 242,
       "branch": "wfc-cons-006/enterprise-first-entry-p0",
-      "observed_head": "05529c53b2d3293bdcd614899e1581886fd5cbc8",
+      "observed_head": "4fdcfed988d84cf5e48bdef0be20360c1d4edcea",
       "reservations": [
         "config/api-capabilities.json (shared with #241; sequential integration)",
         "config/routes.json",
         "public entry/nav and deterministic worker port",
         "entry browser and route tests",
-        "feature disposition register"
+        "feature disposition register",
+        "tests/node/enrollment-member-record-contract.test.mjs (shared with #241; sequential integration)",
+        "tests/node/failure-injection.test.mjs (coordinator-owned shared remediation, if necessary)"
       ],
-      "next": "P0 first when exact CI/review safe; no hosted activation."
+      "next": "Fix shared kernel teardown failure; exact-head gates before prioritized source integration; no hosted action."
+    },
+    {
+      "issue": 203,
+      "parent": 200,
+      "agent": "Sunny (Muse)",
+      "state": "candidate_active_integration_blocked",
+      "pr": 244,
+      "branch": "muse/wfc-cons-006-203-r1",
+      "observed_head": "052582fe139bb0e48a924b7943c061a7fe3065d5",
+      "reservations": [
+        "tests/node/api-authority-residual-203.test.mjs",
+        "docs/remediation/WFC-CONS-005C-RESIDUAL-EVIDENCE.md"
+      ],
+      "evidence": {
+        "targeted_groups_passed": 4,
+        "business_conformity_run": 53155082355,
+        "independent_codex": "clean on observed head",
+        "engineering": "failed on shared baseline issues; not accepted"
+      },
+      "next": "Await shared fix integration, coordinator instructions, non-force same-branch reconciliation, fresh exact CI and independent technical/business review; #203 remains open."
     }
   ],
   "governance": [
@@ -52,11 +75,12 @@
     }
   ],
   "copilot": {
-    "state": "blocked_last_observed_insufficient_credits",
-    "not_before_et": "2027-01-01",
+    "state": "owner_directed_hold",
+    "hold_through_et": "2027-01-07",
+    "reassess_not_before_et": "2027-01-08",
     "allowed_overage": false,
     "excluded_issue": 222,
-    "next": "Verify entitlement and safe startup; verify #232 source acceptance of merged #237; select only eligible nonoverlapping residual #231 or #203, never duplicate source or overlapping parent/child."
+    "next": "No dispatch/retry/billing checks in hold. Reassess only on owner confirmation or verified eligible included capacity; no reset assumption."
   },
   "shared_conflicts": [
     {
@@ -70,6 +94,18 @@
         241
       ],
       "rule": "P0 first if safe; re-review actual rebased second candidate; no third writer; override only documented dependency"
+    },
+    {
+      "path": "tests/node/enrollment-member-record-contract.test.mjs",
+      "prs": [
+        242,
+        241
+      ],
+      "integration_order": [
+        242,
+        241
+      ],
+      "rule": "Preserve one deterministic date fixture, both semantic deltas; refresh exact evidence."
     }
   ],
   "gated": [
@@ -87,5 +123,14 @@
     211,
     213
   ],
-  "operational_release_authorized": false
+  "operational_release_authorized": false,
+  "queued_next": {
+    "agent": "Sunny (Muse)",
+    "issue": 225,
+    "parent": 207,
+    "state": "queued_not_authorized",
+    "scope": "Source/reuse inventory and isolated synthetic characterization only; no actual G1 runtime, schema, financial or demand-dependent work before applicable #205/#206 acceptance.",
+    "precondition": "Accepted/released #244; no higher priority verified #203 residual; actual current main, unique paths and coordinator reservation before dispatch."
+  },
+  "owner_coordination_comment": 8283902682
 }
