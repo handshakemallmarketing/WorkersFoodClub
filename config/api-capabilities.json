@@ -90,9 +90,10 @@
     { "path": "/api/identity-subject", "methods": ["GET"], "source": "config/routes.json", "target": "/api/db-health", "query": { "probe": "identity-subject" } }
   ],
   "redirects": [
+    { "path": "/", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/app", "status": 307 },
     { "path": "/signup", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join", "status": 308 },
     { "path": "/register", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/join", "status": 308 },
-    { "path": "/index.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/", "status": 308 },
+    { "path": "/index.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/about", "status": 308 },
     { "path": "/app.html", "methods": ["GET", "HEAD"], "source": "config/routes.json", "target": "/app", "status": 308 }
   ],
   "mounts": [
