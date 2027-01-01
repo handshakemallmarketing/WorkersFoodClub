@@ -383,7 +383,8 @@ BEGIN
   out_created := made; RETURN NEXT;
 END $$;
 
--- Derived state: never stored, so it cannot drift from the evidence.
+-- Derived state: never stored, so it cannot drift from the evidence. A link counts only while its membership is still ACTIVE and
+-- owned by the linked participant; the link row itself is never changed by a membership change.
 CREATE OR REPLACE VIEW acq_prospect_state AS
 SELECT p.prospect_id,
        CASE WHEN s.prospect_id IS NOT NULL THEN 'WITHDRAWN'
@@ -392,7 +393,10 @@ SELECT p.prospect_id,
             ELSE 'RECORDED' END AS state
   FROM acq_prospect p
   LEFT JOIN acq_suppression s ON s.prospect_id = p.prospect_id
-  LEFT JOIN acq_identity_link l ON l.prospect_id = p.prospect_id AND l.revoked_at IS NULL
+  LEFT JOIN (SELECT k.prospect_id, k.link_id
+               FROM acq_identity_link k
+               JOIN application_membership m ON m.membership_id = k.membership_id AND m.participant_id = k.participant_id AND m.state = 'ACTIVE'
+              WHERE k.revoked_at IS NULL) l ON l.prospect_id = p.prospect_id
   LEFT JOIN acq_prospect_verification v ON v.prospect_id = p.prospect_id;
 
 -- One consistent snapshot (a single statement) for the adapter; it selects no name, phone or other contact data.
@@ -413,7 +417,9 @@ LANGUAGE sql STABLE AS $$
                      FROM guest_intent_challenge c WHERE c.lead_id = p.source_ref), '[]'::jsonb) ELSE '[]'::jsonb END,
     'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('linkId', l.link_id, 'participantId', l.participant_id, 'membershipId', l.membership_id,
                       'reviewEvidenceId', l.review_evidence_id) ORDER BY l.link_id)
-                     FROM acq_identity_link l WHERE l.prospect_id = p.prospect_id AND l.revoked_at IS NULL), '[]'::jsonb),
+                     FROM acq_identity_link l
+                     JOIN application_membership am ON am.membership_id = l.membership_id AND am.participant_id = l.participant_id AND am.state = 'ACTIVE'
+                    WHERE l.prospect_id = p.prospect_id AND l.revoked_at IS NULL), '[]'::jsonb),
     'events', COALESCE((SELECT jsonb_agg(jsonb_build_object('eventId', e.event_id, 'purpose', e.purpose, 'sequence', e.sequence, 'granted', e.granted,
                       'wordingVersion', e.wording_version, 'wordingText', e.wording_text, 'channels', to_jsonb(e.channels), 'source', e.source) ORDER BY e.purpose, e.sequence)
                      FROM acq_consent_event e WHERE e.prospect_id = p.prospect_id), '[]'::jsonb))

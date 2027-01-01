@@ -227,6 +227,24 @@ test('relationship: verified-but-unlinked, then confirmed; the survey source nev
   assert.deepEqual(await footprint(), before);
 });
 
+test('a live link is revalidated against the canonical membership on every read: suspended or ended fails closed, history stays', async () => {
+  await h.membership(3);
+  const l = await lead(); const p = await prospect(l); await acq.recordVerification(sql, { prospectId: p, evidenceRef: `ch-${l}-1`, actor: 't' });
+  await acq.linkProspect(sql, { prospectId: p, participantId: 'p3', membershipId: 'm3', reviewEvidenceId: 'review:3', actor: 't' });
+  const ask = () => acq.evaluateProspect(sql, { prospectId: p, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true });
+  assert.equal((await ask()).relationship.status, 'CONFIRMED_RELATIONSHIP');
+  await q(`UPDATE application_membership SET state='SUSPENDED' WHERE membership_id='m3'`);
+  let ev = await ask();
+  assert.notEqual(ev.relationship.status, 'CONFIRMED_RELATIONSHIP'); assert.equal(ev.relationship.householdMembershipId, null); assert.equal(ev.state, 'VERIFIED');
+  await q(`UPDATE application_membership SET state='ENDED', ended_at=now() WHERE membership_id='m3'`);
+  ev = await ask(); assert.equal(ev.relationship.householdMembershipId, null);
+  assert.equal((await q(`SELECT count(*)::int AS c FROM acq_identity_link WHERE prospect_id=$1 AND revoked_at IS NULL`, [p])).rows[0].c, 1, 'the link row is kept, not rewritten');
+  const api = await call('GET', `?prospectId=${encodeURIComponent(p)}`, SUPPORT());
+  assert.equal(api.body.relationship.householdMembershipId, null);
+  await q(`UPDATE application_membership SET state='ACTIVE', ended_at=NULL WHERE membership_id='m3'`);
+  assert.equal((await ask()).relationship.status, 'CONFIRMED_RELATIONSHIP', 'the same evidence answers again once the membership is active');
+});
+
 test('if the guest source changes after verification, the read-time check fails closed', async () => {
   const l = await lead(); const p = await prospect(l); await acq.recordVerification(sql, { prospectId: p, evidenceRef: `ch-${l}-1`, actor: 't' });
   await grant(p, 'gg');

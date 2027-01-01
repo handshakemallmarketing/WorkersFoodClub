@@ -78,7 +78,7 @@ Built on main `f499ed1a95d554934bf37c7ecbba47ba8b9e377c`. Source and isolated sy
 2. Consent order is the database sequence, never a client timestamp. Latest event per purpose wins, except that a suppression or an unverified contact blocks everything.
 3. A `c2` grant stays as history and never answers a `c3` question. Unknown wording, source, purpose or channel fails closed.
 4. Nothing in E1 creates or changes `application_participant`, `application_membership`, authority grants, identity bindings, commitments, orders or payment evidence. The test suite counts those tables before and after each relevant step.
-5. Read-time verification: if the source challenge is revoked or the lead is purged (the daily guest purge deletes old leads), permission and relationship answer no while the consent history stays.
+5. Read-time verification: if the source challenge is revoked or the lead is purged (the daily guest purge deletes old leads), permission and relationship answer no while the consent history stays. The same applies to households: a link counts only while its membership is still ACTIVE and owned by the linked participant, checked on every read; a suspended or ended membership makes the relationship and the `LINKED` state fall back without touching the link row.
 6. E2 must supply, for a `survey_d1` prospect, a verification kind and evidence rule; until then such a prospect can record consent but never reaches `CONTACT_VERIFIED`, so it never yields permission or a relationship.
 
 **Remaining gaps (not built, not decided).**
