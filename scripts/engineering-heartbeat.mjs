@@ -85,7 +85,29 @@ export function readReview(comments,sha) {
 }
 const pullsPath='/pulls?state=open&per_page=100', issuesPath='/issues?state=open&per_page=100';
 const runsPath=(sha,event)=>'/actions/runs?head_sha='+sha+'&event='+event+'&per_page=100';
-function pullSignature(pulls){return pulls.map(p=>p.number+':'+p.head?.sha+':'+p.base?.ref+':'+p.draft).sort().join(',');}
+// Branch namespaces are coordination hints, not identities or assignments.
+// In particular Sunny and the coordinator can share a GitHub account.
+export function agentLane(p){
+  if(p.head?.repo?.id!==REPO_ID||p.base?.repo?.id!==REPO_ID)return 'UNVERIFIED_NAMESPACE';
+  const ref=p.head?.ref;
+  if(typeof ref!=='string')return 'UNCLASSIFIED';
+  for(const [prefix,lane] of [['muse/','SUNNY_MUSE'],['claude/','CLAUDE'],['copilot/','COPILOT'],['chatgpt/','CHATGPT']]){
+    if(ref.startsWith(prefix)&&ref.length>prefix.length)return lane;
+  }
+  return 'UNCLASSIFIED';
+}
+// This signal routes attention; it never approves, merges, or releases a slot.
+export function candidateSignal(p){
+  if(p.baseState!=='CURRENT')return 'RECONCILE_BASE';
+  if(p.draft)return 'DRAFT';
+  const required=[p.engineering.state,p.business.state];
+  if(required.some(s=>['FAIL','CANCELLED','NOT_PASS','SKIPPED'].includes(s))||['FAIL','CANCELLED','NOT_PASS'].includes(p.browser.state))return 'CI_BLOCKED';
+  if(p.review==='FINDINGS')return 'REVIEW_FINDINGS';
+  if(required.some(s=>s!=='PASS')||p.browser.state==='PENDING')return 'CI_EVIDENCE_PENDING';
+  if(p.review!=='CLEAN')return 'REVIEW_PENDING';
+  return 'COORDINATOR_CHECK_REQUIRED';
+}
+function pullSignature(pulls){return pulls.map(p=>JSON.stringify([p.number,p.head?.sha,p.head?.ref,p.head?.repo?.id,p.base?.ref,p.base?.repo?.id,p.draft])).sort().join(',');}
 export async function collectHeartbeat(read,now=()=>new Date()){
   const branch=await read('/branches/main');
   const main=responseSha(branch);
@@ -96,7 +118,8 @@ export async function collectHeartbeat(read,now=()=>new Date()){
     if(!Number.isSafeInteger(p.number)||!SHA.test(sha??''))throw Error('Invalid PR head metadata');
     const [allRuns,comments,comparison]=await Promise.all([pages(read,runsPath(sha,'pull_request'),'workflow_runs'),pages(read,'/issues/'+p.number+'/comments?per_page=100'),read('/compare/'+main+'...'+sha)]);
     const runs=allRuns.filter(r=>forPull(r,p,main));
-    prs.push({number:p.number,sha,draft:p.draft===true,baseState:p.base?.ref!=='main'?'NON_MAIN':['ahead','identical'].includes(comparison?.status)?'CURRENT':['behind','diverged'].includes(comparison?.status)?'STALE':'UNKNOWN',engineering:latestGate(runs,'constitutional-conformance',sha),business:latestGate(runs,'business-plan-conformity',sha),browser:latestGate(runs,'PR186 isolated browser regression',sha),review:readReview(comments,sha)});
+    const candidate={number:p.number,sha,lane:agentLane(p),draft:p.draft===true,baseState:p.base?.ref!=='main'?'NON_MAIN':['ahead','identical'].includes(comparison?.status)?'CURRENT':['behind','diverged'].includes(comparison?.status)?'STALE':'UNKNOWN',engineering:latestGate(runs,'constitutional-conformance',sha),business:latestGate(runs,'business-plan-conformity',sha),browser:latestGate(runs,'PR186 isolated browser regression',sha),review:readReview(comments,sha)};
+    prs.push({...candidate,signal:candidateSignal(candidate)});
   }
   // Avoid presenting a mixed-time snapshot as current when a ref changed during collection.
   if(responseSha(await read('/branches/main'))!==main)throw Error('main moved during heartbeat; retry next run');
@@ -106,8 +129,9 @@ export async function collectHeartbeat(read,now=()=>new Date()){
 }
 const gateText=g=>g.state+(g.id?' ([run '+g.id+'](https://github.com/'+REPO+'/actions/runs/'+g.id+'))':'')+(g.previousFailures?' — '+g.previousFailures+' earlier failure(s)':'');
 export function renderHeartbeat(h){
-  const lines=['# WorkersFoodClub engineering heartbeat','', 'CHECKED (GitHub repository evidence only) at '+h.checkedAt,'','Main: `'+h.main.sha+'` — '+gateText(h.main.engineering),'Branch protection: '+h.main.protected+'; required ruleset enforcement and bypass status not certified.','Open issues: '+h.openIssueCount,'Open tracked M05 issues: '+(h.openTracked.map(n=>'#'+n).join(', ')||'none'),'','| PR | Exact head | Base / Draft | Engineering | Business evidence | PR186 browser | Codex code review |','|---|---|---|---|---|---|---|'];
-  for(const p of h.prs)lines.push('| [#'+p.number+'](https://github.com/'+REPO+'/pull/'+p.number+') | `'+p.sha+'` | '+p.baseState+(p.draft?' / DRAFT':'')+' | '+gateText(p.engineering)+' | '+gateText(p.business)+' | '+gateText(p.browser)+' | '+p.review+' |');
+  const lines=['# WorkersFoodClub engineering heartbeat','', 'CHECKED (GitHub repository evidence only) at '+h.checkedAt,'','Main: `'+h.main.sha+'` — '+gateText(h.main.engineering),'Branch protection: '+h.main.protected+'; required ruleset enforcement and bypass status not certified.','Open issues: '+h.openIssueCount,'Open tracked M05 issues: '+(h.openTracked.map(n=>'#'+n).join(', ')||'none'),'','[WFC-MA-001 coordination register](https://github.com/'+REPO+'/issues/200) remains the assignment and decision authority.','', '| PR | Declared agent namespace | Exact head | Base / Draft | Engineering | Business evidence | PR186 browser | Codex code review | Coordinator signal |','|---|---|---|---|---|---|---|---|---|'];
+  for(const p of h.prs)lines.push('| [#'+p.number+'](https://github.com/'+REPO+'/pull/'+p.number+') | '+p.lane+' | `'+p.sha+'` | '+p.baseState+(p.draft?' / DRAFT':'')+' | '+gateText(p.engineering)+' | '+gateText(p.business)+' | '+gateText(p.browser)+' | '+p.review+' | '+p.signal+' |');
+  lines.push('','Agent labels are same-repository branch namespace hints only, not attribution, assignment, agent liveness, or proof of a scheduled Muse watch. COORDINATOR_CHECK_REQUIRED is not approval: verify assignment, scope, dependencies, applicable browser checks, independent business review and release authority separately. No agent invocation or task dispatch occurs here.');
   lines.push('','Review summary is recorded evidence, not semantic business authorization or independent security review. Missing/skipped/pending never means pass. Latest attempt per exact head and unambiguous PR/repository/current base is shown, with prior failures retained.','**NOT CERTIFIED — no hosted, operational, commercial or live-cutover proof.** No code writes, merges, issue updates, deployments, provider calls, customer data or financial effects.');
   return lines.join('\n')+'\n';
 }
@@ -127,4 +151,3 @@ async function mainCli(){
   }
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await mainCli();
-

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectHeartbeat, latestGate, readReview, renderHeartbeat, createGitHubReader } from '../../scripts/engineering-heartbeat.mjs';
+import { readFileSync } from 'node:fs';
+import { collectHeartbeat, latestGate, readReview, renderHeartbeat, createGitHubReader, agentLane, candidateSignal } from '../../scripts/engineering-heartbeat.mjs';
 
 const main = 'a'.repeat(40), head = 'b'.repeat(40), other = 'c'.repeat(40);
 const workflow = (name, sha, conclusion, id=1, extra={}) => ({name,head_sha:sha,status:conclusion ? 'completed':'in_progress',conclusion,id,created_at:'2026-12-31T12:00:00Z',run_attempt:1,...extra});
@@ -95,4 +96,70 @@ test('rerun attempt execution time outranks a newer original run ID',()=>{
  const olderRerun=workflow('x',main,'failure',1,{created_at:'2026-12-31T10:00:00Z',run_started_at:'2026-12-31T12:00:00Z',updated_at:'2026-12-31T12:02:00Z',run_attempt:2});
  const newerOriginal=workflow('x',main,'success',2,{created_at:'2026-12-31T11:00:00Z',run_started_at:'2026-12-31T11:00:00Z'});
  assert.equal(latestGate([newerOriginal,olderRerun],'x',main).state,'FAIL');
+});
+
+test('agent namespace hints require the canonical repository and do not claim identity',()=>{
+ const repo={id:1359601712};
+ const p=ref=>({head:{ref,repo},base:{ref:'main',repo}});
+ assert.equal(agentLane(p('muse/wfc-cons-006-203-r1')),'SUNNY_MUSE');
+ assert.equal(agentLane(p('claude/foo')),'CLAUDE');
+ assert.equal(agentLane(p('copilot/foo')),'COPILOT');
+ assert.equal(agentLane(p('chatgpt/foo')),'CHATGPT');
+ assert.equal(agentLane(p('muse/')),'UNCLASSIFIED');
+ assert.equal(agentLane(p('not-muse/foo')),'UNCLASSIFIED');
+ assert.equal(agentLane({...p('muse/foo'),head:{ref:'muse/foo',repo:{id:12}}}),'UNVERIFIED_NAMESPACE');
+ assert.equal(agentLane({...p('muse/foo'),base:{ref:'main',repo:{id:12}}}),'UNVERIFIED_NAMESPACE');
+});
+
+test('coordinator signals never treat clean review, skipped browser or green business as full acceptance',()=>{
+ const gate=state=>({state});
+ const p={baseState:'CURRENT',draft:false,engineering:gate('PASS'),business:gate('PASS'),browser:gate('SKIPPED'),review:'CLEAN'};
+ assert.equal(candidateSignal({...p,engineering:gate('FAIL')}),'CI_BLOCKED');
+ assert.equal(candidateSignal({...p,business:gate('MISSING')}),'CI_EVIDENCE_PENDING');
+ assert.equal(candidateSignal({...p,browser:gate('FAIL')}),'CI_BLOCKED');
+ assert.equal(candidateSignal({...p,browser:gate('PENDING')}),'CI_EVIDENCE_PENDING');
+ assert.equal(candidateSignal({...p,review:'FINDINGS'}),'REVIEW_FINDINGS');
+ assert.equal(candidateSignal({...p,review:'STALE'}),'REVIEW_PENDING');
+ assert.equal(candidateSignal({...p,baseState:'STALE'}),'RECONCILE_BASE');
+ assert.equal(candidateSignal({...p,draft:true}),'DRAFT');
+ assert.equal(candidateSignal(p),'COORDINATOR_CHECK_REQUIRED');
+});
+
+test('Sunny candidate heartbeat separates failed engineering from passing business and clean review',async()=>{
+ const repo={id:1359601712};
+ const pr={number:244,draft:false,head:{sha:head,ref:'muse/wfc-cons-006-203-r1',repo},base:{ref:'main',repo}};
+ const prRun={repository:repo,head_repository:repo,event:'pull_request',pull_requests:[{number:244,head:{sha:head,repo},base:{ref:'main',sha:main,repo}}]};
+ const read=async path=>{
+  if(path==='/branches/main')return {commit:{sha:main}};
+  if(path.startsWith('/pulls?'))return [pr];
+  if(path.startsWith('/issues?'))return [{number:200}];
+  if(path.startsWith('/compare/'))return {status:'ahead'};
+  if(path.includes('head_sha='+main))return {workflow_runs:[]};
+  if(path.includes('head_sha='+head))return {workflow_runs:[workflow('constitutional-conformance',head,'failure',30,prRun),workflow('business-plan-conformity',head,'failure',31,prRun),workflow('business-plan-conformity',head,'success',32,prRun)]};
+  if(path.startsWith('/issues/244/comments?'))return [bot(head)];
+  throw Error('unexpected '+path);
+ };
+ const h=await collectHeartbeat(read);
+ assert.equal(h.prs[0].lane,'SUNNY_MUSE');
+ assert.equal(h.prs[0].signal,'CI_BLOCKED');
+ assert.equal(h.prs[0].business.state,'PASS');
+ assert.equal(h.prs[0].business.previousFailures,1);
+ assert.equal(h.prs[0].review,'CLEAN');
+ const rendered=renderHeartbeat(h);
+ assert.match(rendered,/SUNNY_MUSE/); assert.match(rendered,/CI_BLOCKED/);
+ assert.match(rendered,/not attribution, assignment, agent liveness/);
+ assert.match(rendered,/No agent invocation or task dispatch/);
+});
+
+test('material comment refresh has an owner-only master-issue gate and read-only runner',()=>{
+ const y=readFileSync(new URL('../../.github/workflows/engineering-heartbeat.yml',import.meta.url),'utf8');
+ assert.match(y,/issue_comment:\s*\n\s+types: \[created\]/);
+ const guard=y.split('  validate:')[1].split('    runs-on:')[0].replace(/\s+/g,' ');
+ assert.ok(guard.includes("github.event_name != 'issue_comment' || (github.ref == 'refs/heads/main' && github.event.issue.number == 200 && !github.event.issue.pull_request && github.event.comment.user.id == 235227285 && github.event.comment.author_association == 'OWNER' && startsWith(github.event.comment.body, 'WFC-MA-001 EVIDENCE CHECK'))"));
+ const heartbeat=y.split('  heartbeat:')[1];
+ assert.match(heartbeat,/needs: validate/);
+ assert.match(heartbeat,/github.event_name == 'issue_comment'\) && github.ref == 'refs\/heads\/main'/);
+ assert.match(y,/permissions:\s*\n\s+contents: read\s*\n\s+actions: read\s*\n\s+pull-requests: read\s*\n\s+issues: read/);
+ assert.doesNotMatch(y,/:\s*write\b|secrets\.|pull_request_target|workflow_run:|\$\{\{\s*github\.event\.comment\.body/);
+ assert.equal((y.match(/persist-credentials: false/g)||[]).length,2);
 });
