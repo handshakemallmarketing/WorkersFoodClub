@@ -350,3 +350,56 @@ test('new #194 repayment evidence handler is explicitly POST-only and preview-on
   assert.equal(apiCapabilityRegistry.resolve({ path, method: 'POST', environment: 'preview',
     dispatcher: { kind: 'extension', source: 'worker-app/mount.mjs' } }).status, 404);
 });
+
+test('enterprise entry is canonical, information secondary, preview gate and redirect methods preserved', async () => {
+  const { rewrites, redirects } = JSON.parse(readFileSync(path.join(repo, 'config/routes.json'), 'utf8'));
+  const server = createApp({
+    env: { APP_ENV: 'preview', SITE_PASSWORD: 'entry-fixture-password' },
+    apiDir: path.join(repo, 'api'), publicDir: path.join(repo, 'public'), rewrites, redirects,
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (url, options = {}) => fetch(base + url, { redirect: 'manual', ...options });
+  try {
+    for (const url of ['/', '/app', '/about', '/employee']) {
+      assert.equal((await request(url)).status, 401, url + ' requires preview password');
+    }
+    const gate = await request('/_site-gate', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'password=entry-fixture-password',
+    });
+    assert.equal(gate.status, 303);
+    const headers = { cookie: gate.headers.getSetCookie()[0].split(';')[0] };
+    for (const method of ['GET', 'HEAD']) {
+      const root = await request('/?ref=test', { method, headers });
+      assert.equal(root.status, 307);
+      assert.equal(root.headers.get('location'), '/app?ref=test');
+      assert.equal(root.headers.get('cache-control'), 'no-store');
+      assert.equal(await root.text(), '');
+    }
+    const app = await request('/app', { headers });
+    assert.equal(app.status, 200);
+    const html = await app.text();
+    for (const id of ['offer-grid', 'auth-chip', 'orders-list', 'notifications-list']) {
+      assert.match(html, new RegExp(`id="${id}"`));
+    }
+    assert.match(html, /member-auth\.js/);
+    assert.doesNotMatch(html, /<script src="\/app\.js"/);
+    const info = await request('/about', { headers });
+    assert.equal(info.status, 200);
+    const copy = await info.text();
+    assert.match(copy, /Stronger food purchasing power/);
+    assert.match(copy, /greater price resilience/);
+    assert.match(copy, /href="\/join"/);
+    assert.doesNotMatch(copy, /<form|api\/signup/);
+    const index = await request('/index.html?ref=test', { headers });
+    assert.equal(index.status, 308);
+    assert.equal(index.headers.get('location'), '/about?ref=test');
+    assert.equal((await request('/app.html', { headers })).headers.get('location'), '/app');
+    assert.notEqual((await request('/', { method: 'POST', headers })).status, 307);
+    assert.equal((await request('/employee', { headers })).status, 200);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

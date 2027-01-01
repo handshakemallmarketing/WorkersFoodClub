@@ -133,10 +133,39 @@ test('interrupted cleanup: terminating the cleanup mid-way leaves a state that a
   const L = fresh(), a = mid(L, 1); await member(a.replace(/-m$/, ''), 13);
   await installInjection(h.db, { label: L, kind: 'revoke', membershipId: a });
   // a cleanup transaction is killed after it dropped the trigger but before it committed: the drop rolls back, nothing is half removed
-  const c = await h.db.connect(); await c.query('BEGIN'); await c.query(`SET LOCAL lock_timeout='2s'`);
-  await c.query(`DROP TRIGGER wfc_inject_${L.slice(10)}_revoke_trg ON public.member_session`);
-  const { rows: [{ pid }] } = await c.query('SELECT pg_backend_pid() pid');
-  await h.db.query('SELECT pg_terminate_backend($1)', [pid]); await c.query('SELECT 1').catch(() => {}); c.release(true);
+  // Use a dedicated, never-pooled client for the intentional backend kill.
+  // A FATAL can arrive while idle, before a post-kill query can start.
+  // Observe the client's actual error/end events rather than racing a query
+  // against the server disconnect or returning the dying client to the pool.
+  const pg = (await import('pg')).default;
+  const c = new pg.Client({ connectionString: h.db.options.connectionString, connectionTimeoutMillis: 5000 });
+  const errors = [];
+  c.on('error', (error) => errors.push(error));
+  const disconnected = new Promise(resolve => c.once('end', resolve));
+  try {
+    await c.connect();
+    await c.query('BEGIN'); await c.query(`SET LOCAL lock_timeout='2s'`);
+    await c.query(`DROP TRIGGER wfc_inject_${L.slice(10)}_revoke_trg ON public.member_session`);
+    const { rows: [{ pid }] } = await c.query('SELECT pg_backend_pid() pid');
+    const { rows: [{ ok }] } = await h.db.query('SELECT pg_terminate_backend($1) AS ok', [pid]);
+    assert.equal(ok, true, 'backend termination was signalled');
+    let timer;
+    try {
+      await Promise.race([
+        disconnected,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('killed scratch client did not disconnect within 5s')), 5000); }),
+      ]);
+    } finally { clearTimeout(timer); }
+    assert.equal(errors[0]?.code, '57P01', 'the idle client received PostgreSQL administrative shutdown');
+    // pg can additionally report socket closure after the server's FATAL.
+    // No unrelated errors are accepted, and the original FATAL is mandatory.
+    assert.ok(errors.slice(1).every(e => e.code === '57P01' || e.message === 'Connection terminated unexpectedly'),
+      'unexpected error on killed scratch client: ' + errors.slice(1).map(e => e.code || e.message).join(', '));
+  } finally {
+    // Keep the scoped listener installed until the dedicated client has ended;
+    // do not return this connection to h.db or swallow shutdown errors.
+    await c.end();
+  }
   assert.equal((await listInjections(h.db, L)).triggers.length, 1, 'an interrupted DROP is not a half-removal');
   // stray cleanup needs the explicit confirmation, and refuses while a run is active
   await assert.rejects(dropStrays(h.db), /confirmNoOtherRun/);

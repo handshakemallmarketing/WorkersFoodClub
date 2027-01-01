@@ -2230,14 +2230,26 @@
       "evidence": ["public/workforce.js", "public/workforce.html", "api/authority-directory.js", "api/workforce-teams.js", "api/workforce-tasks.js", "tests/workforce-ui-wiring.test.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
     },
     {
-      "path": "public/app.html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
+      "path": "public/app.html",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
       "policy": "Offers are identified as samples and payments as sandbox only; scripts and server handlers independently enforce access.",
       "actor": "Guest browsing offers or member accessing authenticated sections; actual users are unknown.",
-      "system_owner": "Unresolved", "data_owner": "Unresolved", "environment": "Main /app rewrite; actual deployment and dependent services are unverified.",
-      "consumer": "Browser loading the offers page; it loads member-auth.js, member-shell.js and supporting scripts, not app.js.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Main /app rewrite and default root redirect after site gate; deployment and dependent services remain unverified.",
+      "consumer": "Canonical workspace browser; it loads existing member-auth.js, member-shell.js and supporting scripts, not the retired app.js.",
       "effects": "Displays guest and member navigation and invokes loaded scripts that can read offers and initiate sandbox or intent requests.",
-      "disposition": "REPAIR", "rationale": "The page explicitly limits offers and payment claims; client wiring is not evidence of a working or authorized commercial journey.",
-      "evidence": ["public/app.html", "public/member-auth.js", "public/member-shell.js", "config/routes.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "disposition": "REPAIR",
+      "rationale": "The page explicitly limits offers and payment claims; client wiring is not evidence of a working or authorized commercial journey.",
+      "evidence": [
+        "public/app.html",
+        "public/member-auth.js",
+        "public/member-shell.js",
+        "config/routes.json",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "path": "public/app.js", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
@@ -2390,10 +2402,15 @@
       "data_owner": "Unresolved",
       "environment": "Read by the main Node server; the configuration alone does not establish a deployed server.",
       "consumer": "server/index.mjs passes the tables to server/app.mjs.",
-      "effects": "Declares page and API rewrites and permanent redirects; target handlers determine subsequent effects.",
+      "effects": "Declares page and API rewrites, permanent compatibility redirects and temporary root redirect to /app; target handlers determine subsequent effects.",
       "disposition": "REPAIR",
       "rationale": "Explicit aliases support navigation but route ownership, policy and current usage remain unverified.",
-      "evidence": ["config/routes.json", "server/index.mjs", "server/app.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "evidence": [
+        "config/routes.json",
+        "server/index.mjs",
+        "server/app.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "path": "server/app.mjs",
@@ -2500,12 +2517,17 @@
       "actor": "Prospective customer, member or other browser visitor; no identity check is performed by the page.",
       "system_owner": "Unresolved",
       "data_owner": "Unresolved",
-      "environment": "Main server serves this file at /, subject to siteGate; hosting and actual visitors are unknown.",
-      "consumer": "Browser loading /; the page loads public/site-nav.js.",
+      "environment": "Main server serves this information page at /about after site gate; deployed state unverified.",
+      "consumer": "Browser loading /about; the page loads public/site-nav.js. /index.html remains a compatibility redirect.",
       "effects": "Displays information and links to offers, joining, sign-in, employee access and club pages; its navigation script may query session state.",
       "disposition": "REPAIR",
-      "rationale": "The page is an entry point, but route availability, requirements and operational use are not independently established.",
-      "evidence": ["public/index.html", "public/site-nav.js", "server/app.mjs", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "rationale": "Informational support to the canonical enterprise workspace; route availability and operational use require verification.",
+      "evidence": [
+        "public/index.html",
+        "public/site-nav.js",
+        "server/app.mjs",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "path": "public/signin.html",
@@ -10292,7 +10314,7 @@
       "consumer": "Runner configuration: package.json. References: lib/route-compat.js, tests/node/club-harness.mjs, config/routes.json.",
       "effects": "Local test execution; this file has no direct database URL reference (helpers were not traced).",
       "disposition": "KEEP",
-      "rationale": "10 statically declared test(s), beginning \"the homepage is the one public home: one h1, Join and Member sign-in, no signup form, header and foo\". Selected by the test:kernel file pattern. File-level extraction; assertions were not individually reviewed.",
+      "rationale": "Verifies canonical root redirect, secondary information, one enrollment, retained auth/employee entry and safe compatibility paths. Source test evidence only.",
       "evidence": [
         "tests/node/integrated-experience.test.mjs",
         "package.json",
@@ -15564,13 +15586,25 @@
       "evidence": ["workers/survey/src/worker.js", "workers/survey/src/admin.html", "workers/survey/PROVENANCE.json", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
     },
     {
-      "id": "main-route-app", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
-      "policy": "Exact /app rewrite to /app.html; GET/HEAD static delivery is separate from member authentication.",
-      "actor": "Guest or member visiting offers; current users are unknown.", "system_owner": "Unresolved", "data_owner": "Unresolved",
-      "environment": "Main Node server after site gate.", "consumer": "public/app.html and its loaded scripts.",
+      "id": "main-route-app",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "Exact /app rewrite to /app.html, entered from root by 307. GET/HEAD delivery is separate from authentication.",
+      "actor": "Guest or member entering the canonical enterprise workspace; current users unknown.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Main Node server after site gate.",
+      "consumer": "public/app.html and its loaded scripts.",
       "effects": "Serves a sample-offers page whose scripts can request member and sandbox operations.",
-      "disposition": "REPAIR", "rationale": "The page says payments are closed; route presence does not establish live commerce.",
-      "evidence": ["config/routes.json", "server/app.mjs", "public/app.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "disposition": "REPAIR",
+      "rationale": "The page says payments are closed; route presence does not establish live commerce.",
+      "evidence": [
+        "config/routes.json",
+        "server/app.mjs",
+        "public/app.html",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "id": "main-route-employee", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
@@ -15645,13 +15679,26 @@
       "evidence": ["config/routes.json", "server/app.mjs", "public/promotions.html", "api/promotions.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
     },
     {
-      "id": "main-redirect-index-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
-      "policy": "GET/HEAD /index.html redirects permanently with 308 to / after site gate; allowed query parameters are preserved.",
-      "actor": "Visitor using the static index filename.", "system_owner": "Unresolved", "data_owner": "Unresolved",
-      "environment": "Main server compatibility redirect.", "consumer": "HTTP client receiving the redirect; actual callers unknown.",
-      "effects": "Redirects to the main landing page; no authentication is performed by the redirect.",
-      "disposition": "REPAIR", "rationale": "Source defines compatibility, not current usage or removal authority.",
-      "evidence": ["config/routes.json", "server/app.mjs", "lib/route-compat.js", "public/index.html", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "id": "main-redirect-index-html",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "GET/HEAD /index.html redirects permanently with 308 to /about after site gate; allowed query parameters are preserved.",
+      "actor": "Visitor using the static index filename.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Main server compatibility redirect.",
+      "consumer": "HTTP client receiving the redirect; actual callers unknown.",
+      "effects": "Redirects to the secondary business information page; no authentication is performed by redirect.",
+      "disposition": "REPAIR",
+      "rationale": "Source defines compatibility, not current usage or removal authority.",
+      "evidence": [
+        "config/routes.json",
+        "server/app.mjs",
+        "lib/route-compat.js",
+        "public/index.html",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "id": "main-redirect-app-html", "requirement": "Unmapped", "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml", "requirement_status": "Unresolved",
@@ -15667,16 +15714,45 @@
       "requirement": "Unmapped",
       "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
       "requirement_status": "Unresolved",
-      "policy": "GET and HEAD serve the main index after the site gate; this route does not establish a logged-in identity.",
+      "policy": "GET/HEAD / redirects temporarily (307) to canonical /app after site gate, preserving allowed query values; not an authentication grant.",
       "actor": "Browser visitor; actual callers are unknown.",
       "system_owner": "Unresolved",
       "data_owner": "Unresolved",
       "environment": "Main Node server; the optional club mount does not claim /.",
-      "consumer": "public/index.html is served as the landing page.",
-      "effects": "Serves landing content; browser navigation script may query club session state.",
+      "consumer": "Browser entering the enterprise; canonical workspace at /app.",
+      "effects": "Redirect only; Cache-Control no-store. Subsequent workspace requests retain existing handlers and authorization.",
       "disposition": "REPAIR",
-      "rationale": "A source entrypoint is established; deployment and current consumers are not.",
-      "evidence": ["server/app.mjs", "worker-app/mount.mjs", "public/index.html", "public/site-nav.js", "docs/business-logic-v2/master-journey-truth-matrix.yaml"]
+      "rationale": "Owner-directed enterprise-first entry. Hosted behavior and full operational parity not established.",
+      "evidence": [
+        "config/routes.json",
+        "config/api-capabilities.json",
+        "server/app.mjs",
+        "lib/route-compat.js",
+        "public/app.html",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
+    },
+    {
+      "id": "main-route-about",
+      "requirement": "Unmapped",
+      "requirement_source": "docs/business-logic-v2/master-journey-truth-matrix.yaml",
+      "requirement_status": "Unresolved",
+      "policy": "GET/HEAD /about rewrites to /index.html after site gate. It is not an enrollment or operational authority.",
+      "actor": "Browser seeking business information/FAQ; current callers unknown.",
+      "system_owner": "Unresolved",
+      "data_owner": "Unresolved",
+      "environment": "Main Node server; the optional club mount does not claim /.",
+      "consumer": "Existing public/index.html and navigation links.",
+      "effects": "Serves information and enrollment links only; site-nav may read session state. No order or enrollment side effects from delivery.",
+      "disposition": "REPAIR",
+      "rationale": "Preserve useful #218 marketing content as supporting information; deployment and ownership unresolved.",
+      "evidence": [
+        "config/routes.json",
+        "server/app.mjs",
+        "public/index.html",
+        "public/site-nav.js",
+        "docs/business-logic-v2/master-journey-truth-matrix.yaml"
+      ]
     },
     {
       "id": "main-route-signin",

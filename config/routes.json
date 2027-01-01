@@ -2,6 +2,10 @@
   "_comment": "The application's own routing table, read by server/index.mjs. Replaces the routing half of the retired vercel.json.",
   "rewrites": [
     {
+      "source": "/about",
+      "destination": "/index.html"
+    },
+    {
       "source": "/app",
       "destination": "/app.html"
     },
@@ -76,6 +80,11 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "destination": "/app",
+      "permanent": false
+    },
+    {
       "source": "/signup",
       "destination": "/join",
       "permanent": true
@@ -87,7 +96,7 @@
     },
     {
       "source": "/index.html",
-      "destination": "/",
+      "destination": "/about",
       "permanent": true
     },
     {
