@@ -14,3 +14,7 @@ Read the [enterprise recovery and certification baseline](docs/consolidation/WFC
 ## Owner directive — 31 December 2026
 
 Human approval is not mandatory for PR merge. Review exact candidate and business evidence, use AI/automated technical review where appropriate, resolve material findings and require green applicable CI. The WFC-BPC-001 evidence check and separate hosted/release gates remain mandatory; never fabricate reviewer approval, infer production readiness from CI, or bypass unresolved safety boundaries.
+
+## Owner directive — 1 January 2027
+
+WorkersFoodClub is the merchant; suppliers transact with the business, not members. Do not make a qualified supplier, fresh quotation or landed-cost evidence a universal prerequisite for member discovery, nonbinding preview/intent, demand aggregation or eligible stocked sale. Separate internal sourcing qualification/cost/approval controls from member offer/commitment, truthful terms, capacity, financial and fulfillment controls. Never expose private supplier terms to members. Follow the [commercial-boundary clarification](docs/consolidation/WFC-ENTERPRISE-REUSE-AND-INTEGRATION.md#owner-approved-commercial-boundary--1-january-2027); retain ratified policy and existing authorization. This is a business-conformity requirement, not activation permission.
