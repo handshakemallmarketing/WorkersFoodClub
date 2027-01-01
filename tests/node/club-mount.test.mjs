@@ -9,7 +9,7 @@ import { clubMatches } from '../../worker-app/mount.mjs';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 import { readFileSync } from 'node:fs';
-const { rewrites } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
+const { rewrites, redirects } = JSON.parse(readFileSync(at('../../config/routes.json'), 'utf8'));
 
 test('enterprise positioning remains aligned across integrated, legacy candidate, and acquisition surfaces', async () => {
   const { alignBusinessCopy, port } = await import('../../worker-app/tools/port-worker.mjs');
@@ -56,16 +56,18 @@ test('mounted end to end on one server', { skip: !process.env.DATABASE_URL && 's
   const env = { APP_ENV: 'preview', SITE_PASSWORD: 'rehearsal-pw', DATABASE_URL: process.env.DATABASE_URL, CLUB_SITE_ENABLED: 'true', PUBLIC_ORIGIN: 'https://club.test', MAIL_MODE: 'log', TURNSTILE_SECRET: 's' };
   const { mountClub } = await import('../../worker-app/mount.mjs');
   const ext = await mountClub(env);
-  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, extension: ext });
+  const server = createApp({ env, apiDir: at('../../api'), publicDir: at('../../public'), rewrites, redirects, extension: ext });
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const bare = (p) => fetch(base + p, { redirect: 'manual', headers: { 'x-forwarded-proto': 'https' } });
   try {
-    for (const p of ['/', '/login', '/prices', '/api/me', '/api/login']) assert.equal((await bare(p)).status, 401, `${p} is closed behind the test-site password`);
+    for (const p of ['/', '/app', '/about', '/login', '/prices', '/api/me', '/api/login']) assert.equal((await bare(p)).status, 401, `${p} is closed behind the test-site password`);
     const gate = await fetch(base + '/_site-gate', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=rehearsal-pw' });
     const cookie = gate.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     const get = (p, h = {}) => fetch(base + p, { redirect: 'manual', headers: { 'x-forwarded-proto': 'https', cookie, ...h } });
-    const home = await get('/'); assert.equal(home.status, 200); const homeHtml = await home.text(); assert.ok(homeHtml.includes('id="wfc-site-header"') && !/<form|api\/signup/.test(homeHtml), '/ is the main application\'s one integrated home (shared header, no second signup form), not the Worker page');
+    const root = await get('/'); assert.equal(root.status, 307); assert.equal(root.headers.get('location'), '/app');
+    const app = await get('/app'); assert.equal(app.status, 200); assert.match(await app.text(), /id="offer-grid"/);
+    const home = await get('/about'); assert.equal(home.status, 200); const homeHtml = await home.text(); assert.ok(homeHtml.includes('id="wfc-site-header"') && !/<form|api\/signup/.test(homeHtml), '/about is the main application\'s secondary information page (shared header, no second signup form), not the Worker page');
     assert.match(homeHtml, /Stronger food purchasing power/); assert.match(homeHtml, /greater price resilience/); assert.doesNotMatch(homeHtml, /member-based food purchasing club|buys on their behalf/);
     const prices = await get('/prices'); assert.equal(prices.status, 200); assert.ok(prices.headers.get('content-security-policy'), 'club response has club security headers');
     assert.equal((await get('/login')).status, 200);

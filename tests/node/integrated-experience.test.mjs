@@ -14,8 +14,9 @@ after(async () => { await h?.close(); });
 const text = async (path, o) => { const r = await h.send(path, o); return { r, t: await r.text() }; };
 const hrefs = (html) => [...html.matchAll(/href="([^"#?][^"]*)"/g)].map((m) => m[1]).filter((x) => x.startsWith('/'));
 
-test('the homepage is the one public home: one h1, Join and Member sign-in, no signup form, header and footer', async () => {
-  const { r, t } = await text('/');
+test('root opens the canonical workspace; the secondary information page retains one h1 and the safe enrollment entry', async () => {
+  const root = await text('/'); assert.equal(root.r.status, 307); assert.equal(root.r.headers.get('location'), '/app');
+  const { r, t } = await text('/about');
   assert.equal(r.status, 200);
   assert.equal((t.match(/<h1/g) || []).length, 1);
   assert.match(t, /href="\/join"/); assert.match(t, /href="\/signin"/); assert.match(t, /href="\/employee"/);
@@ -28,11 +29,11 @@ test('the offers and orders application lives at /app, still intact', async () =
   const { r, t } = await text('/app');
   assert.equal(r.status, 200);
   for (const id of ['offer-grid', 'auth-chip', 'join-primary']) assert.match(t, new RegExp(`id="${id}"`));
-  assert.match(t, /site-nav\.js/); assert.match(t, /member-bridge\.js/);
+  assert.match(t, /site-nav\.js/); assert.match(t, /member-bridge\.js/); assert.match(t, /Stronger household food purchasing power/);
 });
 
 test('every link on the public pages goes to a route that exists, and none to a Vercel or Railway hostname', async () => {
-  const pages = ['/', '/signin', '/login', '/prices', '/privacy', '/join', '/app'];
+  const pages = ['/about', '/signin', '/login', '/prices', '/privacy', '/join', '/app'];
   const seen = new Set();
   for (const p of pages) {
     const { r, t } = await text(p); assert.ok([200, 302].includes(r.status), `${p} -> ${r.status}`);
@@ -50,7 +51,7 @@ test('the sign-in page offers the three entries and nothing else', async () => {
 
 test('club pages carry the same header and link Join to /join, never to a second signup form', async () => {
   for (const p of ['/login', '/prices', '/privacy']) {
-    const { t } = await text(p); assert.match(t, /href="\/signin"/, p); assert.match(t, /href="\/join"/, p); assert.doesNotMatch(t, /href="\/#join"|id="join"/, p);
+    const { t } = await text(p); assert.match(t, /href="\/signin"/, p); assert.match(t, /href="\/join"/, p); assert.doesNotMatch(t, /href="\/#join"|id="join"/, p); assert.match(t, /href="\/#how"/, p);
   }
   const old = await h.send('/api/signup', { method: 'POST', body: '{}' });
   assert.equal(old.status, 410); assert.equal((await old.json()).redirect, '/join');
@@ -59,7 +60,7 @@ test('club pages carry the same header and link Join to /join, never to a second
 test('replaced routes redirect with safe query parameters; mail, calendar, callback and API paths never redirect', async () => {
   let r = await h.send('/signup?ref=email');
   assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/join?ref=email');
-  r = await h.send('/index.html'); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/');
+  r = await h.send('/index.html'); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/about');
   r = await h.send('/app.html'); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/app');
   r = await h.send('/signup', { method: 'POST', body: '{}' }); assert.notEqual(r.status, 308, 'only GET and HEAD are redirected');
   for (const p of ['/unsubscribe?k=abc', '/events.ics', '/events/1.ics', '/verify?token=t', '/confirm-email?token=t', '/reset?token=t', '/api/signup']) {
