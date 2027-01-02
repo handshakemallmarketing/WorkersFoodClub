@@ -152,6 +152,19 @@ test('ambiguous identities are held back, never merged, and get no consent histo
   }
 });
 
+test('a response quarantined after it was imported still gets the restrictive suppression, and its stored history is kept as it was', async () => {
+  const a = ++rid, b = ++rid, shared = '0244888000', ca = ++cid;
+  await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: '0244888111' })], consents: [consent(a, 'followup', true, { id: ca })] }));
+  const pid = await prospectOf(a), before = await events(pid);
+  assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, false);
+  // later export: the phone is now shared with another response (ambiguous) and the person has opted out
+  const res = await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: shared }), response(b, { phone: shared })], consents: [consent(a, 'followup', true, { id: ca })], suppressions: [{ phone: shared, reason: 'r', source: 'optout_page', ts: 1 }] }));
+  assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, true, 'suppression applied even though the response is held back');
+  assert.deepEqual(await events(pid), before, 'stored consent history is kept exactly');
+  assert.equal(res.nextActions[`response-${a}`], 'NONE_SUPPRESSED');
+  assert.equal((await acq.evaluateProspect(sql, { prospectId: pid, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true })).permission, false);
+});
+
 test('a changed contact is held back for re-verification and leaves no new history', async () => {
   const a = ++rid, before = await counts();
   const res = await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: '0244555000' })], consents: [consent(a, 'followup', true)], previousResponses: [{ id: a, phone: '0244555999' }] }));
