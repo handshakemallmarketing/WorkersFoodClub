@@ -42,7 +42,7 @@ handler database, credential, supplier, or member transaction is touched.
 | Case | Real surface | Characterized result |
 | --- | --- | --- |
 | Nonbinding preview without supplier/quote | `api/member-offers.js` GET with injected rows | `COMING_SOON` offer is visible with null price/currency and its interest count; an `OPEN` offer carries its governed member price |
-| Supplier privacy at the member boundary | `api/member-offers.js` row mapping | Supplier/quote/landed-cost/margin fields present on a row are dropped; no supplier-sensitive key or synthetic supplier/quote identifier appears in the response, and no supplier/quote/purchase-order table is read |
+| Supplier privacy at the member boundary | `api/member-offers.js` row mapping | A truly supplier-free preview row proves absence; supplier/quote/landed-cost/margin fields injected on a second row (snake_case, sentinel values) are dropped, with normalized key spellings and sentinel values asserted absent from the response, and no supplier/quote/purchase-order table is read |
 | Member write/missing-database negatives | `api/member-offers.js` | `POST` is `405` with `Allow: GET`; missing database configuration is `503 DATABASE_URL_MISSING` |
 | Demand interest without supplier/quote | `api/offer-intent.js` guest POST, injected SQL | Interest in a `COMING_SOON` preview is recorded as non-commitment evidence with the generic reply; no supplier/quote/purchase-order/landed-cost authority is consulted |
 | Closed-offer negative | `api/offer-intent.js` | A `CLOSED` offer returns `409 OFFER_NOT_OPEN` and stores no lead or intent |
