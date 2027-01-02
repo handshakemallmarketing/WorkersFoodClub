@@ -6,13 +6,15 @@ import { readFileSync, existsSync } from 'node:fs';
 import { startHarness } from './club-harness.mjs';
 import * as acq from '../../lib/prospect-identity-db.js';
 import { planSurveyCrosswalk } from '../../lib/survey-crosswalk.js';
-import { applySurveyCrosswalk } from '../../lib/survey-crosswalk-db.js';
+import { applySurveyCrosswalk, pgTransaction } from '../../lib/survey-crosswalk-db.js';
 
 const h = await startHarness({ employeeMode: 'preview', appEnv: 'preview' });
 test.after(async () => { await h.close(); });
 const sql = async (strings, ...values) => (await h.db.query(strings.reduce((a, s, i) => a + '$' + i + s), values)).rows;
 const q = (text, params = []) => h.db.query(text, params);
 const refuses = (p, re) => assert.rejects(p, (e) => re.test(e.message));
+const transaction = pgTransaction(h.db);
+const apply = (plan, opts = {}) => applySurveyCrosswalk(plan, { transaction, ...opts });
 
 await h.membership(1);   // m1/p1 active: the guest prospect in the linkage case is linked to it
 
@@ -40,7 +42,7 @@ test('applying a synthetic batch writes prospects and exact consent history, and
     consent(a, 'followup', true, { wording_version: 'c2', wording_text: C2_TEXT }), consent(a, 'marketing', true, { channels: '["sms","whatsapp"]' }),
     consent(b, 'followup', true), consent(b, 'followup', false, { source: 'optout_page', wording_text: 'Withdrawn at the opt-out page' }),
   ] });
-  const res = await applySurveyCrosswalk(sql, plan);
+  const res = await apply(plan);
   assert.equal(res.batchId, plan.batchId);
   const pa = await prospectOf(a), pb = await prospectOf(b);
   assert.ok(pa && pb && pa !== pb, 'one distinct prospect per response');
@@ -54,7 +56,7 @@ test('applying a synthetic batch writes prospects and exact consent history, and
 test('no phone number or name ever reaches PostgreSQL: prospects, events, keys, actors and the audit log are clean', async () => {
   const a = ++rid, b = ++rid;
   const rows = { responses: [response(a), response(b)], consents: [consent(a, 'followup', true), consent(b, 'marketing', true)], suppressions: [{ phone: response(b).phone, reason: 'withdrawn by the person', source: 'optout_page', ts: 5 }] };
-  await applySurveyCrosswalk(sql, run(rows));
+  await apply(run(rows));
   const dump = (await Promise.all(tables.map(async (t) => (await q(`SELECT row_to_json(x)::text AS j FROM ${t} x`)).rows.map((r) => r.j).join('\n')))).join('\n');
   for (const r of rows.responses) { assert.ok(!dump.includes(r.phone), 'phone absent'); assert.ok(!dump.includes(r.name), 'name absent'); }
   assert.doesNotMatch(dump, /0244000\d/);
@@ -63,9 +65,9 @@ test('no phone number or name ever reaches PostgreSQL: prospects, events, keys, 
 test('replaying the same export is a no-op: no new row, no new sequence, no new audit event', async () => {
   const a = ++rid, b = ++rid;
   const rows = { responses: [response(a), response(b)], consents: [consent(a, 'followup', true), consent(a, 'followup', false, { source: 'admin', wording_version: 'c1', wording_text: 'x' }), consent(b, 'marketing', true)], suppressions: [{ phone: response(b).phone, reason: 'r', source: 'admin', ts: 2 }] };
-  await applySurveyCrosswalk(sql, run(rows, 'synthetic-replay-1'));
+  await apply(run(rows, 'synthetic-replay-1'));
   const before = await counts();
-  const again = await applySurveyCrosswalk(sql, run(rows, 'synthetic-replay-2'));
+  const again = await apply(run(rows, 'synthetic-replay-2'));
   assert.deepEqual(await counts(), before);
   assert.ok(Object.values(again.responses).every((r) => r.created === 0), 'every operation replayed');
   assert.deepEqual((await events(await prospectOf(a))).map((e) => [e.sequence, e.granted, e.source]), [[1, true, 'survey'], [2, false, 'backoffice_withdrawal']]);
@@ -73,16 +75,16 @@ test('replaying the same export is a no-op: no new row, no new sequence, no new 
 
 test('an export that is a strict extension of an earlier one adds only the new rows, in order', async () => {
   const a = ++rid, c1 = ++cid, c2 = ++cid;
-  await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c1 })] }));
-  await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c1 }), consent(a, 'followup', false, { id: c2, source: 'optout_page' })] }));
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c1 })] }));
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c1 }), consent(a, 'followup', false, { id: c2, source: 'optout_page' })] }));
   assert.deepEqual((await events(await prospectOf(a))).map((e) => [e.sequence, e.granted]), [[1, true], [2, false]]);
 });
 
 test('a source row that changed since it was imported is refused for that response; the stored history is untouched', async () => {
   const a = ++rid, b = ++rid, c = ++cid, cb = ++cid;
-  await applySurveyCrosswalk(sql, run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true, { id: c }), consent(b, 'followup', true, { id: cb })] }));
+  await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true, { id: c }), consent(b, 'followup', true, { id: cb })] }));
   const pa = await prospectOf(a), before = await events(pa);
-  const res = await applySurveyCrosswalk(sql, run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', false, { id: c, source: 'optout_page' }), consent(b, 'followup', true, { id: cb })] }));
+  const res = await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', false, { id: c, source: 'optout_page' }), consent(b, 'followup', true, { id: cb })] }));
   assert.equal(res.responses[`response-${a}`].status, 'QUARANTINED'); assert.equal(res.responses[`response-${a}`].reason, 'SOURCE_ROW_CHANGED');
   assert.equal(res.responses[`response-${b}`].status, 'APPLIED');
   assert.deepEqual(await events(pa), before);
@@ -93,7 +95,7 @@ test('canonical history that does not match the export (out of order, or extra r
   const pid = (await acq.ensureProspect(sql, { system: 'survey_d1', ref: `response-${a}`, actor: 'test' })).prospectId;
   await acq.recordConsent(sql, { prospectId: pid, purpose: 'followup', granted: true, wordingVersion: 'c3', wordingText: FOLLOWUP, channels: ['whatsapp'], source: 'survey', idempotencyKey: `sv:consent-${c5}`, actor: 'test' });
   const before = await counts();
-  const res = await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c4 }), consent(a, 'followup', true, { id: c5 })] }));
+  const res = await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c4 }), consent(a, 'followup', true, { id: c5 })] }));
   assert.equal(res.responses[`response-${a}`].status, 'QUARANTINED'); assert.equal(res.responses[`response-${a}`].reason, 'CANONICAL_HISTORY_DIVERGED');
   assert.deepEqual(await counts(), before);
 });
@@ -101,7 +103,7 @@ test('canonical history that does not match the export (out of order, or extra r
 test('a withdrawn purpose stays withdrawn: the opt-out row wins, suppression blocks contact, and a later stale grant cannot revive it', async () => {
   const a = ++rid;
   const rows = { responses: [response(a)], consents: [consent(a, 'followup', true), consent(a, 'followup', false, { source: 'optout_page', wording_text: 'Withdrawn at the opt-out page' }), consent(a, 'marketing', true)], suppressions: [{ phone: response(a).phone, reason: 'withdrawn by the person', source: 'optout_page', ts: 9 }] };
-  await applySurveyCrosswalk(sql, run(rows));
+  await apply(run(rows));
   const snap = await acq.loadSnapshot(sql, await prospectOf(a));
   assert.equal(snap.suppressed, true);
   assert.equal(snap.events.filter((e) => e.purpose === 'followup').at(-1).granted, false);
@@ -113,7 +115,7 @@ test('a withdrawn purpose stays withdrawn: the opt-out row wins, suppression blo
 test('survey respondents can never be verified, linked or given contact permission, even with a complete c3 grant on every channel', async () => {
   const a = ++rid, before = await footprint();
   const ch = '["whatsapp","sms","call"]';
-  await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true, { channels: ch }), consent(a, 'marketing', true, { channels: ch })] }));
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { channels: ch }), consent(a, 'marketing', true, { channels: ch })] }));
   const pid = await prospectOf(a);
   await refuses(acq.recordVerification(sql, { prospectId: pid, evidenceRef: 'anything', actor: 't' }), /SURVEY_VERIFICATION_UNAVAILABLE/);
   await refuses(acq.linkProspect(sql, { prospectId: pid, participantId: 'p1', membershipId: 'm1', reviewEvidenceId: 'review:1', actor: 't' }), /NOT_VERIFIED|VERIFICATION/);
@@ -127,7 +129,7 @@ test('survey respondents can never be verified, linked or given contact permissi
 test('survey_admin and airtime agreements are not outreach permission: they create no consent event and no permission', async () => {
   const a = ++rid;
   const plan = run({ responses: [response(a)], consents: [consent(a, 'survey_admin', true, { channels: '[]' }), consent(a, 'airtime', true, { channels: '[]' })] });
-  const res = await applySurveyCrosswalk(sql, plan);
+  const res = await apply(plan);
   assert.equal(res.skipped.length, 2);
   const pid = await prospectOf(a);
   assert.deepEqual(await events(pid), []);
@@ -138,14 +140,14 @@ test('ambiguous identities are held back, never merged, and get no consent histo
   const a = ++rid, b = ++rid, c = ++rid, shared = '0244999000';
   const plan = run({ responses: [response(a, { phone: shared }), response(b, { phone: shared }), response(c, { phone: '0244999111' })], consents: [consent(a, 'followup', true), consent(b, 'followup', true), consent(c, 'followup', true)] });
   const before = await counts();
-  const res = await applySurveyCrosswalk(sql, plan);
+  const res = await apply(plan);
   assert.equal(await prospectOf(a), null); assert.equal(await prospectOf(b), null);
   assert.ok(await prospectOf(c));
   assert.equal(res.nextActions[`response-${a}`], 'REVIEW_AMBIGUOUS_IDENTITY');
   assert.equal(res.quarantine.filter((x) => x.reason === 'AMBIGUOUS_IDENTITY').length, 2);
   assert.equal((await counts()).acq_prospect, before.acq_prospect + 1);
   const d = ++rid, e = ++rid, shared2 = '0244999222';
-  await applySurveyCrosswalk(sql, run({ responses: [response(d, { phone: shared2 }), response(e, { phone: shared2 })], consents: [consent(d, 'followup', true)], suppressions: [{ phone: shared2, reason: 'r', source: 'optout_page', ts: 1 }] }));
+  await apply(run({ responses: [response(d, { phone: shared2 }), response(e, { phone: shared2 })], consents: [consent(d, 'followup', true)], suppressions: [{ phone: shared2, reason: 'r', source: 'optout_page', ts: 1 }] }));
   for (const id of [d, e]) {
     const snap = await acq.loadSnapshot(sql, await prospectOf(id));
     assert.equal(snap.suppressed, true); assert.deepEqual(snap.events, [], 'suppression only, no consent history imported');
@@ -154,11 +156,11 @@ test('ambiguous identities are held back, never merged, and get no consent histo
 
 test('a response quarantined after it was imported still gets the restrictive suppression, and its stored history is kept as it was', async () => {
   const a = ++rid, b = ++rid, shared = '0244888000', ca = ++cid;
-  await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: '0244888111' })], consents: [consent(a, 'followup', true, { id: ca })] }));
+  await apply(run({ responses: [response(a, { phone: '0244888111' })], consents: [consent(a, 'followup', true, { id: ca })] }));
   const pid = await prospectOf(a), before = await events(pid);
   assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, false);
   // later export: the phone is now shared with another response (ambiguous) and the person has opted out
-  const res = await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: shared }), response(b, { phone: shared })], consents: [consent(a, 'followup', true, { id: ca })], suppressions: [{ phone: shared, reason: 'r', source: 'optout_page', ts: 1 }] }));
+  const res = await apply(run({ responses: [response(a, { phone: shared }), response(b, { phone: shared })], consents: [consent(a, 'followup', true, { id: ca })], suppressions: [{ phone: shared, reason: 'r', source: 'optout_page', ts: 1 }] }));
   assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, true, 'suppression applied even though the response is held back');
   assert.deepEqual(await events(pid), before, 'stored consent history is kept exactly');
   assert.equal(res.nextActions[`response-${a}`], 'NONE_SUPPRESSED');
@@ -167,14 +169,14 @@ test('a response quarantined after it was imported still gets the restrictive su
 
 test('a changed contact is held back for re-verification and leaves no new history', async () => {
   const a = ++rid, before = await counts();
-  const res = await applySurveyCrosswalk(sql, run({ responses: [response(a, { phone: '0244555000' })], consents: [consent(a, 'followup', true)], previousResponses: [{ id: a, phone: '0244555999' }] }));
+  const res = await apply(run({ responses: [response(a, { phone: '0244555000' })], consents: [consent(a, 'followup', true)], previousResponses: [{ id: a, phone: '0244555999' }] }));
   assert.deepEqual(res.quarantine.map((x) => x.reason), ['CONTACT_CHANGED']); assert.equal(res.nextActions[`response-${a}`], 'REVERIFY_CHANGED_CONTACT');
   assert.deepEqual(await counts(), before);
 });
 
 test('suppression reaches a respondent who never submitted a withdrawal row, restricts only, and reasons map to the canonical enum', async () => {
   const a = ++rid, b = ++rid;
-  await applySurveyCrosswalk(sql, run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true), consent(b, 'followup', true)], suppressions: [{ phone: response(a).phone, reason: 'r', source: 'optout_page', ts: 1 }, { phone: response(b).phone, reason: 'r', source: 'admin', ts: 2 }] }));
+  await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true), consent(b, 'followup', true)], suppressions: [{ phone: response(a).phone, reason: 'r', source: 'optout_page', ts: 1 }, { phone: response(b).phone, reason: 'r', source: 'admin', ts: 2 }] }));
   const reasons = (await q(`SELECT p.source_ref, s.reason FROM acq_suppression s JOIN acq_prospect p USING(prospect_id) WHERE p.source_ref = ANY($1) ORDER BY 1`, [[`response-${a}`, `response-${b}`]])).rows.map((r) => r.reason);
   assert.deepEqual(reasons, [`OPT_OUT`, `STAFF`]);
 });
@@ -187,7 +189,7 @@ test('a guest prospect that is verified and linked to a member is untouched by t
   await acq.recordVerification(sql, { prospectId: g, evidenceRef: 'ch-e2-1', actor: 'test' });
   const link = await acq.linkProspect(sql, { prospectId: g, participantId: 'p1', membershipId: 'm1', reviewEvidenceId: 'review:e2', actor: 'test' });
   const guestBefore = JSON.stringify(await acq.loadSnapshot(sql, g));
-  await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true)] }));
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true)] }));
   assert.equal(JSON.stringify(await acq.loadSnapshot(sql, g)), guestBefore, 'the guest prospect, its verification and its link did not change');
   const guestEval = await acq.evaluateProspect(sql, { prospectId: g, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true });
   assert.equal(guestEval.relationship.status, 'CONFIRMED_RELATIONSHIP'); assert.equal(guestEval.relationship.householdMembershipId, 'm1'); assert.ok(link.linkId);
@@ -198,7 +200,7 @@ test('a guest prospect that is verified and linked to a member is untouched by t
 test('concurrent importers of one export converge on one history with contiguous sequences', async () => {
   const a = ++rid, b = ++rid;
   const rows = { responses: [response(a), response(b)], consents: [consent(a, 'followup', true), consent(a, 'followup', false, { source: 'optout_page' }), consent(a, 'marketing', true), consent(b, 'followup', true)], suppressions: [{ phone: response(b).phone, reason: 'r', source: 'optout_page', ts: 1 }] };
-  await Promise.all([1, 2, 3, 4, 5, 6].map((n) => applySurveyCrosswalk(sql, run(rows, `synthetic-concurrent-${n}`))));
+  await Promise.all([1, 2, 3, 4, 5, 6].map((n) => apply(run(rows, `synthetic-concurrent-${n}`))));
   for (const id of [a, b]) {
     const ev = await events(await prospectOf(id));
     for (const purpose of ['followup', 'marketing']) assert.deepEqual(ev.filter((e) => e.purpose === purpose).map((e) => e.sequence), ev.filter((e) => e.purpose === purpose).map((_, i) => i + 1));
@@ -209,21 +211,46 @@ test('concurrent importers of one export converge on one history with contiguous
 
 test('an import that is not an authorized synthetic batch is refused before anything is read or written', async () => {
   const a = ++rid, rows = { responses: [response(a)], consents: [consent(a, 'followup', true)] }, before = await counts();
-  await refuses(applySurveyCrosswalk(sql, planSurveyCrosswalk({ batchId: 'prod-2027-01', synthetic: true, ...rows })), /IMPORT_NOT_AUTHORIZED/);
-  await refuses(applySurveyCrosswalk(sql, planSurveyCrosswalk({ batchId: 'synthetic-x', synthetic: false, ...rows })), /IMPORT_NOT_AUTHORIZED/);
+  await refuses(apply(planSurveyCrosswalk({ batchId: 'prod-2027-01', synthetic: true, ...rows })), /IMPORT_NOT_AUTHORIZED/);
+  await refuses(apply(planSurveyCrosswalk({ batchId: 'synthetic-x', synthetic: false, ...rows })), /IMPORT_NOT_AUTHORIZED/);
   const real = planSurveyCrosswalk({ batchId: 'synthetic-forged', synthetic: true, ...rows });
-  await refuses(applySurveyCrosswalk(sql, { ...real }), /IMPORT_NOT_AUTHORIZED/);            // a copy or hand-built plan was not issued by the planner
-  await refuses(applySurveyCrosswalk(sql, { batchId: 'synthetic-1', synthetic: true, operations: [{ type: 'ENSURE_PROSPECT', ref: `response-${a}` }] }), /IMPORT_NOT_AUTHORIZED/);
-  await refuses(applySurveyCrosswalk(sql, null), /IMPORT_NOT_AUTHORIZED/);
+  await refuses(apply({ ...real }), /IMPORT_NOT_AUTHORIZED/);            // a copy or hand-built plan was not issued by the planner
+  await refuses(apply({ batchId: 'synthetic-1', synthetic: true, operations: [{ type: 'ENSURE_PROSPECT', ref: `response-${a}` }] }), /IMPORT_NOT_AUTHORIZED/);
+  await refuses(apply(null), /IMPORT_NOT_AUTHORIZED/);
   assert.deepEqual(await counts(), before);
 });
 
 test('every canonical change made by the crosswalk is audited under the batch, without contact data', async () => {
   const a = ++rid, id = 'synthetic-audit-1';
-  await applySurveyCrosswalk(sql, run({ responses: [response(a)], consents: [consent(a, 'followup', true)] }, id));
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true)] }, id));
   const audit = (await q(`SELECT a.action, a.actor_id AS actor FROM acq_audit_event a JOIN acq_prospect p USING(prospect_id) WHERE p.source_ref=$1 ORDER BY a.audit_id`, [`response-${a}`])).rows;
   assert.deepEqual(audit.map((x) => x.action), ['PROSPECT_RECORDED', 'CONSENT_RECORDED']);
   assert.ok(audit.every((x) => x.actor === `survey-crosswalk:${id}`));
+});
+
+test('without a transaction executor the applier refuses, because validation and writes must be serialized per prospect', async () => {
+  const a = ++rid, before = await counts();
+  await refuses(applySurveyCrosswalk(run({ responses: [response(a)], consents: [consent(a, 'followup', true)] })), /TRANSACTION_REQUIRED/);
+  assert.deepEqual(await counts(), before);
+});
+
+test('two exports with different non-prefix histories for one response are serialized: the stored order is never reversed and exactly one is refused', async () => {
+  const a = ++rid, c1 = ++cid, c2 = ++cid;
+  const A = run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: c1 }), consent(a, 'followup', false, { id: c2, source: 'optout_page' })] });
+  const B = run({ responses: [response(a)], consents: [consent(a, 'followup', false, { id: c2, source: 'optout_page' })] });
+  let bDone = false;
+  // the first export stalls before its first consent write, so the second can finish first if nothing serializes them
+  const slow = (inner) => async (strings, ...values) => {
+    if (/acq_record_consent/.test(strings.join(''))) { const t = Date.now(); while (!bDone && Date.now() - t < 1500) await new Promise((r) => setTimeout(r, 25)); }
+    return inner(strings, ...values);
+  };
+  const slowTx = (fn) => transaction((tx) => fn(slow(tx)));
+  const [ra, rb] = await Promise.all([applySurveyCrosswalk(A, { transaction: slowTx }), apply(B).finally(() => { bDone = true; })]);
+  const keys = (await events(await prospectOf(a))).map((e) => e.idempotency_key);
+  assert.notDeepEqual(keys, [`sv:consent-${c2}`, `sv:consent-${c1}`], 'the withdrawal must never precede the grant it withdraws');
+  assert.ok([[`sv:consent-${c2}`], [`sv:consent-${c1}`, `sv:consent-${c2}`]].some((ok) => JSON.stringify(ok) === JSON.stringify(keys)), `unexpected history ${keys}`);
+  const statuses = [ra, rb].map((r) => r.responses[`response-${a}`].status).sort();
+  assert.deepEqual(statuses, ['APPLIED', 'QUARANTINED']);
 });
 
 test('there is no import endpoint: no route is registered and no API file exists for the crosswalk', () => {

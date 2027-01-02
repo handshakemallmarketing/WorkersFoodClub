@@ -99,6 +99,18 @@ test('out-of-order history, orphan consent rows, duplicate or malformed response
   assert.deepEqual(plan.operations, []);
 });
 
+test('a consent id that appears under two different responses quarantines both, keeps their restrictive suppression, and plans no history', () => {
+  const plan = planSurveyCrosswalk(bundle({
+    responses: [response(1), response(2), response(3)],
+    consents: [consent(1, 'followup', true, { id: 17 }), consent(2, 'followup', true, { id: 17 }), consent(3, 'followup', true, { id: 18 })],
+    suppressions: [{ phone: response(2).phone, reason: 'r', source: 'optout_page', ts: 1 }],
+  }));
+  assert.deepEqual(quarantined(plan, 'response-1'), ['DUPLICATE_CONSENT_ID']); assert.deepEqual(quarantined(plan, 'response-2'), ['DUPLICATE_CONSENT_ID']);
+  assert.equal(plan.operations.filter((o) => o.key === 'sv:consent-17').length, 0, 'the shared id is never planned');
+  assert.deepEqual(ops(plan, 'response-2').map((o) => o.type), ['ENSURE_PROSPECT', 'SUPPRESS']);
+  assert.equal(ops(plan, 'response-3', 'CONSENT').length, 1, 'an unrelated response still plans');
+});
+
 test('two responses sharing one phone are ambiguous identities: both are held back, never merged, and the next action is review', () => {
   const plan = planSurveyCrosswalk(bundle({
     responses: [response(1, { phone: SECRET_PHONE }), response(2, { phone: SECRET_PHONE }), response(3, { phone: OTHER_PHONE }), response(4, { phone: '' }), response(5, { phone: null })],
