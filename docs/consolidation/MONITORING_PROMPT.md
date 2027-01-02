@@ -64,3 +64,8 @@ Sunny (Muse) is now a regular implementation contributor, not a trial or a presu
 
 ## Agent evidence bridge
 On accepted main, the existing native engineering heartbeat has a read-only owner-marker event refresh; apply WFC-MA-001 bridge instructions. Track actual default-branch workflow event run and summary; no assumed activation, no automated agent invocation, no uncontrolled polling or duplicate workflow. Continue hourly ChatGPT coordination and agent dispatch only via #200.
+
+
+## WFC-MA-002 stage 1 — 2027-01-02
+
+See [WFC-MA-002](WFC-MA-002.md) for the execution-first recovery, checkpoint, prepared successor packages and local reservation/acceptance prototype. The prior MA-001 snapshot is historical; live #200 and exact PRs supersede it. Maintain one coordinator, three feature streams, all WFC-BPC-001 and deployment gates and hourly fallback; no new active runner, no self-dispatch or activation.

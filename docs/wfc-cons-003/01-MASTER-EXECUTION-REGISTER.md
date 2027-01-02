@@ -183,3 +183,8 @@ Owner-approved [coordination protocol](../consolidation/WFC-MA-001.md) and [date
 
 ## WFC-MA-001 staffing update — 1 January 2027 ET (owner-approved)
 Sunny (Muse) regular contributor; #203-R1 PR #244 exact 052582fe139bb0e48a924b7943c061a7fe3065d5, 4 targeted groups and business CI 53155082355 passed, independent review clean on current head; full kernel CI failed on shared baseline. No source acceptance or #203 closure. Active three slots: ChatGPT #242, Claude #241, Sunny #244. Coordinator fixes/reconciles common baseline and requires same-branch Sunny integration, new exact CI/review; progressive responsibility upon accepted deliveries. #225 bounded G1 source/reuse inventory and synthetic characterization queued after accepted/released #244, priority and dependency preflight, or verified urgent #203 residual first; no fourth stream or runtime/schema/financial work before applicable prerequisites. Copilot unavailable Jan 1–7, Jan 8 reassessment only, no paid overage. [Coordination decision](https://github.com/handshakemallmarketing/WorkersFoodClub/issues/200#issuecomment-8283902682). All M05 exit criteria and operational restrictions unchanged.
+
+
+## WFC-MA-002 stage 1 — 2027-01-02
+
+See [WFC-MA-002](../consolidation/WFC-MA-002.md) for the execution-first recovery, checkpoint, prepared successor packages and local reservation/acceptance prototype. The prior MA-001 snapshot is historical; live #200 and exact PRs supersede it. Maintain one coordinator, three feature streams, all WFC-BPC-001 and deployment gates and hourly fallback; no new active runner, no self-dispatch or activation.

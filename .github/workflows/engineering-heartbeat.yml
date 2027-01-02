@@ -10,6 +10,9 @@ on:
     paths:
       - '.github/workflows/engineering-heartbeat.yml'
       - 'scripts/engineering-heartbeat.mjs'
+      - 'scripts/engineering-factory-state.mjs'
+      - 'tests/node/engineering-factory-state.test.mjs'
+      - 'docs/consolidation/WFC-MA-002-prepared-packages.json'
       - 'tests/node/engineering-heartbeat.test.mjs'
       - 'tests/node/railway-job-config.test.mjs'
 permissions:
@@ -40,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/node/engineering-heartbeat.test.mjs
+      - run: node --test tests/node/engineering-heartbeat.test.mjs tests/node/engineering-factory-state.test.mjs
   heartbeat:
     # issue_comment runs default-branch code only, behind the validation gate.
     if: github.event_name == 'schedule' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'issue_comment') && github.ref == 'refs/heads/main')
