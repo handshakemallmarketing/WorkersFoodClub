@@ -56,3 +56,13 @@ test('c3 contact wording guard is anchored to current recovered survey source',(
   assert.ok(source.includes('followup: "'+event.wordingText+'"'));
   assert.ok(source.includes('marketing: "Send me ongoing offers and news from WorkersFoodClub."'));
 });
+
+test('a staff withdrawal is a recognised withdrawing source: latest event wins, so a later reviewed re-grant works, and staff can never grant',()=>{
+  const withdrawal = {...event,eventId:'consent:2',sequence:2,granted:false,channels:[],source:'backoffice_withdrawal'};
+  const regrant = {...event,eventId:'consent:3',sequence:3};
+  assert.equal(classifyPurposePermission({...permission,events:[event]}),true);
+  assert.equal(classifyPurposePermission({...permission,events:[event,withdrawal]}),false,'the later staff withdrawal blocks');
+  assert.equal(classifyPurposePermission({...permission,events:[event,withdrawal,regrant]}),true,'a later survey re-grant is the latest word (suppression is a separate block)');
+  assert.equal(classifyPurposePermission({...permission,events:[{...withdrawal,granted:true,channels:['whatsapp']}]}),false,'a staff source cannot grant');
+  assert.equal(classifyPurposePermission({...permission,events:[event,{...withdrawal,source:'unknown_source'},regrant]}),false,'an unknown source still fails closed');
+});
