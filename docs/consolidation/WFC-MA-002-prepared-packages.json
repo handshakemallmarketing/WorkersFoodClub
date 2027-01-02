@@ -1,0 +1,45 @@
+{
+  "checkpoint": "2027-01-02",
+  "observedMain": "7cb3712246211a9206b558e0392752b877e50c93",
+  "master": 200,
+  "activation": "none; proposal only; never import as live state",
+  "sourceEvidence": {"I1-232": "cfcd91cef4cf19e74a45c482f5e0b0c4886056be"},
+  "packages": [
+    {
+      "id": "I2-231a",
+      "issue": 231,
+      "parent": 209,
+      "agent": "ChatGPT",
+      "branch": "chatgpt/wfc-cons-006-i2-231a",
+      "paths": ["tests/node/deferred-method-parity-231.test.mjs", "docs/remediation/WFC-CONS-006-I2-231-EVIDENCE.md"],
+      "resources": ["financial-method-evidence"],
+      "requires": ["I1-232", "coordinator-current-preflight"],
+      "status": "prepared",
+      "acceptance": "Read current real registry and handler method guards, demonstrate one reproducible parity/checker gap with isolated negative tests; preserve denied methods; map policy/owners as explicit unknown; no 041/042, financial behavior or registry edits; full exact-head CI, independent review and six BPC fields."
+    },
+    {
+      "id": "C-203-R3a",
+      "issue": 203,
+      "parent": 200,
+      "agent": "Sunny",
+      "branch": "sunny/203-r3-consumer-lineage",
+      "paths": ["tests/node/api-health-consumers-203.test.mjs", "docs/remediation/WFC-CONS-005C-HEALTH-CONSUMER-LINEAGE.md"],
+      "resources": ["health-consumer-characterization"],
+      "requires": ["R2-248-integrated", "coordinator-current-preflight"],
+      "status": "prepared",
+      "acceptance": "Trace actual build-info/readiness consumers and synthesize bounded real consumer-shape characterization; preserve existing authority, identify policy/owner gaps; no handler, auth, registry, migration, financial, deployment or access activation changes; no live calls; exact CI and independent review."
+    },
+    {
+      "id": "F1-224a",
+      "issue": 224,
+      "parent": 206,
+      "agent": "Claude",
+      "branch": "claude/wfc-cons-006-f1-224a",
+      "paths": ["docs/remediation/WFC-CONS-006-F1-224-DESIGN.md", "tests/node/verified-demand-characterization-224.test.mjs"],
+      "resources": ["verified-demand-evidence"],
+      "requires": ["E2-223-affected-source-accepted", "coordinator-current-preflight"],
+      "status": "prepared",
+      "acceptance": "Design/reuse and synthetic characterization only; reconcile actual offer-intent, survey and qualified-demand interfaces and distinguish respondent/household/intent/qualified/paid/fulfilled quantities; ambiguous identity excluded; no new verified demand claim, contact authority, schema, runtime, procurement, or payment effect; exact CI and independent review."
+    }
+  ]
+}

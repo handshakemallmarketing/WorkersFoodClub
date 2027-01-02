@@ -1,11 +1,22 @@
 name: constitutional-conformance
-on: [push, pull_request]
+# Normal feature branches are validated by their PR, not also by push.
+# Retain the historical J20 direct-branch invariant until #202 reconciliation.
+on:
+  push:
+    branches: [main, launch-j20-reconcile-current-main]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+# Isolate reruns and every post-merge push. Only new PR events supersede earlier PR events.
+concurrency:
+  group: constitutional-conformance-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 permissions:
   contents: read
   statuses: read
 jobs:
   conformance:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
