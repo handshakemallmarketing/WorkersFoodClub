@@ -216,6 +216,21 @@ test('no restrictive row is added when the stored latest word is already a non-g
   assert.equal((await acq.evaluateProspect(sql, { prospectId: pb, purpose: 'marketing', channel: 'whatsapp', readerAuthorized: true })).permission, false, 'survey respondents are never verified, so stored grants never become permission');
 });
 
+test('a source row whose purpose changed between exports is quarantined without an idempotency conflict: keys are per prospect, not per purpose, and the suppression still lands', async () => {
+  const a = ++rid, c17 = ++cid, c18 = ++cid, phone = '0244777111';
+  await apply(run({ responses: [response(a, { phone })], consents: [consent(a, 'followup', true, { id: c17 }), consent(a, 'marketing', true, { id: c18 })] }));
+  const pid = await prospectOf(a), before = await events(pid);
+  const res = await apply(run({
+    responses: [response(a, { phone })],
+    consents: [consent(a, 'marketing', false, { id: c17, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' })],
+    suppressions: [{ phone, reason: 'r', source: 'optout_page', ts: 1 }],
+  }));
+  const r = res.responses[`response-${a}`];
+  assert.equal(r.status, 'QUARANTINED'); assert.equal(r.reason, 'CANONICAL_HISTORY_DIVERGED'); assert.deepEqual(r.restricted, []);
+  assert.deepEqual(await events(pid), before, 'stored rows are kept exactly');
+  assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, true, 'the suppression was not rolled back');
+});
+
 test('plans that were altered, rebuilt or wrapped after issuance are refused before anything is read or written', async () => {
   const a = ++rid, before = await counts(), plan = run({ responses: [response(a)], consents: [consent(a, 'followup', true)] });
   assert.throws(() => { plan.operations[1].granted = false; }, TypeError);
