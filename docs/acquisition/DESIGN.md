@@ -82,6 +82,8 @@ Each PR is small, starts from `main`, passes exact-head CI, and states its evide
 | CAI-2 | Migration for prospect, contact, link, consent, suppression tables; crosswalk rules; tests for no-merge-by-name and append-only consent | Local PostgreSQL tests, CI | CAI-1 not required |
 
 Status 2027-01-01: the CAI-2 schema is built as migration 043 under WFC-CONS-006 E1 (#222) with `acq_prospect`, `acq_prospect_verification`, `acq_identity_link`, `acq_consent_event`, `acq_suppression` and `acq_audit_event`. `acq_contact_point` and the lifecycle transition tables are not built; state is derived. Interfaces and open gaps are in the [identity register](../wfc-cons-003/05-CANONICAL-IDENTITY-AND-DATA-OWNERSHIP-REGISTER.md).
+
+Status 2027-01-02: migration 043 is source-merged (#241, accepted as the E1 source foundation). A synthetic-only survey crosswalk (planner and applier, no migration, no route) is built under WFC-CONS-006 E2 (#223); it does not change the CAI-3 row below, which still needs the ingest endpoint and reconciliation report, and it imports no real data. Mapping, quarantine rules and limits are in the identity register.
 | CAI-3 | Ingest endpoint and the D1 export script; reconciliation report | Synthetic end-to-end, counts reconcile | CAI-2; M4 restore evidence for real data |
 | CAI-4 | Lifecycle tables, transition enforcement, API | Table-driven transition tests | DEC-CAI-04 (state definitions) |
 | CAI-5 | Demand read-model, minimum-cell suppression, backoffice page behind a flag | Aggregation fixtures with duplicate and identity edge cases; privacy tests | CAI-2, CAI-4; M4 IdP for real staff |

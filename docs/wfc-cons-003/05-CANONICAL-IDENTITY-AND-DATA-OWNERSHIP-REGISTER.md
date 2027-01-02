@@ -24,6 +24,8 @@ This is the approved integration direction, not a claim all migrations or implem
 
 ## #222 / E1 — source-only identity and purpose-permission foundation (31 December 2026)
 
+**Superseded on 2027-01-02:** the durable increment below was source-merged through #241 and accepted by the coordinator as the E1 source foundation. This paragraph records the first increment as it stood.
+
 **PARTIAL implementation, not accepted.** Exact inspected main `7fcfbd5d1292b2e0c013af0cf94fa1d0c9bb358e`. Migration manifest ends at 042; no migration written or applied in this first increment. This increment implements the pure decision contract in `lib/prospect-identity-policy.js` and synthetic tests, not durable storage or an API. It is intentionally not wired to a route, survey import, membership provisioning, communications or financial effect. Review/complete the same branch under #222 before acceptance; do not start #223 yet.
 
 Existing authorities (read source, do not duplicate):
@@ -54,7 +56,7 @@ Evidence: six focused deterministic tests passed locally on Node 24.24.0 (pure m
 
 ### #222 / E1 second increment — durable schema, adapter and employee API (migration 043)
 
-Built on main `f499ed1a95d554934bf37c7ecbba47ba8b9e377c`. Source and isolated synthetic PostgreSQL only; not applied to any database and not accepted until independently reviewed. Evidence: `tests/node/prospect-identity-durable.test.mjs` (21 cases) and `tests/node/prospect-identity-policy.test.mjs` (7 cases).
+Built on main `f499ed1a95d554934bf37c7ecbba47ba8b9e377c`. Source and isolated synthetic PostgreSQL only; not applied to any database. Source-merged through #241 at `4ac7c5aa71a171f0606063982bcc303611fcef5e` and accepted as the E1 source foundation (hosted, live and policy evidence are not part of that acceptance). Evidence: `tests/node/prospect-identity-durable.test.mjs` (21 cases) and `tests/node/prospect-identity-policy.test.mjs` (7 cases).
 
 **What it adds.** Six tables and two derived read objects, all additive (`packages/durability/sql/043_prospect_identity_consent.sql`). It reads no existing row and writes to no existing table.
 
@@ -89,3 +91,42 @@ Built on main `f499ed1a95d554934bf37c7ecbba47ba8b9e377c`. Source and isolated sy
 - Contact details (phone, email) are not stored in `acq_*`; where a future sender reads them from is undecided.
 - The prospect source for backoffice-created prospects and the `acq_contact_point` table in the CAI design are not built.
 - No hosted or production evidence. Migration 043 has not been applied to any database; backup and isolated-restore evidence are prerequisites before real prospect data lands.
+
+### #223 / E2 — survey-to-canonical crosswalk, synthetic only (2 January 2027)
+
+Built on main `7cb3712246211a9206b558e0392752b877e50c93`. Source and isolated synthetic PostgreSQL only. No migration, no route, no registry entry, no D1 access. Evidence: `tests/node/survey-crosswalk.test.mjs` (25 pure cases, 4 boundary cases) and `tests/node/survey-crosswalk-durable.test.mjs` (27 PostgreSQL cases).
+
+**What it adds.** Two modules and no schema change. `lib/survey-crosswalk.js` is a pure planner: it takes an export shaped like the survey D1 tables (`responses`, `consents`, `suppression`) and returns ordered operations for the E1 adapter, a quarantine list, skipped rows and a next action per response. `lib/survey-crosswalk-db.js` applies a plan through `lib/prospect-identity-db.js` and nothing else. Each response is applied in one transaction that first takes the per-prospect advisory lock the E1 functions use, so the history check and the writes cannot interleave with another export; the caller supplies the transaction executor (`pgTransaction` wraps a node-postgres pool) and the applier refuses without one. It is a library, not an import path, and **the synthetic label is a caller assertion**: the applier refuses a plan the planner did not issue with `synthetic: true` and a batch id starting `synthetic-`, but neither the planner nor the applier can check that the rows are synthetic, and the transaction executor (`pgTransaction`) accepts any pool. A caller could pass real rows or a real database under that label. What the repository does is keep the modules unwired: no route, registry entry, job, script, workflow or import outside their tests, and no environment, network or file access inside them (`tests/node/survey-crosswalk-boundary.test.mjs`). Real-data use needs the owner's separate authorization, review and evidence; nothing in this change grants it.
+
+**Mapping rules.**
+
+| Survey D1 | Canonical (migration 043) | Rule |
+|---|---|---|
+| `responses.id` | `acq_prospect` with source `survey_d1`, ref `response-<id>` | One prospect per response. Never keyed by phone or name. Replays return the same row. |
+| `consents` purpose `followup`, `marketing` | `acq_consent_event` | Wording version (`c2`, `c3`) and text carried exactly; `c2` is never relabelled `c3`. Key `sv:consent-<consent id>`, so a replay writes nothing. Rows are applied in consent id order. |
+| `consents` purpose `survey_admin`, `airtime` | none | Counted as skipped. They can never become outreach permission. |
+| `consents` source `optout_page`, not granted | `acq_consent_event`, source `optout_page` | Withdrawal kept as recorded. |
+| `consents` source `admin`, not granted | `acq_withdraw` | Recorded through the existing staff-withdrawal path. The D1 `c1` text is not stored. |
+| `suppression` source `optout_page` | `acq_suppression`, reason `OPT_OUT` | Reaches every response with that phone, held back or not. |
+| `suppression` any other source | `acq_suppression`, reason `STAFF` | Restricts only. An unrecognised source is reported in `notes`; its meaning is not assumed to be narrower. |
+
+**Held back (quarantine), never repaired.** A response is quarantined whole, and nothing is planned for it (a suppression still is): malformed or duplicate response id, an ambiguous identity (two responses share one phone), a changed contact against the earlier snapshot, an unknown purpose, source, wording version or channel, a grant with no channel, a withdrawal source that grants, a consent id that appears under two responses (both are held back), a timestamp that goes backwards within a purpose, and an orphan consent row. At apply time the stored history must be an exact prefix of the plan; a row that changed since import gives `SOURCE_ROW_CHANGED`, any other mismatch `CANONICAL_HISTORY_DIVERGED`, and no consent is written for that response. A suppression in the plan is still applied, because it only restricts; a response that is held back in a later export keeps its stored consent history and also still receives the suppression. A response the planner did not hold back is always compared, including when a later export carries no contact history for it (a truncated export): stored history that the export does not contain gives `CANONICAL_HISTORY_DIVERGED`. An issued plan is deeply frozen (operations, channel arrays, quarantine, skipped, notes, next actions, summary), shares nothing with the rows it was built from, and a copy, clone, inherited object or proxy of it is not issued, so the applier refuses it. When the stored history cannot be reconciled with the export, stored rows stay exactly as they are; the one exception is the source's own last word for a purpose when that word is a withdrawal and the stored last word is a grant: that source row is appended as it is (same key and content) and reported as `restricted`. If that row's key is already stored under any purpose of the prospect (keys are scoped per prospect, not per purpose) it cannot be appended; that case stays with review, and no stored grant becomes contact permission meanwhile because survey respondents cannot be verified. No policy is added: the appended row is the source row.
+
+**Next actions (classification only, never a send).** `NONE_SUPPRESSED`, `AWAIT_CONTACT_VERIFICATION`, `REVIEW_AMBIGUOUS_IDENTITY`, `REVERIFY_CHANGED_CONTACT`, `REVIEW_QUARANTINE`.
+
+**Invariants the tests pin.**
+1. A survey respondent is never verified, linked or given contact permission, even with a c3 grant on every channel. E1 already refuses survey verification; E2 adds no evidence path.
+2. Phone numbers and names are read in memory to group responses and are kept out of the plan, PostgreSQL, idempotency keys, actors and the audit log for every field the planner copies. Two fields carry free text from the source: wording text is copied only when it holds no contact data (no phone-like digit run, no email, none of the names or phones in the export) and is not longer than 2000 characters, otherwise the response is quarantined (`WORDING_TEXT_CONTAINS_CONTACT_DATA`, `WORDING_TEXT_TOO_LONG`) without copying the text; an unrecognised suppression source is reported by count only. A batch id that holds a 7-digit run or a respondent's contact data is refused. These are detection guards, not proof: free text that hides contact data in a form the guards do not recognise would still be copied, and legitimate wording that trips a guard fails closed and needs review (it is not rewritten). The batch id, the wording text and the consent ids are the only caller-supplied strings stored.
+3. The crosswalk changes no participant, membership, authority grant, identity binding, commitment or payment evidence row.
+4. A verified and linked guest prospect is unchanged by an import, and a survey response cannot inherit its link or verification.
+5. Concurrent importers of one export converge on one history with contiguous sequences.
+6. No route, registry entry or API file exists for the crosswalk.
+
+**Rollback.** History is append-only by design, so a wrongly applied batch cannot be deleted. Every change is audited under the actor `survey-crosswalk:<batch id>` and every key starts `sv:`, so a batch can be found and neutralised prospect by prospect with the existing withdrawal and suppression functions. In a synthetic test database, rollback is dropping that database. A run on real data is not authorized; when it is, it must first run against an isolated restore and be reconciled there before anything points at a canonical database. That procedure and its owner are undecided.
+
+**Limits, not decided, not built.**
+- A changed contact is detected only between the two snapshots given to one planner run. Remembering a contact fingerprint across runs needs a stored field, so a migration. No slot is claimed; it needs coordinator allocation.
+- Quarantine does not alter history already stored. Survey prospects cannot be verified, so stored history never yields permission; when a survey verification rule exists, it must enforce a changed contact itself.
+- Survey contact verification, the evidence rule for `survey_d1`, the household definition (DEC-CAI-02), lifecycle definitions (DEC-CAI-04), controller and retention (DEC-CAI-06), suppression lifting and who confirms a link remain open. The crosswalk fails closed on each.
+- D1 concurrency, the current deployed schema and any real row are unverified: the planner was tested against the repository's baseline schema file and synthetic rows only. D1 `suppression` is keyed by phone, so the planner matches phones by exact string equality, as the Worker's own opt-out query does.
+- Hosted behaviour, deployment and any real import are out of scope and not evidenced.
