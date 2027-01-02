@@ -167,6 +167,21 @@ test('a response quarantined after it was imported still gets the restrictive su
   assert.equal((await acq.evaluateProspect(sql, { prospectId: pid, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true })).permission, false);
 });
 
+test('a valid response whose later export has no contact history (truncated, or only skipped purposes) is refused as diverged; suppression still applies', async () => {
+  const a = ++rid, b = ++rid, ca = ++cid, cb = ++cid;
+  await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true, { id: ca }), consent(b, 'marketing', true, { id: cb })] }));
+  const pa = await prospectOf(a), pb = await prospectOf(b), beforeA = await events(pa), beforeB = await events(pb);
+  const res = await apply(run({
+    responses: [response(a), response(b)],
+    consents: [consent(b, 'airtime', true, { channels: '[]' })],                                   // a: no rows at all; b: only a skipped purpose
+    suppressions: [{ phone: response(b).phone, reason: 'r', source: 'optout_page', ts: 1 }],
+  }));
+  for (const id of [a, b]) { assert.equal(res.responses[`response-${id}`].status, 'QUARANTINED'); assert.equal(res.responses[`response-${id}`].reason, 'CANONICAL_HISTORY_DIVERGED'); }
+  assert.deepEqual(await events(pa), beforeA); assert.deepEqual(await events(pb), beforeB);
+  assert.equal((await acq.loadSnapshot(sql, pb)).suppressed, true, 'the restrictive suppression still applied');
+  assert.equal((await acq.loadSnapshot(sql, pa)).suppressed, false);
+});
+
 test('a changed contact is held back for re-verification and leaves no new history', async () => {
   const a = ++rid, before = await counts();
   const res = await apply(run({ responses: [response(a, { phone: '0244555000' })], consents: [consent(a, 'followup', true)], previousResponses: [{ id: a, phone: '0244555999' }] }));
