@@ -83,3 +83,61 @@ test('prepared live-board successor proposals remain unclaimed and gated',async(
   assert.ok(s.packages.every(x=>x.status==='prepared'));
   for(const p of s.packages) assert.throws(()=>run(s,'release',{base,packageId:p.id}),/DEPENDENCIES/);
 });
+
+// The protocol is tested against an atomic local Git ref, not a hosted control plane.
+import { applyShared } from '../../scripts/engineering-factory-cas.mjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const exec=promisify(execFile);
+test('shared protocol: two independent writers racing on a Git ref cannot both reserve',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'wfc-cas-'));
+  const ref='refs/heads/coordination-fixture';
+  const git=async(...args)=>(await exec('git',['-C',dir,...args])).stdout.trim();
+  try{
+    await git('init','--quiet'); await git('config','user.name','Fixture'); await git('config','user.email','fixture@example.invalid');
+    const make=async(state,parent)=>{
+      await writeFile(join(dir,'state.json'),JSON.stringify(state));
+      const blob=await git('hash-object','-w','state.json');
+      // Build the tree in the Git index serially; candidates are distinct children.
+      await git('update-index','--add','--cacheinfo','100644',blob,'state.json');
+      const tree=await git('write-tree');
+      return {sha:await git('commit-tree',tree,...(parent?['-p',parent]:[]),'-m','fixture '+state.events.at(-1)?.id),parent};
+    };
+    const s=ready(ready(initialState([a,b]),'b'));
+    const root=await make(s); await git('update-ref',ref,root.sha);
+    const readSnapshot=async()=>{const sha=await git('rev-parse',ref);return {sha,state:JSON.parse(await git('show',sha+':state.json'))};};
+    let queue=Promise.resolve(); let count=0; let release;
+    const barrier=new Promise(r=>{release=r;});
+    const createCandidate=({parent,state})=>{const task=queue.then(()=>make(state,parent));queue=task.then(()=>{});return task;};
+    const compareAndSwap=async({expected,sha})=>{if(++count===2)release(); await barrier;
+      try{await git('update-ref',ref,sha,expected);return true;}catch{return false;}};
+    const adapter={readSnapshot,createCandidate,compareAndSwap};
+    const e1=event(s,'claim',{id:'claim-one',actor:'Claude',base,leaseMs:100});
+    const e2=event(s,'claim',{id:'claim-two',packageId:'b',actor:'Sunny',base,leaseMs:100});
+    const results=await Promise.all([applyShared(adapter,e1),applyShared(adapter,e2)]);
+    assert.equal(results.filter(x=>x.status==='APPLIED').length,1);
+    assert.equal(results.filter(x=>x.status==='CONFLICT').length,1);
+    const current=await readSnapshot();
+    assert.equal(current.state.packages.filter(x=>x.status==='claimed').length,1);
+    const winner=current.state.events.at(-1).id==='claim-one'?e1:e2;
+    assert.equal((await applyShared(adapter,winner)).status,'ALREADY_APPLIED');
+    await assert.rejects(applyShared(adapter,{...winner,actor:'ChatGPT'}),/DUPLICATE_EVENT_CONFLICT/);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('shared protocol reconciles lost acknowledgement without another mutation',async()=>{
+  const s=ready(initialState([a]));let snapshot={sha:base,state:s},writes=0,candidate;
+  const e=event(s,'claim',{actor:'Claude',base,leaseMs:100});
+  const adapter={readSnapshot:async()=>snapshot,createCandidate:async({parent,state})=>{candidate=state;return {sha:head,parent};},
+    compareAndSwap:async()=>{writes++;snapshot={sha:head,state:candidate};throw Error('lost ack');}};
+  assert.equal((await applyShared(adapter,e)).status,'RECONCILED_APPLIED');assert.equal(writes,1);
+  assert.equal((await applyShared(adapter,e)).status,'ALREADY_APPLIED');assert.equal(writes,1);
+});
+test('shared protocol fails closed on ambiguous result or malformed candidate',async()=>{
+  const s=ready(initialState([a]));let writes=0;
+  const e=event(s,'claim',{actor:'Claude',base,leaseMs:100});
+  const adapter={readSnapshot:async()=>({sha:base,state:s}),createCandidate:async({parent})=>({sha:head,parent}),
+    compareAndSwap:async()=>{writes++;throw Error('network');}};
+  assert.equal((await applyShared(adapter,e)).status,'OUTCOME_UNKNOWN');assert.equal(writes,1);
+  await assert.rejects(applyShared({...adapter,createCandidate:async()=>({sha:head,parent:main})},e),/INVALID_COORDINATION_CANDIDATE/);
+  assert.equal(writes,1);
+});
