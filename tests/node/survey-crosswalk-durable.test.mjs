@@ -167,6 +167,66 @@ test('a response quarantined after it was imported still gets the restrictive su
   assert.equal((await acq.evaluateProspect(sql, { prospectId: pid, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true })).permission, false);
 });
 
+const latest = (evs, purpose) => evs.filter((e) => e.purpose === purpose).at(-1);
+
+test('when the stored history diverges but the export carries a later withdrawal, the withdrawal is still applied after the stored rows, so a stored grant cannot stay the latest word', async () => {
+  const a = ++rid, g1 = ++cid, g1b = ++cid, w = ++cid;
+  await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: g1 })] }));
+  const pid = await prospectOf(a), before = await events(pid);
+  assert.equal(latest(before, 'followup').granted, true);
+  const res = await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: g1b }), consent(a, 'followup', false, { id: w, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' })] }));
+  const r = res.responses[`response-${a}`];
+  assert.equal(r.status, 'QUARANTINED'); assert.equal(r.reason, 'CANONICAL_HISTORY_DIVERGED'); assert.deepEqual(r.restricted, ['followup']);
+  const after = await events(pid);
+  assert.deepEqual(after.slice(0, before.length), before, 'stored rows are kept exactly, in order');
+  assert.equal(after.length, before.length + 1); assert.equal(latest(after, 'followup').granted, false); assert.equal(latest(after, 'followup').idempotency_key, `sv:consent-${w}`);
+  assert.equal((await acq.evaluateProspect(sql, { prospectId: pid, purpose: 'followup', channel: 'whatsapp', readerAuthorized: true })).permission, false);
+  // replaying the same export changes nothing further
+  const again = await counts(); await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: g1b }), consent(a, 'followup', false, { id: w, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' })] }));
+  assert.deepEqual(await counts(), again);
+});
+
+test('a diverged history is never made more permissive: a later grant in the export is not applied, and an admin withdrawal is applied as the staff withdrawal', async () => {
+  const a = ++rid, b = ++rid, ga = ++cid, gb = ++cid, ga2 = ++cid, gb2 = ++cid, wb = ++cid;
+  await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', false, { id: ga, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' }), consent(b, 'marketing', true, { id: gb })] }));
+  const pa = await prospectOf(a), pb = await prospectOf(b), beforeA = await events(pa), beforeB = await events(pb);
+  const res = await apply(run({ responses: [response(a), response(b)], consents: [
+    consent(a, 'followup', false, { id: ga2, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' }), consent(a, 'followup', true, { id: ++cid }),   // a: diverged, ends in a grant
+    consent(b, 'marketing', true, { id: gb2 }), consent(b, 'marketing', false, { id: wb, source: 'admin', wording_text: 'x', channels: '[]' })] }));
+  assert.equal(res.responses[`response-${a}`].reason, 'CANONICAL_HISTORY_DIVERGED'); assert.equal(res.responses[`response-${b}`].reason, 'CANONICAL_HISTORY_DIVERGED');
+  assert.deepEqual(await events(pa), beforeA, 'a response whose export ends in a grant gets nothing appended');
+  assert.deepEqual(res.responses[`response-${a}`].restricted ?? [], []);
+  const afterB = await events(pb);
+  assert.deepEqual(afterB.slice(0, beforeB.length), beforeB); assert.equal(latest(afterB, 'marketing').granted, false);
+  assert.equal(latest(afterB, 'marketing').wording_text, 'Withdrawal recorded by staff'); assert.deepEqual(res.responses[`response-${b}`].restricted, ['marketing']);
+});
+
+test('no restrictive row is added when the stored latest word is already a non-grant, or when the withdrawal key is already stored with other content', async () => {
+  const a = ++rid, b = ++rid, ga = ++cid, wa = ++cid, gb = ++cid, wb = ++cid;
+  await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true, { id: ga }), consent(a, 'followup', false, { id: wa, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' }), consent(b, 'followup', true, { id: gb })] }));
+  const pa = await prospectOf(a), pb = await prospectOf(b), beforeA = await events(pa);
+  // a: export drops the grant's key but still ends in the same withdrawal
+  const r1 = await apply(run({ responses: [response(a)], consents: [consent(a, 'followup', true, { id: ++cid }), consent(a, 'followup', false, { id: wa, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' })] }));
+  assert.equal(r1.responses[`response-${a}`].reason, 'CANONICAL_HISTORY_DIVERGED'); assert.deepEqual(await events(pa), beforeA);
+  // b: the withdrawal key was stored earlier as a grant: the applier must not throw on the idempotency conflict and must not overwrite it
+  await acq.recordConsent(sql, { prospectId: pb, purpose: 'marketing', granted: true, wordingVersion: 'c3', wordingText: MARKETING, channels: ['whatsapp'], source: 'survey', idempotencyKey: `sv:consent-${wb}`, actor: 'test' });
+  const beforeB = await events(pb);
+  const r2 = await apply(run({ responses: [response(b)], consents: [consent(b, 'marketing', true, { id: ++cid }), consent(b, 'marketing', false, { id: wb, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' })] }));
+  assert.equal(r2.responses[`response-${b}`].status, 'QUARANTINED'); assert.deepEqual(await events(pb), beforeB);
+  assert.equal((await acq.evaluateProspect(sql, { prospectId: pb, purpose: 'marketing', channel: 'whatsapp', readerAuthorized: true })).permission, false, 'survey respondents are never verified, so stored grants never become permission');
+});
+
+test('plans that were altered, rebuilt or wrapped after issuance are refused before anything is read or written', async () => {
+  const a = ++rid, before = await counts(), plan = run({ responses: [response(a)], consents: [consent(a, 'followup', true)] });
+  assert.throws(() => { plan.operations[1].granted = false; }, TypeError);
+  for (const forged of [structuredClone(plan), JSON.parse(JSON.stringify(plan)), Object.create(plan), new Proxy(plan, {}), { ...plan, operations: [...plan.operations, { type: 'SUPPRESS', ref: `response-${a}`, reason: 'STAFF', key: 'x' }] }]) {
+    await refuses(apply(forged), /IMPORT_NOT_AUTHORIZED/);
+  }
+  assert.deepEqual(await counts(), before);
+  await apply(plan);   // the untouched plan still applies
+  assert.ok((await counts()).acq_consent_event > before.acq_consent_event);
+});
+
 test('a valid response whose later export has no contact history (truncated, or only skipped purposes) is refused as diverged; suppression still applies', async () => {
   const a = ++rid, b = ++rid, ca = ++cid, cb = ++cid;
   await apply(run({ responses: [response(a), response(b)], consents: [consent(a, 'followup', true, { id: ca }), consent(b, 'marketing', true, { id: cb })] }));

@@ -2,7 +2,7 @@
 // Written first: before lib/survey-crosswalk.js exists every case fails. No database, no network, no live data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planSurveyCrosswalk, expectedConsentEvent } from '../../lib/survey-crosswalk.js';
+import { planSurveyCrosswalk, expectedConsentEvent, isIssuedPlan } from '../../lib/survey-crosswalk.js';
 
 const FOLLOWUP = 'Contact me about the groceries and household items and quantities I said I need, and about specific offers that match them.';
 const MARKETING = 'Send me ongoing offers and news from WorkersFoodClub.';
@@ -162,4 +162,68 @@ test('only a synthetic batch is marked importable: real-looking or unflagged bat
   assert.equal(planSurveyCrosswalk(bundle({ batchId: 'synthetic-' + 'x'.repeat(300) })).synthetic, false);
   assert.throws(() => planSurveyCrosswalk({ responses: [], consents: [] }), /BATCH_INVALID/);
   assert.throws(() => planSurveyCrosswalk(null), /BATCH_INVALID/);
+});
+
+// ---- integrity of an issued plan (coordinator review of #247) ----
+const fullPlan = () => planSurveyCrosswalk(bundle({
+  responses: [response(1), response(2), response(3), response(4), response(5)],
+  consents: [consent(1, 'followup', true, { id: 50 }), consent(1, 'followup', false, { id: 51, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' }),
+    consent(2, 'marketing', true, { id: 52 }), consent(3, 'survey_admin', true, { id: 53, channels: '[]' }), consent(5, 'survey_admin', true, { id: 55, channels: '[]' }),
+    consent(4, 'followup', true, { id: 54, wording_version: 'c9' })],
+  suppressions: [{ phone: response(2).phone, reason: 'r', source: 'optout_page', ts: 1 }, { phone: response(5).phone, reason: 'r', source: 'legacy', ts: 1 }],
+  previousResponses: [{ id: 3, phone: '0200009999' }],
+}));
+const walk = (value, path, visit) => {
+  if (value === null || typeof value !== 'object') return;
+  visit(value, path);
+  for (const [k, v] of Object.entries(value)) walk(v, `${path}.${k}`, visit);
+};
+
+test('an issued plan is deeply immutable: every nested object and array is frozen, operations included', () => {
+  const plan = fullPlan();
+  assert.ok(plan.operations.length > 4 && plan.operations.some((o) => Array.isArray(o.channels) && o.channels.length > 0), 'the fixture must contain nested channel arrays');
+  assert.ok(plan.quarantine.length > 0 && plan.skipped.length > 0 && Object.keys(plan.nextActions).length > 0 && plan.notes.length > 0);
+  const unfrozen = [];
+  walk(plan, 'plan', (node, path) => { if (!Object.isFrozen(node)) unfrozen.push(path); });
+  assert.deepEqual(unfrozen, []);
+});
+
+test('mutating an issued plan, at any depth, throws and changes nothing: the plan is still issued and still the same plan', () => {
+  'use strict';
+  const plan = fullPlan(), snapshot = JSON.stringify(plan);
+  const grant = plan.operations.find((o) => o.type === 'CONSENT' && o.granted === true);
+  assert.throws(() => { grant.granted = false; }, TypeError);
+  assert.throws(() => { grant.purpose = 'marketing'; }, TypeError);
+  assert.throws(() => { grant.channels.push('sms'); }, TypeError);
+  assert.throws(() => { grant.channels[0] = 'call'; }, TypeError);
+  assert.throws(() => { plan.operations.push({ type: 'SUPPRESS', ref: 'response-1' }); }, TypeError);
+  assert.throws(() => { plan.operations[0].ref = 'response-9'; }, TypeError);
+  assert.throws(() => { plan.quarantine[0].reason = 'NONE'; }, TypeError);
+  assert.throws(() => { plan.skipped[0].consentId = 1; }, TypeError);
+  assert.throws(() => { plan.notes.push({}); }, TypeError);
+  assert.throws(() => { plan.nextActions['response-1'] = 'X'; }, TypeError);
+  assert.throws(() => { plan.summary.responses = 0; }, TypeError);
+  assert.throws(() => { plan.synthetic = false; }, TypeError);
+  assert.throws(() => { plan.batchId = 'prod'; }, TypeError);
+  assert.equal(JSON.stringify(plan), snapshot); assert.equal(isIssuedPlan(plan), true);
+});
+
+test('a plan shares nothing with the rows it was built from: changing the export afterwards cannot change the plan', () => {
+  const rows = { responses: [response(1)], consents: [consent(1, 'followup', true, { id: 60 })] };
+  const plan = planSurveyCrosswalk(bundle(rows)), snapshot = JSON.stringify(plan);
+  rows.consents[0].granted = 0; rows.consents[0].channels = '["sms"]'; rows.responses[0].id = 99; rows.consents.push(consent(1, 'marketing', true));
+  assert.equal(JSON.stringify(plan), snapshot);
+});
+
+test('copies, clones, inherited objects and wrappers of an issued plan are not issued', () => {
+  const plan = fullPlan();
+  for (const forged of [{ ...plan }, structuredClone(plan), JSON.parse(JSON.stringify(plan)), Object.create(plan), new Proxy(plan, {}), Object.assign({}, plan, { operations: [...plan.operations] })]) {
+    assert.equal(isIssuedPlan(forged), false);
+  }
+});
+
+test('a planned restrictive row is marked as restrictive, so an applier can tell it apart from a grant without reading policy', () => {
+  const plan = planSurveyCrosswalk(bundle({ responses: [response(1)], consents: [consent(1, 'followup', true, { id: 70 }), consent(1, 'followup', false, { id: 71, source: 'optout_page', wording_text: 'Withdrawn at the opt-out page', channels: '[]' }), consent(1, 'marketing', true, { id: 72, source: 'admin', granted: 0, wording_text: 'x', channels: '[]' })] }));
+  for (const o of plan.operations.filter((x) => x.type === 'CONSENT' || x.type === 'WITHDRAW')) assert.equal(typeof o.restrictive, 'boolean');
+  assert.deepEqual(plan.operations.filter((o) => o.type === 'CONSENT' || o.type === 'WITHDRAW').map((o) => [expectedConsentEvent(o).key, o.restrictive]), [['sv:consent-70', false], ['sv:consent-71', true], ['sv:consent-72:marketing', true]]);
 });
