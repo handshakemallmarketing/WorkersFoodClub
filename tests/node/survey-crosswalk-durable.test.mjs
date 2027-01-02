@@ -231,6 +231,23 @@ test('a source row whose purpose changed between exports is quarantined without 
   assert.equal((await acq.loadSnapshot(sql, pid)).suppressed, true, 'the suppression was not rolled back');
 });
 
+test('hostile source text never reaches PostgreSQL: wording with contact data is held back whole, an odd suppression source is not stored, and the suppression still lands', async () => {
+  const a = ++rid, b = ++rid, ca = ++cid, cb = ++cid, PHONE = '0244765432', NAME_1 = 'Hostile Person One', NAME_2 = 'Hostile Person Two';
+  const res = await apply(run({
+    responses: [response(a, { phone: PHONE, name: NAME_1 }), response(b, { phone: '0244765999', name: NAME_2 })],
+    consents: [consent(a, 'followup', true, { id: ca, wording_text: `${FOLLOWUP} ${PHONE} ${NAME_2}` }), consent(b, 'followup', true, { id: cb })],
+    suppressions: [{ phone: PHONE, reason: NAME_1, source: `${PHONE} ${NAME_1}`, ts: 1 }],
+  }));
+  assert.equal((await acq.loadSnapshot(sql, await prospectOf(a))).suppressed, true);
+  assert.deepEqual(await events(await prospectOf(a)), [], 'the response with contact data in its wording gets no consent history');
+  assert.equal((await events(await prospectOf(b))).length, 1, 'an unrelated response still imports');
+  assert.ok(res.quarantine.some((q) => q.ref === `response-${a}` && q.reason === 'WORDING_TEXT_CONTAINS_CONTACT_DATA'));
+  const dump = JSON.stringify([
+    (await q('SELECT * FROM acq_prospect')).rows, (await q('SELECT * FROM acq_consent_event')).rows, (await q('SELECT * FROM acq_suppression')).rows, (await q('SELECT * FROM acq_audit_event')).rows,
+  ]);
+  for (const secret of [PHONE, '0244765999', NAME_1, NAME_2]) assert.equal(dump.includes(secret), false, secret);
+});
+
 test('plans that were altered, rebuilt or wrapped after issuance are refused before anything is read or written', async () => {
   const a = ++rid, before = await counts(), plan = run({ responses: [response(a)], consents: [consent(a, 'followup', true)] });
   assert.throws(() => { plan.operations[1].granted = false; }, TypeError);

@@ -227,3 +227,65 @@ test('a planned restrictive row is marked as restrictive, so an applier can tell
   for (const o of plan.operations.filter((x) => x.type === 'CONSENT' || x.type === 'WITHDRAW')) assert.equal(typeof o.restrictive, 'boolean');
   assert.deepEqual(plan.operations.filter((o) => o.type === 'CONSENT' || o.type === 'WITHDRAW').map((o) => [expectedConsentEvent(o).key, o.restrictive]), [['sv:consent-70', false], ['sv:consent-71', true], ['sv:consent-72:marketing', true]]);
 });
+
+// ---- untrusted source fields must not carry contact data into the plan (coordinator review of #247) ----
+const PHONE_A = '0244123456', NAME_A = 'Abena Mensah', OTHER_NAME = 'Kofi Boateng', EMAIL = 'someone@example.test';
+const piiBundle = (consentExtra, extra = {}) => bundle({
+  responses: [response(1, { phone: PHONE_A, name: NAME_A }), response(2, { phone: '0244999888', name: OTHER_NAME })],
+  consents: [consent(1, 'followup', true, { id: 80, ...consentExtra })], ...extra,
+});
+const leaks = (plan) => ['0244123456', '0244999888', '024 412 3456', NAME_A, OTHER_NAME, EMAIL, 'Abena', 'Kofi'].filter((t) => JSON.stringify(plan).includes(t));
+
+test('wording text that carries contact data is quarantined, never copied: own phone in any format, another respondent\'s name, an email, a long digit run', () => {
+  for (const text of [`${FOLLOWUP} Call 024 412 3456`, `${FOLLOWUP} (0244123456)`, `${FOLLOWUP} ${OTHER_NAME}`, `${FOLLOWUP} ${NAME_A.toUpperCase()}`, `${FOLLOWUP} ${EMAIL}`, `${FOLLOWUP} ref 123456789`, `+233 24 412 3456 ${FOLLOWUP}`]) {
+    const plan = planSurveyCrosswalk(piiBundle({ wording_text: text }));
+    assert.deepEqual(quarantined(plan, 'response-1'), ['WORDING_TEXT_CONTAINS_CONTACT_DATA'], text);
+    assert.deepEqual(leaks(plan), [], text);
+    assert.equal(ops(plan, 'response-1', 'CONSENT').length, 0);
+  }
+});
+
+test('oversized wording text is quarantined rather than stored', () => {
+  const plan = planSurveyCrosswalk(piiBundle({ wording_text: FOLLOWUP + ' x'.repeat(1500) }));
+  assert.deepEqual(quarantined(plan, 'response-1'), ['WORDING_TEXT_TOO_LONG']);
+});
+
+test('legitimate historical wording is still carried exactly, including c2 text with a year and a short number', () => {
+  const c2 = 'Synthetic c2 wording from 2024: we may contact you about up to 3 offers.';
+  const plan = planSurveyCrosswalk(bundle({ responses: [response(1), response(2)], consents: [consent(1, 'followup', true, { id: 81 }), consent(2, 'followup', true, { id: 82, wording_version: 'c2', wording_text: c2 })] }));
+  assert.equal(ops(plan, 'response-1', 'CONSENT')[0].wordingText, FOLLOWUP);
+  assert.equal(ops(plan, 'response-2', 'CONSENT')[0].wordingText, c2);
+  assert.deepEqual(plan.quarantine, []);
+});
+
+test('an unrecognised suppression source is reported by count only: the source text, which may hold a phone or name, is never copied', () => {
+  const plan = planSurveyCrosswalk(piiBundle({}, { suppressions: [{ phone: PHONE_A, reason: NAME_A, source: `${PHONE_A} ${NAME_A} ${EMAIL}`, ts: 1 }, { phone: '0244000000', reason: 'r', source: 'legacy\nimport', ts: 2 }] }));
+  assert.deepEqual(leaks(plan), []);
+  assert.equal(JSON.stringify(plan).includes('legacy'), false);
+  const note = plan.notes.find((n) => n.code === 'SUPPRESSION_SOURCE_UNRECOGNISED');
+  assert.ok(note && /2/.test(note.detail)); assert.deepEqual(ops(plan, 'response-1').map((o) => o.type), ['ENSURE_PROSPECT', 'CONSENT', 'SUPPRESS']);
+  assert.equal(ops(plan, 'response-1', 'SUPPRESS')[0].reason, 'STAFF');
+});
+
+test('hostile values in every other source field never reach the plan', () => {
+  const hostile = `${PHONE_A} ${NAME_A} ${EMAIL}`;
+  const plan = planSurveyCrosswalk(bundle({
+    responses: [response(1, { phone: PHONE_A, name: NAME_A, status: hostile, campaign_id: hostile, extra: hostile }), response(2, { phone: '0244999888', name: OTHER_NAME })],
+    consents: [consent(1, 'followup', true, { id: 83, campaign_id: hostile, channels: `["whatsapp","${hostile}"]` }), consent(1, 'marketing', true, { id: 84, source: hostile }), consent(1, hostile, true, { id: 85 }), consent(2, 'followup', 7, { id: 86, wording_version: hostile })],
+    suppressions: [{ phone: PHONE_A, reason: hostile, source: 'optout_page', ts: hostile }],
+    previousResponses: [{ id: 1, phone: '0244000001' }],
+  }));
+  assert.deepEqual(leaks(plan), []);
+});
+
+test('a batch id that carries a phone-like digit run or a respondent\'s contact data is refused', () => {
+  for (const batchId of ['synthetic-0244123456', 'synthetic-024-412-3456', 'synthetic-9999999', `synthetic-${NAME_A.replace(' ', '')}`]) {
+    assert.throws(() => planSurveyCrosswalk(piiBundle({}, { batchId })), /BATCH_INVALID/, batchId);
+  }
+  assert.doesNotThrow(() => planSurveyCrosswalk(piiBundle({}, { batchId: 'synthetic-e2-12' })));
+});
+
+test('the synthetic label is a caller assertion, not evidence: rows that look real are planned under a synthetic batch id', () => {
+  const plan = planSurveyCrosswalk({ batchId: 'synthetic-mislabelled', synthetic: true, responses: [response(1, { phone: '0244123456', name: 'A Real Looking Name' })], consents: [consent(1, 'followup', true)], suppressions: [] });
+  assert.equal(plan.synthetic, true);   // documented trust assumption: the caller vouches that the rows are synthetic
+});
