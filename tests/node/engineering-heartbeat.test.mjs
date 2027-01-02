@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { collectHeartbeat, latestGate, readReview, renderHeartbeat, createGitHubReader, agentLane, candidateSignal } from '../../scripts/engineering-heartbeat.mjs';
+import { collectHeartbeat, latestGate, readReview, renderHeartbeat, createGitHubReader, agentLane, candidateSignal, summarizeCiUsage, readCiUsage, renderCiUsage } from '../../scripts/engineering-heartbeat.mjs';
 
 const main = 'a'.repeat(40), head = 'b'.repeat(40), other = 'c'.repeat(40);
 const workflow = (name, sha, conclusion, id=1, extra={}) => ({name,head_sha:sha,status:conclusion ? 'completed':'in_progress',conclusion,id,created_at:'2026-12-31T12:00:00Z',run_attempt:1,...extra});
@@ -162,4 +162,44 @@ test('material comment refresh has an owner-only master-issue gate and read-only
  assert.match(y,/permissions:\s*\n\s+contents: read\s*\n\s+actions: read\s*\n\s+pull-requests: read\s*\n\s+issues: read/);
  assert.doesNotMatch(y,/:\s*write\b|secrets\.|pull_request_target|workflow_run:|\$\{\{\s*github\.event\.comment\.body/);
  assert.equal((y.match(/persist-credentials: false/g)||[]).length,2);
+});
+
+test('CI efficiency keeps full PR and main gates, isolates historical J20 and preserves business edits',()=>{
+ const source=(name)=>readFileSync(new URL('../../.github/workflows/'+name,import.meta.url),'utf8');
+ const c=source('conformance.yml'), b=source('business-plan-conformity.yml');
+ const trigger=c.split('\nconcurrency:')[0];
+ assert.match(trigger,/push:\s*\n\s+branches: \[main, launch-j20-reconcile-current-main\]/);
+ assert.match(trigger,/pull_request:\s*\n\s+types: \[opened, reopened, synchronize, ready_for_review\]/);
+ assert.doesNotMatch(trigger,/paths(?:-ignore)?:|branches-ignore:/);
+ assert.match(c,/group: constitutional-conformance-\$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 && format\('pr-\{0\}', github\.event\.pull_request\.number\) \|\| format\('run-\{0\}', github\.run_id\) \}\}/);
+ assert.match(c,/cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/);
+ assert.match(c,/runs-on: ubuntu-latest\s*\n\s+timeout-minutes: 45/);
+ for(const cmd of ['pnpm canon:check','pnpm traceability:check','pnpm journeys:check','pnpm migrations:verify','pnpm production-authorization:check','pnpm typecheck','pnpm test','pnpm test:kernel','bash scripts/test-postgres-durability.sh','bash scripts/test-postgres-backup-restore.sh','node scripts/test-postgres-adapter-race.mjs','bash scripts/test-j20-postgres-durability.sh','node scripts/wait-for-vercel-status.mjs'])
+  assert.ok(c.includes('- run: '+cmd)||c.includes('run: '+cmd),cmd);
+ assert.match(b,/types: \[opened, reopened, synchronize, edited, ready_for_review\]/);
+ assert.match(b,/cancel-in-progress: \$\{\{ github\.run_attempt == 1 \}\}/);
+ assert.ok(b.includes("format('run-{0}', github.run_id)"));
+ assert.match(b,/runs-on: ubuntu-latest\s*\n\s+timeout-minutes: 10/);
+ assert.ok(b.includes('git show "$BASE_SHA:scripts/check-business-plan-conformity.mjs"'));
+});
+test('bounded CI usage separates normal duplicate signals from post-merge and historical checks',()=>{
+ const repo={id:1359601712};
+ const run=(id,event,branch,sha=head,extra={})=>({id,event,head_branch:branch,head_sha:sha,name:'constitutional-conformance',status:'completed',conclusion:'success',repository:repo,head_repository:repo,created_at:'2027-01-02T00:00:00Z',run_started_at:'2027-01-02T00:01:00Z',updated_at:'2027-01-02T00:05:00Z',...extra});
+ const rows=[run(1,'pull_request','feature'),run(2,'push','feature'),run(3,'push','main'),run(4,'push','launch-j20-reconcile-current-main'),run(5,'push','feature',other),run(6,'push','foreign',head,{head_repository:{id:99}}),run(7,'push','feature',head,{status:'in_progress',conclusion:null}),run(8,'pull_request','feature',head,{name:'business-plan-conformity',conclusion:'cancelled'}),run(9,'pull_request','feature',head,{name:'browser',conclusion:'skipped'})];
+ const u=summarizeCiUsage({total_count:200,workflow_runs:rows});
+ assert.equal(u.sampleCount,9);assert.equal(u.availableCount,200);
+ assert.equal(u.conformanceCount,7);assert.equal(u.pairedFeaturePushCount,2);
+ assert.equal(u.pairedElapsedMeasured,1);assert.equal(u.pairedElapsedMinutes,4);
+ assert.equal(u.businessCount,1);assert.equal(u.skippedCount,1);assert.equal(u.cancelledCount,1);
+ assert.match(renderCiUsage(u),/not runner minutes, invoice charges/);
+ assert.throws(()=>summarizeCiUsage({total_count:2,workflow_runs:[rows[0],rows[0]]}),/duplicate/);
+ assert.throws(()=>summarizeCiUsage({total_count:1,workflow_runs:[{...rows[0],repository:{id:999}}]}),/Invalid/);
+});
+test('CI usage reader is bounded read-only and fails without substituting data',async()=>{
+ const calls=[]; const reader=createGitHubReader({repository:'handshakemallmarketing/WorkersFoodClub',token:'test',fetcher:async(url,opts)=>{calls.push([url,opts.method]);return {ok:true,json:async()=>({total_count:0,workflow_runs:[]})};}});
+ assert.equal((await readCiUsage(reader)).sampleCount,0);
+ assert.deepEqual(calls,[['https://api.github.com/repos/handshakemallmarketing/WorkersFoodClub/actions/runs?per_page=100','GET']]);
+ assert.equal(await readCiUsage(async()=>{throw Error('no access')}),null);
+ assert.match(renderCiUsage(null),/UNAVAILABLE/);
+ await assert.rejects(reader('/actions/runs?per_page=101'),/unsupported/);
 });

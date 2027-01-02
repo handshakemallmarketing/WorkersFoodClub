@@ -188,3 +188,7 @@ Sunny (Muse) regular contributor; #203-R1 PR #244 exact 052582fe139bb0e48a924b79
 ## WFC-MA-002 stage 1 — 2027-01-02
 
 See [WFC-MA-002](../consolidation/WFC-MA-002.md) for the execution-first recovery, checkpoint, prepared successor packages and local reservation/acceptance prototype. The prior MA-001 snapshot is historical; live #200 and exact PRs supersede it. Maintain one coordinator, three feature streams, all WFC-BPC-001 and deployment gates and hourly fallback; no new active runner, no self-dispatch or activation.
+
+
+## WFC-CI-001 — owner-approved CI efficiency (2027-01-02)
+Apply [WFC-CI-001](../consolidation/WFC-CI-001.md) within the existing #243 / #200 coordination scope. Preserve full applicable PR and main checks, existing recovery/release boundaries, hourly heartbeat and three-stream cap. Record bounded Actions usage separately from billing; never treat cancelled/skipped/missing CI as acceptance. Source candidate only until exact-head review, CI and no-deploy integration gates pass. No new workflow, runner, provider action or budget change.

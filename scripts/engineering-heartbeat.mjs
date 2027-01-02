@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const REPO = 'handshakemallmarketing/WorkersFoodClub';
 const REPO_ID = 1359601712;
 const SHA = /^[0-9a-f]{40}$/;
-const PATH = /^(?:\/branches\/main|\/pulls\?state=open&per_page=100&page=\d+|\/issues\?state=open&per_page=100&page=\d+|\/issues\/\d+\/comments\?per_page=100&page=\d+|\/compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|\/actions\/runs\?head_sha=[0-9a-f]{40}&event=(?:push|pull_request)&per_page=100&page=\d+)$/;
+const PATH = /^(?:\/actions\/runs\?per_page=100|\/branches\/main|\/pulls\?state=open&per_page=100&page=\d+|\/issues\?state=open&per_page=100&page=\d+|\/issues\/\d+\/comments\?per_page=100&page=\d+|\/compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|\/actions\/runs\?head_sha=[0-9a-f]{40}&event=(?:push|pull_request)&per_page=100&page=\d+)$/;
 
 export function createGitHubReader({repository,token,fetcher=fetch}) {
   if(repository?.toLowerCase()!==REPO.toLowerCase()) throw Error('unsupported repository');
@@ -135,10 +135,62 @@ export function renderHeartbeat(h){
   lines.push('','Review summary is recorded evidence, not semantic business authorization or independent security review. Missing/skipped/pending never means pass. Latest attempt per exact head and unambiguous PR/repository/current base is shown, with prior failures retained.','**NOT CERTIFIED — no hosted, operational, commercial or live-cutover proof.** No code writes, merges, issue updates, deployments, provider calls, customer data or financial effects.');
   return lines.join('\n')+'\n';
 }
+// A bounded read-only usage sample, never a billing receipt or acceptance gate.
+export function summarizeCiUsage(response) {
+  if (!Array.isArray(response?.workflow_runs) || response.workflow_runs.length > 100 ||
+      !Number.isSafeInteger(response.total_count) || response.total_count < response.workflow_runs.length)
+    throw Error('Malformed bounded Actions usage sample');
+  const rows = response.workflow_runs;
+  const ids = new Set();
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row?.id) || ids.has(row.id) || row.repository?.id !== REPO_ID)
+      throw Error('Invalid or duplicate Actions run in usage sample');
+    ids.add(row.id);
+  }
+  const conformance = rows.filter(r => r.name === 'constitutional-conformance');
+  const prHeads = new Set(conformance.filter(r => r.event === 'pull_request' &&
+    r.head_repository?.id === REPO_ID && SHA.test(r.head_sha ?? '')).map(r => r.head_sha));
+  // Same head is a duplication signal, not proof of an identical merge tree.
+  const pairedPush = conformance.filter(r => r.event === 'push' &&
+    r.head_repository?.id === REPO_ID && typeof r.head_branch === 'string' &&
+    !['main','launch-j20-reconcile-current-main'].includes(r.head_branch) && prHeads.has(r.head_sha));
+  const elapsed = row => {
+    if (row.status !== 'completed' || row.conclusion === 'skipped') return null;
+    const start = Date.parse(row.run_started_at ?? '');
+    const end = Date.parse(row.updated_at ?? '');
+    return Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end-start)/60000 : null;
+  };
+  const observed = pairedPush.map(elapsed).filter(n => n !== null);
+  const times = rows.map(r=>Date.parse(r.created_at ?? '')).filter(Number.isFinite);
+  return {sampleCount:rows.length, availableCount:response.total_count,
+    first:times.length?new Date(Math.min(...times)).toISOString():null,
+    last:times.length?new Date(Math.max(...times)).toISOString():null,
+    conformanceCount:conformance.length, businessCount:rows.filter(r=>r.name==='business-plan-conformity').length,
+    skippedCount:rows.filter(r=>r.conclusion==='skipped').length,
+    cancelledCount:rows.filter(r=>r.conclusion==='cancelled').length,
+    pairedFeaturePushCount:pairedPush.length, pairedElapsedMeasured:observed.length,
+    pairedElapsedMinutes:Math.round(observed.reduce((a,b)=>a+b,0)*10)/10};
+}
+export async function readCiUsage(read) {
+  try { return summarizeCiUsage(await read('/actions/runs?per_page=100')); }
+  catch { return null; } // Report unavailability separately; never replace acceptance evidence.
+}
+export function renderCiUsage(u) {
+  if (!u) return 'WFC-CI-001 usage: UNAVAILABLE — no estimate substituted.\n';
+  return [
+    '## WFC-CI-001: bounded workflow usage (not billing)',
+    'Latest '+u.sampleCount+' returned runs of '+u.availableCount+'; sample '+(u.first??'unknown')+' to '+(u.last??'unknown')+'.',
+    'Conformance: '+u.conformanceCount+'; business: '+u.businessCount+'; skipped: '+u.skippedCount+'; cancelled: '+u.cancelledCount+'.',
+    'Normal feature push/PR same-head signals: '+u.pairedFeaturePushCount+'; elapsed '+u.pairedElapsedMinutes+' min across '+u.pairedElapsedMeasured+' measured completed non-skipped push runs.',
+    'Elapsed workflow timestamps are not runner minutes, invoice charges, proven identical merge trees, or guaranteed savings. The bounded sample may contain pre-policy runs. Review actual owner billing separately; no new workflow or runner.'
+  ].join('\n')+'\n';
+}
+
 async function mainCli(){
   try{
-    const report=await collectHeartbeat(createGitHubReader({repository:process.env.GITHUB_REPOSITORY,token:process.env.GITHUB_TOKEN}));
-    const output=renderHeartbeat(report);
+    const read=createGitHubReader({repository:process.env.GITHUB_REPOSITORY,token:process.env.GITHUB_TOKEN});
+    const report=await collectHeartbeat(read);
+    const output=renderHeartbeat(report)+'\n'+renderCiUsage(await readCiUsage(read));
     if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,output);
     console.log(output);
     if(['FAIL','CANCELLED','NOT_PASS','SKIPPED','MISSING'].includes(report.main.engineering.state))process.exitCode=1;

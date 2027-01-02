@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/engineering-heartbeat.yml'
+      - '.github/workflows/conformance.yml'
+      - '.github/workflows/business-plan-conformity.yml'
       - 'scripts/engineering-heartbeat.mjs'
       - 'scripts/engineering-factory-state.mjs'
       - 'tests/node/engineering-factory-state.test.mjs'
