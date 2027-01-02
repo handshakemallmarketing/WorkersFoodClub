@@ -37,10 +37,15 @@ function response() {
   };
 }
 
-const SUPPLIER_SENSITIVE_KEYS = [
-  'supplier', 'supplierId', 'supplierName', 'quote', 'quoteId', 'quotation',
-  'landedCost', 'costBasis', 'margin', 'purchaseOrder', 'rfq',
-];
+// Normalized (lowercase, separators stripped) so snake_case, camelCase, and
+// kebab-case spellings of the same private field are all rejected.
+const SUPPLIER_SENSITIVE_KEYS = new Set([
+  'supplier', 'supplierid', 'suppliername', 'quote', 'quoteid', 'quotation',
+  'landedcost', 'landedcostminor', 'costbasis', 'margin', 'marginbps',
+  'purchaseorder', 'rfq',
+]);
+
+const normalizeKey = (key) => key.toLowerCase().replace(/[_-]/g, '');
 
 function assertNoSupplierSensitiveKeys(value, path = 'body') {
   if (Array.isArray(value)) {
@@ -49,7 +54,8 @@ function assertNoSupplierSensitiveKeys(value, path = 'body') {
   }
   if (!value || typeof value !== 'object') return;
   for (const [key, nested] of Object.entries(value)) {
-    assert.ok(!SUPPLIER_SENSITIVE_KEYS.includes(key), `${path}.${key} must not be member-facing`);
+    assert.ok(!SUPPLIER_SENSITIVE_KEYS.has(normalizeKey(key)),
+      `${path}.${key} must not be member-facing`);
     assertNoSupplierSensitiveKeys(nested, `${path}.${key}`);
   }
 }
@@ -68,10 +74,8 @@ test('G1a member preview: COMING_SOON and OPEN offers are visible with no suppli
           status: 'COMING_SOON', sort_order: 1, min_order_quantity: null,
           max_order_quantity: null, campaign_capacity: null,
           updated_at: '2027-01-01T00:00:00Z',
-          // Deliberately present on the row: the member handler must drop
-          // internal procurement data rather than pass rows through.
-          supplier_id: 'supplier:synthetic', quote_id: 'quote:synthetic',
-          landed_cost_minor: 12345, margin_bps: 999,
+          // Truly supplier-free row: no supplier, quote, landed-cost, or
+          // margin field exists here at all, proving absence.
         },
         {
           offer_id: 'offer:g1a-open', name: 'Synthetic open rice',
@@ -80,7 +84,11 @@ test('G1a member preview: COMING_SOON and OPEN offers are visible with no suppli
           status: 'OPEN', sort_order: 2, min_order_quantity: 1,
           max_order_quantity: 4, campaign_capacity: 40,
           updated_at: '2027-01-01T00:00:00Z',
-          supplier_id: 'supplier:synthetic', quote_id: 'quote:synthetic',
+          // Deliberately injected private fields with sentinel values: the
+          // member handler must drop internal procurement data rather than
+          // pass rows through, proving redaction.
+          supplier_id: 'supplier:sentinel-g1a', quote_id: 'quote:sentinel-g1a',
+          landed_cost_minor: 987654321, margin_bps: 8765,
         },
       ];
     }
@@ -104,8 +112,10 @@ test('G1a member preview: COMING_SOON and OPEN offers are visible with no suppli
   assert.equal(open.priceMinor, 50000);
   assert.equal(open.currency, 'GHS');
   assertNoSupplierSensitiveKeys(res.out.body);
-  assert.ok(!JSON.stringify(res.out.body).includes('supplier:synthetic'));
-  assert.ok(!JSON.stringify(res.out.body).includes('quote:synthetic'));
+  const serialized = JSON.stringify(res.out.body);
+  for (const sentinel of ['supplier:sentinel-g1a', 'quote:sentinel-g1a', '987654321', '8765']) {
+    assert.ok(!serialized.includes(sentinel), `sentinel ${sentinel} must not leak`);
+  }
   assert.ok(queries.every((q) => !/supplier|quotation|purchase_order/i.test(q)),
     'member preview reads no supplier/quote/purchase-order table');
 });
